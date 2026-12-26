@@ -79,7 +79,37 @@ pnpm e2e
 | `Tab`, `Enter` | Move between marked nodes, activate one |
 | Arrows or `h` `j` `k` `l` | Pan (`Shift` for bigger steps) |
 | `+` `-` `0` `1` | Zoom in, zoom out, fit, actual size |
+| `d` | Show or hide what changed (when the host supplies a diff) |
+| `b` | Flip between the earlier and the current version |
 | `?` | Show the key list |
+
+## See what changed
+
+Diagrams are text in git, so Fathom can show what an edit did to them.
+
+```sh
+fathom diff                # working tree against HEAD
+fathom diff --base main    # working tree against another ref
+```
+
+```
+packages/core/fathom.mmd: modified
+  + node diff
+  + edge parse → diff
+  ~ note or dive on node
+1 diagram changed since HEAD
+```
+
+The viewer shows the same thing on the drawing when its host passes a `diff`
+(the OpenCode tab does, comparing with `HEAD`, or with `main` when you pick
+it). Added nodes and edges are green and changed ones amber. Removed ones
+exist only in the earlier drawing: **Before** shows it, with them in red. A
+dive node with an amber badge leads to a diagram that changed, so you can
+follow a change down from the root.
+
+Two versions are compared by what Mermaid draws, not by their text, so
+reordering lines or editing comments is not a change, and it works for every
+diagram type Mermaid tags (flowcharts, sequence, state, class and ER diagrams).
 
 ## Use the OpenCode plugin from this checkout
 
@@ -99,10 +129,13 @@ pnpm --filter @fathom-fly/opencode build
 
 The agent gets the `fathom` skill and the `fathom_check` tool. OpenCode Desktop
 (2.6 or newer) also gets a `/fathom` command, which opens the diagrams in a
-browser tab beside the session and keeps them current as the agent edits. The
+browser tab beside the session, keeps them current as the agent edits and
+shows what changed since the last commit. The
 web UI does not load third-party plugin UI, so there open the viewer URL in an
 ordinary browser tab.
 
 ## Not built yet
 
-- Diagram diffs: showing what an update changed, between two git refs.
+- Diffs on the public website: it has no git at run time, so the diff view
+  is in the OpenCode tab and the command line only.
+- Comparing two arbitrary refs. One side is always the working tree.

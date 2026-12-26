@@ -12,6 +12,7 @@ flowchart TD
   agent(["Agent"])
   page["viewer/ page<br/>fathom-viewer"]
   files[("Diagram files")]
+  git[("git")]
   browser(["Browser tab"])
 
   skill --> agent
@@ -21,6 +22,7 @@ flowchart TD
   rpc --> http
   http --> page
   http --> files
+  http -- "changes, earlier sources" --> git
   panel --> embed
   embed --> page
   browser --> page
@@ -35,12 +37,16 @@ flowchart TD
   %%   the directives, when a change warrants a diagram update, and to always
   %%   run the check.
   %% @info tool The same checks as `fathom check`, returned as text. With
-  %%   `changed: true` it also lists diagrams whose code changed without them.
+  %%   `changed: true` it also lists diagrams whose code changed without them,
+  %%   and what changed in the diagrams since the last commit.
+  %% @info git The page asks which diagrams differ from `HEAD`, or from
+  %%   `main` on a branch, and shows the difference. Only committed diagram
+  %%   files are ever read, and nothing is written.
   %% @info rpc `viewer` starts the HTTP server on first call and returns its
   %%   URL. No port is opened until someone runs the command.
   %% @info page Built by Vite from `viewer-src/`. While visible it asks for
-  %%   the diagrams again every few seconds, and leaves an unchanged one
-  %%   exactly as it is.
+  %%   the diagrams and the changes again every few seconds, and leaves
+  %%   an unchanged diagram exactly as it is.
   %% @info embed OpenCode's desktop UI is not a DOM, so the Solid viewer
   %%   cannot mount in it directly. The command opens the viewer page in
   %%   one of the app's browser tabs, where mouse, pinch and keys behave

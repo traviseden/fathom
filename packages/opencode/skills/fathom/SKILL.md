@@ -119,3 +119,10 @@ reports. If the tool is not available, run
 
 A task that changed diagrams is not finished until the check reports no
 errors.
+
+With `changed: true` the tool also lists what changed in the diagrams since
+the last commit (`fathom diff` on the command line): nodes, edges, notes and
+dives added, removed or changed. Read it before you finish. It is the quickest
+way to see that the diagrams now say what you meant, and you can quote it when
+you report what you did. The user sees the same changes colored in the
+diagram viewer.

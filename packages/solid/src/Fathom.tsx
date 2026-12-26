@@ -1,10 +1,38 @@
-import { INDEX, dirname, parseDiagram, resolveTarget, type ParsedDiagram } from "@fathom-fly/core"
+import {
+  INDEX,
+  describeDiff,
+  diffDiagram,
+  dirname,
+  isEmptyDiff,
+  nodeId,
+  parseDiagram,
+  resolveTarget,
+  svgStructure,
+  type ChangeStatus,
+  type DiagramDiff,
+  type ParsedDiagram,
+} from "@fathom-fly/core"
 import type { Mermaid, MermaidConfig, RenderResult } from "mermaid"
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import { renderMarkdown } from "./markdown.ts"
-import { findNode, markNode, nodeLabel, tintNode } from "./nodes.ts"
+import { findNode, markNode, nodeLabel, paintChange, tintNode } from "./nodes.ts"
 import { adoptStyles } from "./styles.ts"
 import { createViewport, type Box, type Viewport, type WheelMode } from "./viewport.ts"
+
+/** Two versions of the diagram tree to compare: the one `load` serves, and an earlier one. */
+export interface FathomDiff {
+  /** What the earlier version is called, such as `HEAD` or `main`. */
+  base: string
+  /** Root-relative paths of the diagrams that differ, and how. */
+  changed: Record<string, ChangeStatus>
+  /** Diagrams from which a changed one can be reached by diving, changed ones included. */
+  dirty: string[]
+  /** The earlier source of a diagram, or `undefined` when it did not exist then. */
+  loadBase: (path: string) => string | undefined | Promise<string | undefined>
+  /** Other bases the reader may pick. With more than one, the viewer shows a menu. */
+  bases?: string[]
+  onBase?: (base: string) => void
+}
 
 export interface FathomProps {
   /**
@@ -17,6 +45,12 @@ export interface FathomProps {
   /** Node ids dived through from the root. Set it to navigate; read it back from `onNavigate`. */
   trail?: string[]
   onNavigate?: (state: { ids: string[]; paths: string[] }) => void
+  /**
+   * Shows what changed since an earlier version: added, changed and removed
+   * nodes and edges are colored, and dive nodes that lead to a change are
+   * flagged. Pass a new object when the comparison changes.
+   */
+  diff?: FathomDiff
   /** Defaults to `auto`, which follows the system color scheme. */
   theme?: "light" | "dark" | "auto"
   /** Defaults to `auto`: a mouse wheel or pinch zooms, a two-finger scroll pans. */
@@ -53,6 +87,16 @@ interface Popover {
   maxHeight: number
 }
 
+/** What the changes panel says about the diagram on screen. */
+interface Report {
+  change?: ChangeStatus
+  /** Which version is drawn. */
+  view: "before" | "after"
+  /** Whether there is an earlier version to flip to. */
+  flips: boolean
+  lines: { text: string; kind?: "added" | "removed" | "changed" }[]
+}
+
 type Status = { kind: "idle" | "loading" | "ready" } | { kind: "error"; path: string; message: string }
 /** How a newly shown diagram arrives. `refresh` leaves an unchanged diagram exactly as it is. */
 type Mode = "none" | "keep" | "refresh" | "in" | "out"
@@ -74,6 +118,8 @@ const KEYS: [string, string][] = [
   ["Arrows / h j k l", "Pan (Shift for bigger steps)"],
   ["+ / -", "Zoom in and out"],
   ["0", "Fit the diagram"],
+  ["d", "Show or hide changes"],
+  ["b", "Flip between before and after"],
   ["1", "Actual size"],
   ["?", "Show or hide this list"],
 ]
@@ -97,7 +143,11 @@ export function Fathom(props: FathomProps) {
   let navigating = false
   let quietFocus = false
   let disposed = false
-  let shown: { path: string; source: string; dark: boolean } | undefined
+  let shown: { path: string; source: string; dark: boolean; diff: string } | undefined
+  let diffOn = true
+  let side: "before" | "after" = "after"
+  let diffVersion = 0
+  const befores = new Map<string, Promise<string | undefined>>()
   const instance = ++instances
   const sources = new Map<string, Promise<string>>()
 
@@ -106,6 +156,14 @@ export function Fathom(props: FathomProps) {
   const [popover, setPopover] = createSignal<Popover | undefined>(undefined)
   const [help, setHelp] = createSignal(false)
   const [scale, setScale] = createSignal(1)
+  const [diffing, setDiffing] = createSignal(true)
+  const [report, setReport] = createSignal<Report | undefined>(undefined)
+  const [listed, setListed] = createSignal(false)
+  const tally = createMemo(() => {
+    const count = (kind: string) => report()?.lines.filter((line) => line.kind === kind).length ?? 0
+    return { added: count("added"), removed: count("removed"), changed: count("changed") }
+  })
+  const changeCount = createMemo(() => Object.keys(props.diff?.changed ?? {}).length)
   const media = window.matchMedia("(prefers-color-scheme: dark)")
   const [systemDark, setSystemDark] = createSignal(media.matches)
   const dark = createMemo(() => props.theme === "dark" || (props.theme !== "light" && systemDark()))
@@ -122,6 +180,17 @@ export function Fathom(props: FathomProps) {
       source.catch(() => sources.delete(path))
     }
     return source
+  }
+
+  const loadBefore = (diff: FathomDiff, path: string): Promise<string | undefined> => {
+    let before = befores.get(path)
+    if (!before) {
+      before = Promise.resolve()
+        .then(() => diff.loadBase(path))
+        .catch(() => undefined)
+      befores.set(path, before)
+    }
+    return before
   }
 
   const loadMermaid = () => (mermaid ??= props.mermaid ? props.mermaid() : import("mermaid").then((module) => module.default))
@@ -236,6 +305,38 @@ export function Fathom(props: FathomProps) {
     }
   }
 
+  /** Colors what the diff found in the drawn version, and flags the dive nodes that lead to changes. */
+  const paint = (svg: SVGSVGElement, parsed: ParsedDiagram, path: string, diff: FathomDiff, delta: DiagramDiff | undefined, view: "before" | "after") => {
+    if (delta && view === "after") {
+      for (const key of [...delta.nodes.added, ...delta.edges.added]) paintChange(svg, key, "added")
+    } else if (delta) {
+      for (const key of [...delta.nodes.removed, ...delta.edges.removed]) paintChange(svg, key, "removed")
+    }
+    if (delta) {
+      for (const key of [...delta.nodes.changed, ...delta.edges.changed]) paintChange(svg, key, "changed")
+      // A reworded note or a retargeted dive changes nothing Mermaid draws, so mark its node.
+      // A node that is already marked keeps its first mark.
+      for (const id of delta.directives) for (const kind of "nsp") paintChange(svg, `${kind}:${id}`, "changed")
+    }
+    for (const dive of parsed.dives) {
+      const target = resolveTarget(path, dive.target)
+      if (target !== undefined && diff.dirty.includes(target)) findNode(svg, dive.node)?.classList.add("fathom-dirty")
+    }
+  }
+
+  const reportOf = (change: ChangeStatus | undefined, delta: DiagramDiff | undefined, view: "before" | "after", flips: boolean): Report => {
+    const lines: Report["lines"] = []
+    if (change === "added") lines.push({ text: "New diagram", kind: "added" })
+    else if (change === "modified" && !flips) lines.push({ text: "The earlier version could not be drawn" })
+    else if (delta && isEmptyDiff(delta)) lines.push({ text: "Only comments, @covers or layout changed" })
+    else if (delta) {
+      for (const text of describeDiff(delta)) {
+        lines.push({ text, kind: text.startsWith("+") ? "added" : text.startsWith("-") ? "removed" : "changed" })
+      }
+    }
+    return { ...(change && { change }), view, flips, lines }
+  }
+
   const mount = (result: RenderResult, parsed: ParsedDiagram, crumb: Crumb): SVGSVGElement | undefined => {
     contentEl.innerHTML = result.svg
     const svg = contentEl.querySelector("svg")
@@ -268,19 +369,42 @@ export function Fathom(props: FathomProps) {
       const [source, api] = await Promise.all([loadSource(last.path), loadMermaid()])
       const parsed = parseDiagram(source)
       const isDark = dark()
-      if (mode === "refresh" && shown?.path === last.path && shown.source === source && shown.dark === isDark) {
+      const diff = diffOn ? props.diff : undefined
+      const change = diff?.changed[last.path]
+      const before = diff && change === "modified" ? await loadBefore(diff, last.path) : undefined
+      let view: "before" | "after" = before !== undefined && side === "before" ? "before" : "after"
+      const diffKey = diff ? `${diffVersion}:${view}` : ""
+      if (mode === "refresh" && shown?.path === last.path && shown.source === source && shown.dark === isDark && shown.diff === diffKey) {
         if (token === seq && !disposed) setStatus({ kind: "ready" })
         return
       }
       closePopover(false)
-      const result = await api.render(`fathom-${instance}-${++renders}`, source, {
-        config: { ...props.mermaidConfig, theme: isDark ? "dark" : "default" },
-      })
+      const draw = (text: string) =>
+        api.render(`fathom-${instance}-${++renders}`, text, {
+          config: { ...props.mermaidConfig, theme: isDark ? "dark" : "default" },
+        })
+      const current = await draw(source)
+      let result = current
+      let drawn = parsed
+      let delta: DiagramDiff | undefined
+      let flips = false
+      if (before !== undefined) {
+        // An earlier version that no longer renders is no reason to hide the current one.
+        const earlier = await draw(before).catch(() => undefined)
+        if (earlier) {
+          const old = parseDiagram(before)
+          delta = diffDiagram({ structure: svgStructure(earlier.svg), parsed: old }, { structure: svgStructure(current.svg), parsed })
+          flips = true
+          if (view === "before") [result, drawn] = [earlier, old]
+        } else view = "after"
+      }
       if (token !== seq || disposed) return
-      shown = { path: last.path, source, dark: isDark }
+      shown = { path: last.path, source, dark: isDark, diff: diffKey }
 
       const crumb = { ...last, title: titleOf(last.path, parsed) }
-      const svg = mount(result, parsed, crumb)
+      const svg = mount(result, drawn, crumb)
+      if (svg && diff) paint(svg, drawn, last.path, diff, delta, view)
+      setReport(diff ? reportOf(change, delta, view, flips) : undefined)
       const vp = ensureViewport()
       vp.resize(result.width, result.height)
       const fit = vp.fitted()
@@ -396,6 +520,29 @@ export function Fathom(props: FathomProps) {
     },
   )
 
+  // A new comparison: forget the earlier sources and redraw, staying put.
+  createEffect(
+    () => props.diff,
+    () => {
+      diffVersion++
+      befores.clear()
+      if (trail.length) void show(trail, "refresh")
+    },
+    { defer: true },
+  )
+
+  const setDiffOn = (next: boolean) => {
+    diffOn = next
+    setDiffing(next)
+    if (trail.length) void show(trail, "keep")
+  }
+  const setSide = (next: "before" | "after") => {
+    if (side === next) return
+    side = next
+    // The two versions are laid out differently, so fit the one that arrives.
+    if (diffOn && trail.length) void show(trail, "none")
+  }
+
   createEffect(
     () => dark(),
     () => {
@@ -465,6 +612,14 @@ export function Fathom(props: FathomProps) {
       case "?":
         setHelpOpen(!helpOpen)
         break
+      case "d":
+        if (!changeCount()) return
+        setDiffOn(!diffOn)
+        break
+      case "b":
+        if (!diffOn || !report()?.flips) return
+        setSide(side === "before" ? "after" : "before")
+        break
       default:
         return
     }
@@ -520,6 +675,9 @@ export function Fathom(props: FathomProps) {
                   onClick={() => void surface(index())}
                 >
                   {crumb().title}
+                  <Show when={diffing() && props.diff?.dirty.includes(crumb().path)}>
+                    <span class="fathom-dot" title="Changes here or below" />
+                  </Show>
                 </button>
               </li>
             )}
@@ -579,6 +737,67 @@ export function Fathom(props: FathomProps) {
             </For>
           </dl>
         </div>
+      </Show>
+
+      <Show when={changeCount() > 0 && props.diff}>
+        {(diff) => (
+          <div class="fathom-changes" role="region" aria-label="Changes">
+            <Show when={diffing() && listed() && report()?.lines.length}>
+              <ul class="fathom-changes-list">
+                <For each={report()?.lines ?? []} keyed={(line) => line.text}>
+                  {(line) => <li class={line().kind ? `fathom-line-${line().kind}` : undefined}>{line().text}</li>}
+                </For>
+              </ul>
+            </Show>
+            <div class="fathom-changes-bar">
+              <button
+                type="button"
+                aria-pressed={diffing() ? "true" : "false"}
+                title={`${changeCount()} diagram${changeCount() === 1 ? "" : "s"} changed since ${diff().base} (d)`}
+                onClick={() => setDiffOn(!diffOn)}
+              >
+                Changes · {changeCount()}
+              </button>
+              <Show when={diffing() && report()?.lines.length}>
+                <button
+                  type="button"
+                  class="fathom-tally"
+                  aria-expanded={listed() ? "true" : "false"}
+                  title="List the changes in this diagram"
+                  onClick={() => setListed(!listed())}
+                >
+                  <Show when={tally().added}>
+                    <span class="fathom-line-added">+{tally().added}</span>
+                  </Show>
+                  <Show when={tally().removed}>
+                    <span class="fathom-line-removed">−{tally().removed}</span>
+                  </Show>
+                  <Show when={tally().changed}>
+                    <span class="fathom-line-changed">~{tally().changed}</span>
+                  </Show>
+                  <Show when={!tally().added && !tally().removed && !tally().changed}>
+                    <span>{report()?.lines[0]?.text}</span>
+                  </Show>
+                </button>
+              </Show>
+              <Show when={diffing() && report()?.flips}>
+                <span class="fathom-changes-sep" />
+                <button type="button" aria-pressed={report()?.view === "before" ? "true" : "false"} title="The earlier version (b)" onClick={() => setSide("before")}>
+                  Before
+                </button>
+                <button type="button" aria-pressed={report()?.view === "after" ? "true" : "false"} title="The current version (b)" onClick={() => setSide("after")}>
+                  After
+                </button>
+              </Show>
+              <Show when={diffing() && (diff().bases?.length ?? 0) > 1}>
+                <span class="fathom-changes-sep" />
+                <select aria-label="Compare with" onChange={(event) => diff().onBase?.(event.currentTarget.value)}>
+                  <For each={diff().bases ?? []}>{(base) => <option value={base} selected={base === diff().base}>{`since ${base}`}</option>}</For>
+                </select>
+              </Show>
+            </div>
+          </div>
+        )}
       </Show>
 
       <div class="fathom-controls" role="toolbar" aria-label="Zoom">

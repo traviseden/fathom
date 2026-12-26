@@ -104,7 +104,37 @@ test("reports diagrams that fell behind changed code", async () => {
   assert.match(stale.report, /pkg\/fathom\.mmd: stale: .*pkg\/src\/code\.ts/)
 
   await writeFile(join(project, "pkg/fathom.mmd"), "flowchart LR\n  x --> y --> z\n  %% @covers src/**\n")
-  assert.equal((await runCheck(project, { changed: true })).ok, true)
+  const updated = await runCheck(project, { changed: true })
+  assert.equal(updated.ok, true)
+  // The report also says what the diagrams now show that they did not at the last commit.
+  assert.match(updated.report, /pkg\/fathom\.mmd: modified\n\s+\+ node z\n\s+\+ edge y → z/)
+})
+
+test("serves what changed since a git ref, and diagrams as they were there", async () => {
+  const changes = (await (await get("./changes")).json()) as { base: string; changed: Record<string, string>; dirty: string[]; bases: string[] }
+  assert.equal(changes.base, "HEAD")
+  assert.deepEqual(changes.changed, { "pkg/fathom.mmd": "modified" })
+  assert.deepEqual(changes.dirty, ["fathom.mmd", "pkg/fathom.mmd"])
+  assert.deepEqual(changes.bases, ["HEAD"])
+
+  const earlier = await get("./before?base=HEAD&path=pkg/fathom.mmd")
+  assert.equal(earlier.status, 200)
+  assert.match(await earlier.text(), /x --> y\n/)
+
+  // Only diagrams, only real refs, and nothing git would read as an option or another path.
+  for (const path of [
+    "./before?base=HEAD&path=.env",
+    "./before?base=HEAD&path=pkg/src/code.ts",
+    "./before?base=HEAD&path=../secret.fathom.mmd",
+    "./before?base=HEAD&path=missing.fathom.mmd",
+    "./before?base=nope&path=pkg/fathom.mmd",
+    "./before?base=--output%3Dx&path=pkg/fathom.mmd",
+    "./before?base=HEAD%3Apkg/src/code.ts&path=pkg/fathom.mmd",
+    "./changes?base=nope",
+    "./changes?base=--help",
+  ]) {
+    assert.equal((await get(path)).status, 404, path)
+  }
 })
 
 test("says so when there are no diagrams", async () => {

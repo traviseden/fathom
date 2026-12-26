@@ -10,7 +10,8 @@ stateDiagram-v2
   ready --> surfacing: Esc or a breadcrumb
   failed --> surfacing: Esc or a breadcrumb
   surfacing --> loading: zoomed out
-  ready --> loading: trail, theme or loader changed
+  ready --> loading: trail, theme, loader or diff changed
+  ready --> loading: d or b key
 
   %% @title Navigation
   %% @covers Fathom.tsx
@@ -22,4 +23,7 @@ stateDiagram-v2
   %% @info surfacing The parent appears framed on the node you came out of
   %%   and pulls back to fitted. Keyboard focus returns to that node.
   %% @info reading The note is open. A node with both `@info` and `@dive` opens its note first.
+  %% @info ready With a diff, `d` shows or hides the change colors and `b`
+  %%   flips between the earlier and the current drawing. A dive node whose
+  %%   badge is amber leads to a diagram that changed.
   %% @info failed Shows the path and the error. The breadcrumbs still work.

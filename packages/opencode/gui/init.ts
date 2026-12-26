@@ -9,7 +9,8 @@ type Viewer = { url: string; diagrams: number }
  * which a plugin-drawn embed did not do.
  */
 export default plugin.defineWindow((ctx) => {
-  const { Server, Browser, Sessions, Composer, Theme, Toast, System } = ctx.services
+  const { Server, Browser, Contracts, Sessions, Composer, Theme, Toast, System } = ctx.services
+  const browser = Contracts.Use("browser")
   let opening = false
   let reported = false
 
@@ -77,8 +78,39 @@ export default plugin.defineWindow((ctx) => {
       }
       // The page follows the app's color scheme, which a browser tab cannot see on its own.
       const url = `${result.url}?theme=${Theme.IsDark() ? "dark" : "light"}`
-      const tab = await Browser.OpenAsync({ url, ...(session && { sessionId: session.id }) })
-      if (!tab) Toast.Error("Fathom", "The browser tab could not be opened.")
+      const tried: string[] = []
+
+      // First the host's own way for a plugin to put a page in a session's browser pane.
+      const pane = browser.Get()
+      if (!pane) tried.push(`browser contract ${browser.State()}`)
+      else if (!session) tried.push("no session in view")
+      else if (!pane.canOpen(session.id)) tried.push(`may not open here (attached: ${pane.attached(session.id)})`)
+      else {
+        try {
+          pane.open(session.id, url)
+          return
+        } catch (error) {
+          tried.push(`contract open: ${String(error)}`)
+        }
+      }
+
+      // Then the browser service. Its engine starts on demand, so give it a few seconds.
+      const spec = { url, ...(session && { sessionId: session.id }) }
+      let tab = await Browser.OpenAsync(spec)
+      for (let attempt = 0; !tab && attempt < 4; attempt++) {
+        const { state } = Browser.Engine()
+        if (state === "unsupported" || state === "missing" || state === "failed" || state === "paused") break
+        Browser.Prepare(10)
+        await task.wait(1)
+        tab = await Browser.OpenAsync(spec)
+      }
+      if (tab) return
+      const engine = Browser.Engine()
+      tried.push(`browser service returned nothing, engine ${engine.state}${engine.message ? `: ${engine.message}` : ""}`)
+
+      // Say what the host reported, and still get the reader to the diagrams.
+      System.OpenExternal(result.url)
+      Toast.Error("Fathom", `No side tab could be opened, so the diagrams opened in your browser. ${tried.join("; ")}`)
     } finally {
       opening = false
     }

@@ -3,6 +3,9 @@ flowchart TD
   host{"Host is 127.0.0.1<br/>or localhost?"}
   token{"GET under the<br/>token path?"}
   kind{"Under diagrams/?"}
+  diff{"changes or before?"}
+  ref{"A real git ref,<br/>and a diagram path?"}
+  git[("git diff, git show")]
   name{"Named fathom.mmd<br/>or *.fathom.mmd?"}
   within{"Real path inside<br/>the project?"}
   asset{"A known asset<br/>inside viewer/?"}
@@ -20,7 +23,12 @@ flowchart TD
   name -- "yes" --> within
   within -- "no" --> missing
   within -- "yes" --> ok
-  kind -- "no" --> asset
+  kind -- "no" --> diff
+  diff -- "yes" --> ref
+  ref -- "no" --> missing
+  ref -- "yes" --> git
+  git --> ok
+  diff -- "no" --> asset
   asset -- "no" --> missing
   asset -- "yes" --> ok
 
@@ -32,5 +40,10 @@ flowchart TD
   %%   starts. The server binds to 127.0.0.1 on a port the OS picks.
   %% @info name The server reads nothing from the project except files that
   %%   follow the diagram naming convention.
+  %% @info diff `changes` lists the diagrams that differ between a git ref
+  %%   and the working tree. `before` is one diagram as it was at that ref.
+  %% @info ref The ref must resolve to a commit, and may not start with a
+  %%   dash or hold a colon, so it cannot become a git option or name
+  %%   another file. The path must follow the diagram naming convention.
   %% @info within Symlinks are resolved first, so a link named like a
   %%   diagram cannot point outside the project.

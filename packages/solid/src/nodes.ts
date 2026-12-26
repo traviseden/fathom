@@ -77,14 +77,58 @@ function anchor(frame: SVGGraphicsElement): { x: number; y: number } | undefined
   return best
 }
 
-/** Adds the badge that tells a dive node from an info node, and a keyboard focus ring. */
-export function markNode(el: SVGGElement, marker: Marker): void {
-  // A sequence participant is drawn at the top and bottom, and a subgraph's
-  // group holds its children: measure only the box that names the node.
-  const frame =
+/**
+ * The part of a node's group that draws its box. A sequence participant is
+ * drawn at the top and bottom, and a subgraph's group holds its children, so
+ * for those it is only the box that names the node.
+ */
+function frameOf(el: SVGGElement): SVGGraphicsElement {
+  return (
     el.querySelector<SVGGraphicsElement>(":scope > g.actor-top") ??
     (el.classList.contains("cluster") ? el.querySelector<SVGGraphicsElement>(":scope > rect, :scope > path") : null) ??
     el
+  )
+}
+
+export type Change = "added" | "removed" | "changed"
+
+/**
+ * Marks what a diff found. Mermaid tags every element it draws for a
+ * statement with `data-ast`, which is the key the diff reports: a node,
+ * subgraph or participant gets a colored halo, an edge or message is
+ * recolored along with its label.
+ */
+export function paintChange(svg: SVGSVGElement, key: string, change: Change): void {
+  for (const el of svg.querySelectorAll<SVGGElement>("g[data-ast]")) {
+    if (el.dataset.ast !== key || el.classList.contains("fathom-diff")) continue
+    el.classList.add("fathom-diff", `fathom-diff-${change}`)
+    if (key.startsWith("e:") || key.startsWith("m:")) {
+      el.classList.add("fathom-diff-edge")
+      // A flowchart draws an edge's label apart from the edge, under the same data-id.
+      for (const label of svg.querySelectorAll<SVGGElement>("g.edgeLabel")) {
+        if (el.dataset.id !== undefined && label.dataset.id === el.dataset.id) {
+          label.classList.add("fathom-diff", `fathom-diff-${change}`, "fathom-diff-edge")
+        }
+      }
+      continue
+    }
+    const box = frameOf(el).getBBox()
+    const halo = document.createElementNS(SVG, "rect")
+    halo.setAttribute("class", "fathom-halo")
+    halo.setAttribute("x", String(box.x - 5))
+    halo.setAttribute("y", String(box.y - 5))
+    halo.setAttribute("width", String(box.width + 10))
+    halo.setAttribute("height", String(box.height + 10))
+    halo.setAttribute("rx", "9")
+    halo.setAttribute("aria-hidden", "true")
+    // First, so a subgraph's halo sits behind the nodes inside it.
+    el.prepend(halo)
+  }
+}
+
+/** Adds the badge that tells a dive node from an info node, and a keyboard focus ring. */
+export function markNode(el: SVGGElement, marker: Marker): void {
+  const frame = frameOf(el)
   const box = frame.getBBox()
 
   const ring = document.createElementNS(SVG, "rect")

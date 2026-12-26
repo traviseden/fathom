@@ -2,18 +2,22 @@
 import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { buildManifest, checkManifest } from "./manifest.ts"
-import { changedFiles, inspectDiagrams, readDiagrams, staleDiagrams } from "./node.ts"
+import { changedFiles, describeChanges, inspectDiagrams, readDiagrams, staleDiagrams } from "./node.ts"
 
 const HELP = `fathom - nested Mermaid diagrams
 
 Usage:
   fathom check [dir] [--changed] [--json]   Validate every diagram under dir
+  fathom diff [dir] [--base ref]            List diagram changes since a git ref
   fathom manifest [dir]                     Print the diagram manifest as JSON
 
 check reports Mermaid syntax errors, broken @dive targets, node ids that are
 not in their diagram, malformed directives and diagrams nothing dives into. With --changed it also
 lists diagrams whose @covers globs match files changed since HEAD while the
 diagram itself is unchanged.
+
+diff compares the working tree with a git ref (HEAD by default) and lists the
+nodes, edges, notes and dives that were added, removed or changed.
 
 Exit code is 1 when there are errors, or stale diagrams with --changed.`
 
@@ -23,6 +27,7 @@ async function main(): Promise<number> {
     options: {
       changed: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
+      base: { type: "string", default: "HEAD" },
       help: { type: "boolean", short: "h", default: false },
     },
   })
@@ -32,6 +37,15 @@ async function main(): Promise<number> {
     return command || values.help ? 0 : 1
   }
   const root = resolve(dir)
+  if (command === "diff") {
+    const report = await describeChanges(root, values.base).catch(() => undefined)
+    if (report === undefined) {
+      console.error(`cannot compare with "${values.base}": not a git repository, or no such ref`)
+      return 1
+    }
+    console.log(report)
+    return 0
+  }
   const sources = await readDiagrams(root)
 
   if (command === "manifest") {

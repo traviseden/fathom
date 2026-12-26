@@ -2,14 +2,14 @@ flowchart LR
   host(["Host app"])
   fathom["Fathom.tsx<br/>navigation and chrome"]
   viewport["viewport.ts<br/>pan and zoom"]
-  nodes["nodes.ts<br/>find and mark nodes"]
+  nodes["nodes.ts<br/>find, mark and color nodes"]
   markdown["markdown.ts<br/>note text"]
   styles["styles.ts<br/>stylesheet"]
   loaders["loaders.ts<br/>fetch or in-memory"]
   core[["core"]]
   mermaid[["mermaid"]]
 
-  host -- "load, trail, theme" --> fathom
+  host -- "load, trail, theme, diff" --> fathom
   loaders --> host
   fathom --> core
   fathom -. "dynamic import" .-> mermaid
@@ -28,7 +28,9 @@ flowchart LR
   %% @info nodes Mermaid 13 puts `data-id` on the group it draws for every
   %%   node, subgraph and sequence participant. Marked nodes get a badge
   %%   on their outline, a focus ring, `role="button"` and a place in the
-  %%   tab order. Nodes are colored by kind: dive, info or plain.
+  %%   tab order. Nodes are colored by kind: dive, info or plain. With a
+  %%   diff, added, changed and removed nodes get a halo, and edges are
+  %%   recolored.
   %% @info markdown Builds DOM nodes for a small Markdown subset and never
   %%   parses HTML, so text in a diagram file cannot inject markup.
   %% @info styles One constructable stylesheet, adopted into whichever
@@ -38,3 +40,5 @@ flowchart LR
   %%   a new loader function drops that cache.
   %% @info host Sets `trail` to navigate and hears every change through
   %%   `onNavigate`, which is how the website keeps the position in the URL.
+  %%   A host that can reach an earlier version passes `diff`: which
+  %%   diagrams changed, and a function returning a diagram's earlier source.

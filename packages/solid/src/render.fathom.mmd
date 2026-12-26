@@ -12,7 +12,14 @@ sequenceDiagram
   core-->>fathom: title, dives, notes
   fathom->>mermaid: render(id, source, theme)
   mermaid-->>fathom: svg, width, height
+  opt the diagram changed since the diff's base
+    fathom->>load: earlier source
+    fathom->>mermaid: render the earlier source
+    fathom->>core: diffDiagram(earlier, current)
+    core-->>fathom: added, removed, changed
+  end
   fathom->>nodes: find and mark each node
+  fathom->>nodes: color what changed
   fathom->>viewport: resize, then fit
 
   %% @title Rendering one diagram
@@ -22,5 +29,8 @@ sequenceDiagram
   %%   loading its target early.
   %% @info mermaid The theme is passed per call, so the viewer never changes
   %%   Mermaid's global config for the rest of the page.
+  %% @info core The diff shows on the current drawing: added in green,
+  %%   changed in amber. Removed nodes and edges exist only in the earlier
+  %%   drawing, so the reader flips to Before to see them, in red.
   %% @info nodes A directive naming a node Mermaid did not draw logs a
   %%   console warning and is skipped.

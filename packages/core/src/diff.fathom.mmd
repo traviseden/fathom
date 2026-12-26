@@ -1,0 +1,34 @@
+flowchart TD
+  before(["Earlier source"])
+  after(["Current source"])
+  render["Render each with Mermaid"]
+  structure["svgStructure:<br/>nodes and edges by key"]
+  parse["parseDiagram:<br/>dives, notes, title"]
+  compare["diffDiagram"]
+  result(["Added, removed, changed"])
+  describe["describeDiff:<br/>one line per change"]
+
+  before --> render
+  after --> render
+  render --> structure
+  before --> parse
+  after --> parse
+  structure --> compare
+  parse --> compare
+  compare --> result
+  result --> describe
+
+  %% @title Comparing two versions
+  %% @covers diff.ts
+  %% @info render The caller renders, since only it has Mermaid: the viewer
+  %%   in the browser, `node.ts` for the command line and the agent's tool.
+  %% @info structure Mermaid tags every element it draws for a statement
+  %%   with a key: `n:api` for a node, `s:` a subgraph, `p:` a participant,
+  %%   `e:web>api` an edge, `m:` a message. Reading those keys from the SVG
+  %%   text means the comparison works for every diagram type, without a
+  %%   parser of its own for Mermaid's syntax.
+  %% @info compare A key in only one version was added or removed. A key
+  %%   in both whose label differs was changed. Notes and dives are compared
+  %%   by node id, since rewording a note changes nothing Mermaid draws.
+  %% @info result Reordering statements, or changing only comments or
+  %%   layout, compares as no change.

@@ -2,7 +2,8 @@ import { execFile } from "node:child_process"
 import { readdir, readFile } from "node:fs/promises"
 import { join, matchesGlob, relative, sep } from "node:path"
 import { promisify } from "node:util"
-import type { Inspection } from "./manifest.ts"
+import { describeDiff, diffDiagram, isEmptyDiff, svgStructure, type ChangeStatus } from "./diff.ts"
+import { buildManifest, type Inspection } from "./manifest.ts"
 import { parseDiagram } from "./parse.ts"
 import { dirname, isDiagramFile, normalize } from "./path.ts"
 
@@ -111,4 +112,109 @@ export async function inspectDiagrams(sources: Record<string, string>): Promise<
     }),
   )
   return Object.fromEntries(entries)
+}
+
+const git = async (root: string, ...args: string[]): Promise<string> => {
+  const { stdout } = await promisify(execFile)("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 })
+  return stdout
+}
+
+/** The commit a ref names, or `undefined` when it names none. Safe to call with untrusted text. */
+export async function resolveRef(root: string, ref: string): Promise<string | undefined> {
+  // A ref that starts with a dash would be read as an option, and these characters never belong in one.
+  if (!ref || ref.startsWith("-") || /[\s\0:?*[\\^~]|\.\.|@\{/.test(ref)) return undefined
+  return git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`).then(
+    (out) => out.trim() || undefined,
+    () => undefined,
+  )
+}
+
+/** Refs worth comparing the working tree against: `HEAD`, and the main branch when HEAD is somewhere else. */
+export async function diffBases(root: string): Promise<string[]> {
+  const head = await resolveRef(root, "HEAD")
+  if (!head) return []
+  const bases = ["HEAD"]
+  for (const branch of ["main", "master"]) {
+    const commit = await resolveRef(root, branch)
+    if (commit && commit !== head) bases.push(branch)
+  }
+  return bases
+}
+
+/** A diagram's source at a git ref, or `undefined` when it did not exist there. */
+export async function readDiagramAt(root: string, ref: string, path: string): Promise<string | undefined> {
+  const clean = normalize(path)
+  if (clean === undefined || !isDiagramFile(clean) || !(await resolveRef(root, ref))) return undefined
+  // The leading ./ makes the path relative to `root`, not to the top of the repository.
+  return git(root, "show", "--end-of-options", `${ref}:./${clean}`).catch(() => undefined)
+}
+
+export interface TreeChanges {
+  base: string
+  /** Diagrams that differ between `base` and the working tree. */
+  changed: Record<string, ChangeStatus>
+  /** Diagrams from which a changed diagram can be reached by diving, changed ones included. */
+  dirty: string[]
+}
+
+/** Which diagrams differ between a git ref and the working tree. */
+export async function treeChanges(root: string, base = "HEAD"): Promise<TreeChanges | undefined> {
+  if (!(await resolveRef(root, base))) return undefined
+  const changed: Record<string, ChangeStatus> = {}
+  const status = (await git(root, "diff", "--name-status", "--no-renames", "-z", "--relative", "--end-of-options", base, "--")).split("\0")
+  for (let i = 0; i + 1 < status.length; i += 2) {
+    const path = status[i + 1]!
+    if (isDiagramFile(path)) changed[path] = status[i] === "A" ? "added" : status[i] === "D" ? "removed" : "modified"
+  }
+  for (const path of (await git(root, "ls-files", "--others", "--exclude-standard", "-z")).split("\0")) {
+    if (path && isDiagramFile(path)) changed[path] = "added"
+  }
+
+  const { diagrams } = buildManifest(await readDiagrams(root))
+  const dirty = new Set(Object.keys(changed).filter((path) => path in diagrams))
+  // Walk up from each changed diagram to everything that dives into it.
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const [path, diagram] of Object.entries(diagrams)) {
+      if (!dirty.has(path) && Object.values(diagram.dives).some((target) => dirty.has(target))) {
+        dirty.add(path)
+        grew = true
+      }
+    }
+  }
+  return { base, changed, dirty: [...dirty].sort() }
+}
+
+/** A readable account of every diagram change between a git ref and the working tree. */
+export async function describeChanges(root: string, base = "HEAD"): Promise<string | undefined> {
+  const changes = await treeChanges(root, base)
+  if (!changes) return undefined
+  const paths = Object.keys(changes.changed).sort()
+  if (!paths.length) return `No diagram changes since ${base}.`
+  const mermaid = await import("mermaid").then(
+    (module) => module.default,
+    () => undefined,
+  )
+  const lines: string[] = []
+  for (const path of paths) {
+    const status = changes.changed[path]!
+    lines.push(`${path}: ${status}`)
+    if (status !== "modified" || !mermaid) continue
+    const [before, after] = await Promise.all([readDiagramAt(root, base, path), readFile(join(root, path), "utf8")])
+    if (before === undefined) continue
+    try {
+      const [a, b] = await Promise.all([mermaid.render("fathom-diff-a", before), mermaid.render("fathom-diff-b", after)])
+      const diff = diffDiagram(
+        { structure: svgStructure(a.svg), parsed: parseDiagram(before) },
+        { structure: svgStructure(b.svg), parsed: parseDiagram(after) },
+      )
+      const detail = isEmptyDiff(diff) ? ["(comments, @covers or layout only)"] : describeDiff(diff)
+      lines.push(...detail.map((line) => `  ${line}`))
+    } catch {
+      lines.push("  (one version does not render, so the change cannot be listed)")
+    }
+  }
+  const count = paths.length
+  lines.push(`${count} diagram${count === 1 ? "" : "s"} changed since ${base}`)
+  return lines.join("\n")
 }

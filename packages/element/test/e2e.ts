@@ -68,6 +68,52 @@ try {
   await page.evaluate(() => (document.querySelector("fathom-viewer")!.trail = ["b"]))
   await viewer.locator(".fathom-content svg.mermaid-sequence").waitFor()
 
+  // With a diff, the viewer colors what changed and can flip to the earlier version.
+  await page.goto(`${base}/?diff`)
+  await viewer.locator(".fathom-content svg .fathom-diff").first().waitFor()
+  const marks = () =>
+    viewer.locator(".fathom-content svg").evaluate((svg) =>
+      [...svg.querySelectorAll("[data-ast].fathom-diff")].map((el) => `${el.getAttribute("data-ast")} ${[...el.classList].find((name) => /^fathom-diff-(added|removed|changed)$/.test(name))}`).sort(),
+    )
+  assert.deepEqual(await marks(), ["e:a>b fathom-diff-changed", "e:b>fresh fathom-diff-added", "n:a fathom-diff-changed", "n:b fathom-diff-changed", "n:fresh fathom-diff-added"])
+  assert.equal(await viewer.locator(".fathom-halo").count(), 3)
+  assert.equal(await viewer.locator('.fathom-node[data-id="b"].fathom-dirty').count(), 1, "the dive node leads to a change")
+  assert.equal(await viewer.locator(".fathom-crumbs .fathom-dot").count(), 1)
+  assert.equal(await viewer.locator(".fathom-tally").textContent(), "+2−2~3")
+  assert.equal(await viewer.locator(".fathom-changes-list").count(), 0, "the list starts closed")
+  await viewer.locator(".fathom-tally").click()
+  const lines = await viewer.locator(".fathom-changes-list li").allTextContents()
+  assert.deepEqual(lines.slice(0, 2), ["+ node fresh", "- node gone"])
+  assert.equal(await viewer.locator(".fathom-changes-list .fathom-line-removed").count(), 2)
+
+  // Before: the earlier drawing, with what was removed.
+  await viewer.locator(".fathom-changes-bar button", { hasText: "Before" }).click()
+  await viewer.locator(".fathom-content svg .fathom-diff-removed").first().waitFor()
+  assert.deepEqual(await marks(), ["e:a>b fathom-diff-changed", "e:a>gone fathom-diff-removed", "n:a fathom-diff-changed", "n:b fathom-diff-changed", "n:gone fathom-diff-removed"])
+  await viewer.locator(".fathom-stage").focus()
+  await page.keyboard.press("b")
+  await viewer.locator(".fathom-content svg .fathom-diff-added").first().waitFor()
+
+  // Diving keeps the mode: the inner diagram gained a message.
+  await viewer.locator('.fathom-node[data-id="b"]').click()
+  await viewer.locator(".fathom-content svg.mermaid-sequence .fathom-diff-added").first().waitFor()
+  assert.deepEqual(await marks(), ["m:api>web fathom-diff-added", "p:api fathom-diff-changed"])
+  await page.waitForTimeout(600)
+
+  // d turns the marks off and on.
+  await viewer.locator(".fathom-stage").focus()
+  await page.keyboard.press("d")
+  await viewer.locator(".fathom-content svg .fathom-diff").first().waitFor({ state: "detached" })
+  assert.equal(await viewer.locator(".fathom-changes-list").count(), 0)
+  assert.equal(await viewer.locator(".fathom-changes-bar button").first().getAttribute("aria-pressed"), "false")
+  await page.keyboard.press("d")
+  await viewer.locator(".fathom-content svg .fathom-diff").first().waitFor()
+
+  // Without changes there is no changes panel.
+  await page.evaluate(() => (document.querySelector("fathom-viewer")!.diff = undefined))
+  await viewer.locator(".fathom-changes").waitFor({ state: "detached" })
+  await viewer.locator(".fathom-content svg .fathom-diff").first().waitFor({ state: "detached" })
+
   assert.deepEqual(errors, [], "no page errors or console warnings")
   console.log("all passed")
 } catch (error) {

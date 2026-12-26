@@ -1,4 +1,4 @@
-import { Fathom, fetchLoader, type FathomProps } from "@fathom-fly/solid"
+import { Fathom, fetchLoader, type FathomDiff, type FathomProps } from "@fathom-fly/solid"
 import { render } from "@solidjs/web"
 import { createSignal, Show } from "solid-js"
 
@@ -14,7 +14,8 @@ const oneOf = <T extends string>(values: readonly T[], value: string | null): T 
  * `src` is the base URL the diagrams are fetched from. For anything else, set
  * the `load` property to a function from path to Mermaid source. The `trail`
  * property holds the node ids dived through, and a `fathom-navigate` event
- * reports every change.
+ * reports every change. Set the `diff` property to show what changed since an
+ * earlier version.
  */
 export class FathomViewer extends HTMLElement {
   static observedAttributes = ["src", "root", "theme", "wheel"]
@@ -23,7 +24,16 @@ export class FathomViewer extends HTMLElement {
   #attributes = createSignal<Record<string, string | null>>({})
   #load = createSignal<{ fn: Loader } | undefined>(undefined)
   #trail = createSignal<string[] | undefined>(undefined)
+  #diff = createSignal<FathomDiff | undefined>(undefined)
   #current: string[] = []
+
+  get diff(): FathomDiff | undefined {
+    return this.#diff[0]()
+  }
+  set diff(diff: FathomDiff | undefined) {
+    // As a function, because a plain value could itself be taken for an updater.
+    this.#diff[1](() => diff)
+  }
 
   get load(): Loader | undefined {
     return this.#load[0]()?.fn
@@ -54,6 +64,7 @@ export class FathomViewer extends HTMLElement {
     const [attributes] = this.#attributes
     const [custom] = this.#load
     const [trail] = this.#trail
+    const [diff] = this.#diff
     const loader = () => {
       const src = attributes().src
       return custom()?.fn ?? (src != null ? fetchLoader(src) : undefined)
@@ -67,6 +78,7 @@ export class FathomViewer extends HTMLElement {
               load={load()}
               root={attributes().root ?? undefined}
               trail={trail()}
+              diff={diff()}
               theme={oneOf(THEMES, attributes().theme ?? null)}
               wheel={oneOf(WHEELS, attributes().wheel ?? null)}
               onNavigate={(detail) => {

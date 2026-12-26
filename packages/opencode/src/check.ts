@@ -1,5 +1,5 @@
 import { checkManifest } from "@fathom-fly/core"
-import { changedFiles, inspectDiagrams, readDiagrams, staleDiagrams } from "@fathom-fly/core/node"
+import { changedFiles, describeChanges, inspectDiagrams, readDiagrams, staleDiagrams } from "@fathom-fly/core/node"
 
 export interface CheckResult {
   ok: boolean
@@ -26,6 +26,11 @@ export async function runCheck(directory: string, options: { changed?: boolean }
   })
   for (const item of stale) {
     lines.push(`${item.path}: stale: covers changed files but was not updated: ${item.files.join(", ")}`)
+  }
+  if (options.changed) {
+    // What the diagrams now say that they did not at the last commit, so the agent can report it.
+    const changes = await describeChanges(directory).catch(() => undefined)
+    if (changes) lines.push("", "Diagram changes since the last commit:", ...changes.split("\n").map((line) => `  ${line}`), "")
   }
   lines.push(
     `${count} diagram${count === 1 ? "" : "s"}, ${errors} error${errors === 1 ? "" : "s"}, ${findings.length - errors} warning${findings.length - errors === 1 ? "" : "s"}` +

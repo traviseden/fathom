@@ -17,6 +17,20 @@
       }
       const viewer = document.getElementById("viewer")
       viewer.load = (path) => diagrams[path] ?? Promise.reject(new Error(`No diagram at ${path}`))
+      // ?diff compares with an earlier version, where the top diagram had other nodes and edges.
+      if (new URLSearchParams(location.search).has("diff")) {
+        const earlier = {
+          "fathom.mmd": "flowchart LR\n  a[Outside] -- old --> b[Was inside]\n  a --> gone[Gone]\n  %% @title Top\n  %% @dive b ./inner\n  %% @info a An older note.\n",
+          "inner/fathom.mmd": "sequenceDiagram\n  participant web as Website\n  participant api as API\n  web->>api: GET /\n  %% @title Inner\n",
+        }
+        diagrams["fathom.mmd"] = "flowchart LR\n  a[Outside] -- new --> b[Inside]\n  b --> fresh[Fresh]\n  %% @title Top\n  %% @dive b ./inner\n  %% @info a Just a note.\n"
+        viewer.diff = {
+          base: "HEAD",
+          changed: { "fathom.mmd": "modified", "inner/fathom.mmd": "modified" },
+          dirty: ["fathom.mmd", "inner/fathom.mmd"],
+          loadBase: (path) => earlier[path],
+        }
+      }
       viewer.addEventListener("fathom-navigate", (event) => (document.title = event.detail.paths.join(" > ")))
     </script>
   </body>

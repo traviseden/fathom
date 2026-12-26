@@ -15,6 +15,9 @@ export const styles = /* css */ `
   --fathom-info-stroke: #2f9e5b;
   --fathom-plain-fill: #f1f2f4;
   --fathom-plain-stroke: #a3a8b4;
+  --fathom-added: #1a9c4b;
+  --fathom-removed: #d6336c;
+  --fathom-changed: #d9780a;
   --fathom-shadow: 0 8px 28px rgb(20 24 50 / 0.16);
   position: relative;
   display: block;
@@ -41,6 +44,9 @@ export const styles = /* css */ `
   --fathom-info-stroke: #4fbf7f;
   --fathom-plain-fill: #262a33;
   --fathom-plain-stroke: #6b7280;
+  --fathom-added: #40c66f;
+  --fathom-removed: #ff6b9a;
+  --fathom-changed: #ffa94d;
   --fathom-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
 }
 .fathom *, .fathom *::before, .fathom *::after { box-sizing: border-box; }
@@ -64,7 +70,8 @@ export const styles = /* css */ `
   transform-origin: 0 0;
   will-change: transform;
 }
-.fathom-content > svg { display: block; max-width: none !important; }
+/* Visible overflow, so a halo around a node at the edge of the drawing is not cut off. */
+.fathom-content > svg { display: block; max-width: none !important; overflow: visible; }
 
 .fathom-kind-dive .fathom-fill { fill: var(--fathom-dive-fill); }
 .fathom-kind-dive .fathom-stroke { stroke: var(--fathom-dive-stroke); }
@@ -88,6 +95,73 @@ export const styles = /* css */ `
   display: none;
 }
 .fathom-node:focus-visible > .fathom-focus { display: inline; }
+
+.fathom-diff-added, .fathom-line-added { --fathom-mark: var(--fathom-added); }
+.fathom-diff-removed, .fathom-line-removed { --fathom-mark: var(--fathom-removed); }
+.fathom-diff-changed, .fathom-line-changed { --fathom-mark: var(--fathom-changed); }
+.fathom-halo {
+  fill: color-mix(in srgb, var(--fathom-mark) 14%, transparent);
+  stroke: var(--fathom-mark);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.fathom-diff-removed > .fathom-halo { stroke-dasharray: 6 4; }
+.fathom-diff-edge :is(path, line, polyline):not(.marker) { stroke: var(--fathom-mark) !important; stroke-width: 2.5px !important; }
+.fathom-diff-edge .marker { fill: var(--fathom-mark) !important; }
+.fathom-diff-edge text { fill: var(--fathom-mark) !important; font-weight: 600; }
+.fathom-diff-edge :is(span, p, div) { color: var(--fathom-mark) !important; font-weight: 600; }
+.fathom-diff-removed.fathom-diff-edge :is(path, line, polyline):not(.marker) { stroke-dasharray: 6 4 !important; }
+/* A dive node that leads to a change. */
+.fathom-dirty > .fathom-badge circle { fill: var(--fathom-changed); }
+.fathom-dirty > .fathom-badge path { stroke: #fff; }
+
+.fathom-changes {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: min(380px, calc(100% - 190px));
+  max-height: calc(100% - 70px);
+  display: flex;
+  flex-direction: column;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 8px;
+  box-shadow: var(--fathom-shadow);
+}
+.fathom-changes-list {
+  margin: 0;
+  padding: 8px 11px;
+  list-style: none;
+  overflow: auto;
+  border-bottom: 1px solid var(--fathom-border);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.fathom-changes-list li { color: var(--fathom-mark, var(--fathom-muted)); overflow-wrap: anywhere; }
+.fathom-changes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; }
+.fathom-changes-bar button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fathom-accent) 20%, transparent);
+  font-weight: 600;
+}
+.fathom-changes-bar select {
+  font: inherit;
+  color: inherit;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 5px;
+  padding: 3px 4px;
+}
+.fathom-tally { display: flex; gap: 7px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.fathom-tally span { color: var(--fathom-mark, var(--fathom-muted)); }
+.fathom-changes-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--fathom-border); }
+.fathom-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--fathom-changed);
+  vertical-align: 1px;
+}
 
 .fathom-crumbs {
   position: absolute;
