@@ -83,7 +83,7 @@ pnpm e2e
 ## Release
 
 ```sh
-pnpm deploy       # build the website and deploy it to fathom.fly (needs the cf CLI)
+pnpm run deploy   # build the website and deploy it to fathom.fly (needs the cf CLI)
 pnpm release      # build and publish every package to npm (needs npm login)
 ```
 
