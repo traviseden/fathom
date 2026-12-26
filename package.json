@@ -17,7 +17,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "check": "node packages/core/src/cli.ts check",
-    "e2e": "node apps/website/test/e2e.ts && node packages/element/test/e2e.ts"
+    "e2e": "node apps/website/test/e2e.ts && node packages/element/test/e2e.ts",
+    "deploy": "pnpm --filter @fathom-fly/website deploy",
+    "release": "pnpm build && pnpm -r publish --access public"
   },
   "devDependencies": {
     "typescript": "^7.1.2",
