@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/opencode",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "OpenCode plugin for Fathom: a skill for keeping diagrams current, a check tool and a command that shows the diagrams",
   "homepage": "https://fathom.fly",
   "repository": {
@@ -36,5 +36,17 @@
     "solid-js": "^2.0.6",
     "vite": "^8.4.5",
     "vite-plugin-solid": "3.0.0-next.27"
+  },
+  "license": "MIT",
+  "author": "Travis Eden",
+  "keywords": [
+    "mermaid",
+    "diagram",
+    "architecture",
+    "fathom",
+    "opencode"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

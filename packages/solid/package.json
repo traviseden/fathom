@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/solid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "SolidJS viewer for Fathom nested Mermaid diagrams",
   "homepage": "https://fathom.fly",
   "repository": {
@@ -13,11 +13,11 @@
     ".": "./src/index.ts"
   },
   "files": [
-    "src",
     "dist"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "rm -rf dist && vite build && tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@fathom-fly/core": "workspace:*",
@@ -28,5 +28,27 @@
     "solid-js": "^2.0.6",
     "vite": "^8.4.5",
     "vite-plugin-solid": "^3.0.0-next.27"
+  },
+  "license": "MIT",
+  "author": "Travis Eden",
+  "keywords": [
+    "mermaid",
+    "diagram",
+    "architecture",
+    "fathom",
+    "solid"
+  ],
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Parser, resolver and checker for Fathom nested Mermaid diagrams",
   "homepage": "https://fathom.fly",
   "repository": {
@@ -18,14 +18,45 @@
     "./vite": "./src/vite.ts"
   },
   "files": [
-    "src",
     "dist"
   ],
   "scripts": {
     "test": "node --test 'test/*.test.ts'",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "mermaid": "^13.0.0"
+  },
+  "license": "MIT",
+  "author": "Travis Eden",
+  "keywords": [
+    "mermaid",
+    "diagram",
+    "architecture",
+    "fathom"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "fathom": "./dist/cli.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      },
+      "./vite": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -31,6 +31,20 @@ Diagrams sit beside the code they describe. A directory's diagram is its
 `fathom.mmd`, the one at the repo root is the entry point, and extra diagrams
 are named `<name>.fathom.mmd`.
 
+## Install
+
+```sh
+npm install -D @fathom-fly/core        # the fathom command: check, diff, log
+npm install @fathom-fly/solid          # the SolidJS viewer
+npm install @fathom-fly/element        # the viewer as a <fathom-viewer> custom element
+```
+
+For OpenCode, add the plugin to a project's `opencode.json`:
+
+```jsonc
+{ "plugins": ["@fathom-fly/opencode"] }
+```
+
 ## Packages
 
 The packages are published under the `@fathom-fly` npm scope. The command
@@ -148,3 +162,7 @@ ordinary browser tab.
 
 - Diffs on the public website: it has no git at run time, so the diff view
   is in the OpenCode tab and the command line only.
+
+## License
+
+MIT

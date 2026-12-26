@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/element",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "<fathom-viewer> custom element for Fathom nested Mermaid diagrams",
   "homepage": "https://fathom.fly",
   "repository": {
@@ -13,17 +13,21 @@
     ".": "./src/index.tsx"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
-      ".": "./dist/fathom-element.js"
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/fathom-element.js"
+      }
     },
-    "unpkg": "./dist/fathom-element.js"
+    "unpkg": "./dist/fathom-element.js",
+    "jsdelivr": "./dist/fathom-element.js"
   },
   "files": [
-    "src",
     "dist"
   ],
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
@@ -35,5 +39,14 @@
     "solid-js": "^2.0.6",
     "vite": "^8.4.5",
     "vite-plugin-solid": "3.0.0-next.27"
-  }
+  },
+  "license": "MIT",
+  "author": "Travis Eden",
+  "keywords": [
+    "mermaid",
+    "diagram",
+    "architecture",
+    "fathom",
+    "web-component"
+  ]
 }
