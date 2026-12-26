@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { Plugin, Skill } from "@opencode/plugin"
-import { findDiagrams } from "@fathom/core/node"
+import { findDiagrams } from "@fathom-fly/core/node"
 import { runCheck } from "./check.ts"
 import { Fathom } from "./rpc.ts"
 import { startViewerServer, type ViewerServer } from "./viewer-server.ts"

@@ -1,8 +1,8 @@
-import { Fathom, recordLoader } from "@fathom/solid"
+import { Fathom, recordLoader } from "@fathom-fly/solid"
 import { render } from "@solidjs/web"
 import { createSignal, For } from "solid-js"
 import { example } from "./example.ts"
-import { PACKAGES } from "./names.ts"
+import { PACKAGES, REPO } from "./names.ts"
 import "./site.css"
 
 /** A code block that picks out Fathom directives from the Mermaid around them. */
@@ -73,7 +73,8 @@ packages/
     src/checkout/
       fathom.mmd                beside the code it describes`
 
-const SOLID = `import { Fathom, fetchLoader } from "${PACKAGES.solid}"
+const SOLID = `// npm install ${PACKAGES.solid}
+import { Fathom, fetchLoader } from "${PACKAGES.solid}"
 
 // Each diagram is fetched the first time someone dives into it.
 <Fathom load={fetchLoader("/diagrams/")} />`
@@ -82,12 +83,13 @@ const ELEMENT = `<script type="module" src="https://unpkg.com/${PACKAGES.element
 
 <fathom-viewer src="/diagrams/" style="height: 480px"></fathom-viewer>`
 
-const CLI = `$ fathom check
+const CLI = `$ npm install -D ${PACKAGES.core}
+$ npx fathom check
 web/fathom.mmd:9: error: @dive target "./checkout" not found
 db/fathom.mmd:21: error: @info names node "ORDERS", which is not in the diagram
 4 diagrams, 2 errors, 0 warnings
 
-$ fathom check --changed
+$ npx fathom check --changed
 api/fathom.mmd: stale: covers changed files but was not updated: api/src/retry.ts`
 
 const OPENCODE = `// opencode.json
@@ -109,6 +111,7 @@ function Home() {
           <a href="#syntax">Syntax</a>
           <a href="#layout">Layout</a>
           <a href="#use">Use it</a>
+          <a href={REPO}>GitHub</a>
           <a class="cta" href="./fathom/">
             Explore this repo
           </a>
@@ -213,7 +216,8 @@ function Home() {
 
       <footer>
         <p>
-          This site's own architecture is written in Fathom. <a href="./fathom/">Dive into the repository.</a>
+          This site's own architecture is written in Fathom. <a href="./fathom/">Dive into the repository</a>, or read
+          the source on <a href={REPO}>GitHub</a>.
         </p>
       </footer>
     </>

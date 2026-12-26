@@ -3,7 +3,7 @@ import { readFile, realpath } from "node:fs/promises"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { extname, join, sep } from "node:path"
-import { isDiagramFile, normalize } from "@fathom/core"
+import { isDiagramFile, normalize } from "@fathom-fly/core"
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

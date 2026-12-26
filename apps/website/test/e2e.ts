@@ -1,7 +1,7 @@
 /**
  * Drives the home page example in a real browser.
  *
- *   pnpm --filter @fathom/website dev -- --port 5199
+ *   pnpm --filter @fathom-fly/website dev -- --port 5199
  *   node apps/website/test/e2e.ts [http://localhost:5199] [screenshot-dir]
  */
 import assert from "node:assert/strict"

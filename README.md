@@ -1,6 +1,6 @@
 # Fathom
 
-Mermaid diagrams you can dive into.
+Mermaid diagrams you can dive into. Site and live demo: <https://fathom.fly>
 
 One diagram cannot hold a whole system. Fathom lets a node open the diagram
 behind it: start at the infrastructure, dive into the database for its schema,
@@ -33,16 +33,16 @@ are named `<name>.fathom.mmd`.
 
 ## Packages
 
-Package names are placeholders until an npm scope is chosen. Nothing is
-published yet.
+The packages are published under the `@fathom-fly` npm scope. The command
+line tool they install is called `fathom`.
 
 | Package | What it is |
 | --- | --- |
-| [`packages/core`](packages/core) | Directive parser, path resolver, manifest, the `fathom check` CLI and a Vite plugin. No framework. |
-| [`packages/solid`](packages/solid) | `<Fathom>`, the SolidJS viewer: pan and zoom, dive and surface, notes, breadcrumbs. |
-| [`packages/element`](packages/element) | `<fathom-viewer>`, the same viewer as a custom element. |
-| [`packages/opencode`](packages/opencode) | OpenCode plugin: a skill for keeping diagrams current, a `fathom_check` tool and a `/fathom` command that shows the diagrams. |
-| [`apps/website`](apps/website) | The home page, and `/fathom/`, which shows this repo through its own diagrams. |
+| [`@fathom-fly/core`](packages/core) | Directive parser, path resolver, manifest, the `fathom check` CLI and a Vite plugin. No framework. |
+| [`@fathom-fly/solid`](packages/solid) | `<Fathom>`, the SolidJS viewer: pan and zoom, dive and surface, notes, breadcrumbs. |
+| [`@fathom-fly/element`](packages/element) | `<fathom-viewer>`, the same viewer as a custom element. |
+| [`@fathom-fly/opencode`](packages/opencode) | OpenCode plugin: a skill for keeping diagrams current, a `fathom_check` tool and a `/fathom` command that shows the diagrams. |
+| [`apps/website`](apps/website) | <https://fathom.fly>: the home page, and `/fathom/`, which shows this repo through its own diagrams. |
 
 ## Develop
 
@@ -61,8 +61,8 @@ The browser tests need servers running on fixed ports:
 
 ```sh
 pnpm exec playwright install chromium   # once, from apps/website
-pnpm --filter @fathom/website exec vite --port 5199 &
-pnpm --filter @fathom/element exec vite --port 5198 &
+pnpm --filter @fathom-fly/website exec vite --port 5199 &
+pnpm --filter @fathom-fly/element exec vite --port 5198 &
 pnpm e2e
 ```
 
@@ -87,7 +87,7 @@ Build the viewer page once, then point a project's `opencode.json` at the
 package directory:
 
 ```sh
-pnpm --filter @fathom/opencode build
+pnpm --filter @fathom-fly/opencode build
 ```
 
 ```jsonc

@@ -1,5 +1,5 @@
-import "@fathom/element"
-import { fetchLoader } from "@fathom/solid"
+import "@fathom-fly/element"
+import { fetchLoader } from "@fathom-fly/solid"
 
 const viewer = document.querySelector("fathom-viewer")!
 const readHash = () => location.hash.slice(1).split("/").filter(Boolean).map(decodeURIComponent)

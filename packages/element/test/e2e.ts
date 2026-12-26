@@ -1,7 +1,7 @@
 /**
  * Drives the custom element's demo page in a real browser.
  *
- *   pnpm --filter @fathom/element exec vite --port 5198
+ *   pnpm --filter @fathom-fly/element exec vite --port 5198
  *   node packages/element/test/e2e.ts [http://localhost:5198]
  */
 import assert from "node:assert/strict"

@@ -1,4 +1,4 @@
-import { INDEX, dirname, parseDiagram, resolveTarget, type ParsedDiagram } from "@fathom/core"
+import { INDEX, dirname, parseDiagram, resolveTarget, type ParsedDiagram } from "@fathom-fly/core"
 import type { Mermaid, MermaidConfig, RenderResult } from "mermaid"
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import { renderMarkdown } from "./markdown.ts"

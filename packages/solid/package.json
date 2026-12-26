@@ -1,7 +1,13 @@
 {
-  "name": "@fathom/solid",
+  "name": "@fathom-fly/solid",
   "version": "0.0.0",
   "description": "SolidJS viewer for Fathom nested Mermaid diagrams",
+  "homepage": "https://fathom.fly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/traviseden/fathom.git",
+    "directory": "packages/solid"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -14,7 +20,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fathom/core": "workspace:*",
+    "@fathom-fly/core": "workspace:*",
     "mermaid": "^13.0.0"
   },
   "devDependencies": {

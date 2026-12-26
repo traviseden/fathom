@@ -1,4 +1,4 @@
-import { Fathom, fetchLoader } from "@fathom/solid"
+import { Fathom, fetchLoader } from "@fathom-fly/solid"
 import { render } from "@solidjs/web"
 import { createSignal, onSettled } from "solid-js"
 import "./site.css"

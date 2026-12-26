@@ -108,8 +108,8 @@ not as edits to make: read each one and change it only if it is now wrong.
 ## Always check
 
 After editing any diagram, run the `fathom_check` tool and fix what it
-reports. If the tool is not available, run `npx fathom check` in the project
-root. It reports:
+reports. If the tool is not available, run
+`npx -p @fathom-fly/core fathom check` in the project root. It reports:
 
 - Mermaid syntax errors
 - `@dive` targets that do not exist

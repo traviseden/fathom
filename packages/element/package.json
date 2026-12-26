@@ -1,7 +1,13 @@
 {
-  "name": "@fathom/element",
+  "name": "@fathom-fly/element",
   "version": "0.0.0",
   "description": "<fathom-viewer> custom element for Fathom nested Mermaid diagrams",
+  "homepage": "https://fathom.fly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/traviseden/fathom.git",
+    "directory": "packages/element"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.tsx"
@@ -21,7 +27,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fathom/solid": "workspace:*"
+    "@fathom-fly/solid": "workspace:*"
   },
   "devDependencies": {
     "@solidjs/web": "^2.0.6",

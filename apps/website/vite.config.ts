@@ -1,4 +1,4 @@
-import { fathomDiagrams } from "@fathom/core/vite"
+import { fathomDiagrams } from "@fathom-fly/core/vite"
 import { defineConfig } from "vite"
 import solid from "vite-plugin-solid"
 

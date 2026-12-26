@@ -194,10 +194,10 @@ importers:
 
   apps/website:
     dependencies:
-      '@fathom/core':
+      '@fathom-fly/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@fathom/solid':
+      '@fathom-fly/solid':
         specifier: workspace:*
         version: link:../../packages/solid
       '@solidjs/web':
@@ -225,7 +225,7 @@ importers:
 
   packages/element:
     dependencies:
-      '@fathom/solid':
+      '@fathom-fly/solid':
         specifier: workspace:*
         version: link:../solid
     devDependencies:
@@ -247,17 +247,17 @@ importers:
 
   packages/opencode:
     dependencies:
-      '@fathom/core':
+      '@fathom-fly/core':
         specifier: workspace:*
         version: link:../core
       '@opencode/plugin':
         specifier: ^2.6.7
         version: 2.6.7(redis@6.4.0)(solid-js@2.0.6)
     devDependencies:
-      '@fathom/element':
+      '@fathom-fly/element':
         specifier: workspace:*
         version: link:../element
-      '@fathom/solid':
+      '@fathom-fly/solid':
         specifier: workspace:*
         version: link:../solid
       '@solidjs/web':
@@ -275,7 +275,7 @@ importers:
 
   packages/solid:
     dependencies:
-      '@fathom/core':
+      '@fathom-fly/core':
         specifier: workspace:*
         version: link:../core
       mermaid:

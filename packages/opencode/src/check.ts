@@ -1,5 +1,5 @@
-import { checkManifest } from "@fathom/core"
-import { changedFiles, inspectDiagrams, readDiagrams, staleDiagrams } from "@fathom/core/node"
+import { checkManifest } from "@fathom-fly/core"
+import { changedFiles, inspectDiagrams, readDiagrams, staleDiagrams } from "@fathom-fly/core/node"
 
 export interface CheckResult {
   ok: boolean

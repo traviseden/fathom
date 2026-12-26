@@ -12,7 +12,7 @@ export interface FathomDiagramsOptions {
   base?: string
 }
 
-// The slice of Vite's plugin API this file uses, so `@fathom/core` does not depend on Vite's types.
+// The slice of Vite's plugin API this file uses, so `@fathom-fly/core` does not depend on Vite's types.
 interface DevServer {
   middlewares: { use(handler: (req: IncomingMessage, res: ServerResponse, next: () => void) => void): void }
   watcher: { add(path: string): void; on(event: string, listener: (path: string) => void): void }

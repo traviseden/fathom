@@ -1,7 +1,13 @@
 {
-  "name": "@fathom/core",
+  "name": "@fathom-fly/core",
   "version": "0.0.0",
   "description": "Parser, resolver and checker for Fathom nested Mermaid diagrams",
+  "homepage": "https://fathom.fly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/traviseden/fathom.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "bin": {
     "fathom": "./src/cli.ts"

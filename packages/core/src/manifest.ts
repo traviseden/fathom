@@ -21,7 +21,7 @@ export interface Finding extends Problem {
   path: string
 }
 
-/** What a real Mermaid parse found, when one is available (see `inspectDiagrams` in `@fathom/core/node`). */
+/** What a real Mermaid parse found, when one is available (see `inspectDiagrams` in `@fathom-fly/core/node`). */
 export interface Inspection {
   /** Every node, subgraph and participant id Mermaid drew. */
   nodes?: string[]

@@ -1,7 +1,13 @@
 {
-  "name": "@fathom/opencode",
+  "name": "@fathom-fly/opencode",
   "version": "0.0.0",
   "description": "OpenCode plugin for Fathom: a skill for keeping diagrams current, a check tool and a command that shows the diagrams",
+  "homepage": "https://fathom.fly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/traviseden/fathom.git",
+    "directory": "packages/opencode"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -20,12 +26,12 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p gui/tsconfig.json"
   },
   "dependencies": {
-    "@fathom/core": "workspace:*",
+    "@fathom-fly/core": "workspace:*",
     "@opencode/plugin": "^2.6.7"
   },
   "devDependencies": {
-    "@fathom/element": "workspace:*",
-    "@fathom/solid": "workspace:*",
+    "@fathom-fly/element": "workspace:*",
+    "@fathom-fly/solid": "workspace:*",
     "@solidjs/web": "^2.0.6",
     "solid-js": "^2.0.6",
     "vite": "^8.4.5",

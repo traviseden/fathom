@@ -1,7 +1,13 @@
 {
-  "name": "@fathom/website",
+  "name": "@fathom-fly/website",
   "version": "0.0.0",
   "private": true,
+  "homepage": "https://fathom.fly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/traviseden/fathom.git",
+    "directory": "apps/website"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +16,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fathom/core": "workspace:*",
-    "@fathom/solid": "workspace:*",
+    "@fathom-fly/core": "workspace:*",
+    "@fathom-fly/solid": "workspace:*",
     "@solidjs/web": "^2.0.6",
     "solid-js": "^2.0.6"
   },

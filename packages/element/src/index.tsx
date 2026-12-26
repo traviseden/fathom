@@ -1,4 +1,4 @@
-import { Fathom, fetchLoader, type FathomProps } from "@fathom/solid"
+import { Fathom, fetchLoader, type FathomProps } from "@fathom-fly/solid"
 import { render } from "@solidjs/web"
 import { createSignal, Show } from "solid-js"
 

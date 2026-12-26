@@ -1,7 +1,8 @@
-// Package names are placeholders until the npm scope is chosen. Change them here and in each package.json.
 export const PACKAGES = {
-  core: "@fathom/core",
-  solid: "@fathom/solid",
-  element: "@fathom/element",
-  opencode: "@fathom/opencode",
+  core: "@fathom-fly/core",
+  solid: "@fathom-fly/solid",
+  element: "@fathom-fly/element",
+  opencode: "@fathom-fly/opencode",
 } as const
+
+export const REPO = "https://github.com/traviseden/fathom"
