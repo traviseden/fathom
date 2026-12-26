@@ -1,8 +1,12 @@
 # @fathom-fly/element
 
 `<fathom-viewer>`, the [Fathom](https://fathom.fly) diagram viewer as a custom
-element, for any page or framework. Fathom diagrams are Mermaid files where a
-node can open another diagram or a note.
+element, for any page or framework.
+
+Fathom is diagrams you can dive into: a node opens the diagram behind it, so
+you start with the big picture and go as deep as you need. It suits software,
+and anything else you can draw as boxes and arrows. The diagrams are plain
+Mermaid files with a few comments.
 
 ```html
 <script type="module" src="https://unpkg.com/@fathom-fly/element"></script>

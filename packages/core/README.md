@@ -1,8 +1,12 @@
 # @fathom-fly/core
 
-The framework-free part of [Fathom](https://fathom.fly), Mermaid diagrams you
-can dive into: the directive parser, path resolver, checker, differ, the
-`fathom` command and a Vite plugin.
+The framework-free part of [Fathom](https://fathom.fly): the directive parser,
+path resolver, checker, differ, the `fathom` command and a Vite plugin.
+
+Fathom is diagrams you can dive into: a node opens the diagram behind it, so
+you start with the big picture and go as deep as you need. It suits software,
+and anything else you can draw as boxes and arrows. The diagrams are plain
+Mermaid files with a few comments.
 
 ```sh
 npm install -D @fathom-fly/core

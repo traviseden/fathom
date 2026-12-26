@@ -1,8 +1,13 @@
 # @fathom-fly/opencode
 
-[Fathom](https://fathom.fly) for OpenCode. Fathom diagrams are Mermaid files,
-kept beside the code, where a node can open another diagram or a note. This
-plugin has the agent keep them current and lets you look through them.
+[Fathom](https://fathom.fly) for OpenCode. This plugin has the agent keep a
+project's diagrams current as it works, and lets you look through them and
+through what each change did to them.
+
+Fathom is diagrams you can dive into: a node opens the diagram behind it, so
+you start with the big picture and go as deep as you need. It suits software,
+and anything else you can draw as boxes and arrows. The diagrams are plain
+Mermaid files with a few comments.
 
 Add it to a project's `opencode.json`:
 

@@ -1,7 +1,7 @@
 {
   "name": "@fathom-fly/core",
   "version": "0.1.0",
-  "description": "Parser, resolver and checker for Fathom nested Mermaid diagrams",
+  "description": "Parser, checker, differ and CLI for Fathom: diagrams you can dive into, written in plain Mermaid",
   "homepage": "https://fathom.fly",
   "repository": {
     "type": "git",

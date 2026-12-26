@@ -1,8 +1,12 @@
 # @fathom-fly/solid
 
-`<Fathom>`, the SolidJS viewer for [Fathom](https://fathom.fly) diagrams:
-Mermaid files where a node can open another diagram or a note. Pan and zoom,
-dive and surface, breadcrumbs, keyboard controls, and a diff view.
+`<Fathom>`, the SolidJS viewer for [Fathom](https://fathom.fly) diagrams: pan
+and zoom, dive and surface, breadcrumbs, keyboard controls, and a diff view.
+
+Fathom is diagrams you can dive into: a node opens the diagram behind it, so
+you start with the big picture and go as deep as you need. It suits software,
+and anything else you can draw as boxes and arrows. The diagrams are plain
+Mermaid files with a few comments.
 
 ```sh
 npm install @fathom-fly/solid solid-js @solidjs/web
