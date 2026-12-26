@@ -4,7 +4,7 @@ flowchart LR
   manifest["manifest.ts<br/>index and checks"]
   diff["diff.ts<br/>what changed"]
   node["node.ts<br/>files, git, Mermaid"]
-  cli["cli.ts<br/>fathom check, diff"]
+  cli["cli.ts<br/>fathom check, diff, log"]
   vite["vite.ts<br/>dev and build plugin"]
   browser(["Browser code"])
   mermaid[["mermaid"]]
@@ -34,8 +34,9 @@ flowchart LR
   %%   Both work on sources already in memory, so they run in a browser too.
   %% @dive diff ./src/diff.fathom.mmd
   %% @info node Everything that needs Node: walking the tree for diagram files,
-  %%   asking git which files changed and what a diagram said at an earlier
-  %%   commit, and rendering with Mermaid to learn the real node ids.
+  %%   asking git which files changed, what a diagram said at any commit and
+  %%   which commits changed diagrams, and rendering with Mermaid to learn
+  %%   the real node ids.
   %% @info vite Serves each diagram as its own file under `/_fathom/`, so the
   %%   viewer fetches a diagram only when someone dives into it.
   %% @info browser The viewer imports `parse.ts`, `path.ts` and `diff.ts`.

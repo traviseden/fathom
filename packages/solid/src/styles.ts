@@ -119,7 +119,7 @@ export const styles = /* css */ `
   position: absolute;
   left: 10px;
   bottom: 10px;
-  max-width: min(380px, calc(100% - 190px));
+  max-width: min(580px, calc(100% - 190px));
   max-height: calc(100% - 70px);
   display: flex;
   flex-direction: column;
@@ -149,6 +149,8 @@ export const styles = /* css */ `
   border: 1px solid var(--fathom-border);
   border-radius: 5px;
   padding: 3px 4px;
+  max-width: 190px;
+  text-overflow: ellipsis;
 }
 .fathom-tally { display: flex; gap: 7px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .fathom-tally span { color: var(--fathom-mark, var(--fathom-muted)); }

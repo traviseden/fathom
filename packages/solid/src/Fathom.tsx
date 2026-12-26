@@ -23,15 +23,19 @@ import { createViewport, type Box, type Viewport, type WheelMode } from "./viewp
 export interface FathomDiff {
   /** What the earlier version is called, such as `HEAD` or `main`. */
   base: string
+  /** The comparison in words, to follow "changed": `since HEAD`, `in a1b2c3d`. Defaults to `since` and the base. */
+  label?: string
   /** Root-relative paths of the diagrams that differ, and how. */
   changed: Record<string, ChangeStatus>
   /** Diagrams from which a changed one can be reached by diving, changed ones included. */
   dirty: string[]
   /** The earlier source of a diagram, or `undefined` when it did not exist then. */
   loadBase: (path: string) => string | undefined | Promise<string | undefined>
-  /** Other bases the reader may pick. With more than one, the viewer shows a menu. */
-  bases?: string[]
-  onBase?: (base: string) => void
+  /** Other comparisons the reader may pick, in groups: commits, branches. Shown as a menu. */
+  choices?: { label: string; items: { id: string; label: string }[] }[]
+  /** The id of the choice in effect. */
+  selected?: string
+  onChoose?: (id: string) => void
 }
 
 export interface FathomProps {
@@ -164,6 +168,7 @@ export function Fathom(props: FathomProps) {
     return { added: count("added"), removed: count("removed"), changed: count("changed") }
   })
   const changeCount = createMemo(() => Object.keys(props.diff?.changed ?? {}).length)
+  const choiceCount = createMemo(() => (props.diff?.choices ?? []).reduce((sum, group) => sum + group.items.length, 0))
   const media = window.matchMedia("(prefers-color-scheme: dark)")
   const [systemDark, setSystemDark] = createSignal(media.matches)
   const dark = createMemo(() => props.theme === "dark" || (props.theme !== "light" && systemDark()))
@@ -613,7 +618,7 @@ export function Fathom(props: FathomProps) {
         setHelpOpen(!helpOpen)
         break
       case "d":
-        if (!changeCount()) return
+        if (!props.diff) return
         setDiffOn(!diffOn)
         break
       case "b":
@@ -739,7 +744,7 @@ export function Fathom(props: FathomProps) {
         </div>
       </Show>
 
-      <Show when={changeCount() > 0 && props.diff}>
+      <Show when={(changeCount() > 0 || choiceCount() > 1) && props.diff}>
         {(diff) => (
           <div class="fathom-changes" role="region" aria-label="Changes">
             <Show when={diffing() && listed() && report()?.lines.length}>
@@ -753,7 +758,7 @@ export function Fathom(props: FathomProps) {
               <button
                 type="button"
                 aria-pressed={diffing() ? "true" : "false"}
-                title={`${changeCount()} diagram${changeCount() === 1 ? "" : "s"} changed since ${diff().base} (d)`}
+                title={`${changeCount()} diagram${changeCount() === 1 ? "" : "s"} changed ${diff().label ?? `since ${diff().base}`} (d)`}
                 onClick={() => setDiffOn(!diffOn)}
               >
                 Changes · {changeCount()}
@@ -789,10 +794,22 @@ export function Fathom(props: FathomProps) {
                   After
                 </button>
               </Show>
-              <Show when={diffing() && (diff().bases?.length ?? 0) > 1}>
+              <Show when={choiceCount() > 1}>
                 <span class="fathom-changes-sep" />
-                <select aria-label="Compare with" onChange={(event) => diff().onBase?.(event.currentTarget.value)}>
-                  <For each={diff().bases ?? []}>{(base) => <option value={base} selected={base === diff().base}>{`since ${base}`}</option>}</For>
+                <select aria-label="What to compare" title={`Changed ${diff().label ?? `since ${diff().base}`}`} onChange={(event) => diff().onChoose?.(event.currentTarget.value)}>
+                  <For each={diff().choices ?? []} keyed={(group) => group.label}>
+                    {(group) => (
+                      <optgroup label={group().label}>
+                        <For each={group().items} keyed={(item) => item.id}>
+                          {(item) => (
+                            <option value={item().id} selected={item().id === (diff().selected ?? "")}>
+                              {item().label}
+                            </option>
+                          )}
+                        </For>
+                      </optgroup>
+                    )}
+                  </For>
                 </select>
               </Show>
             </div>

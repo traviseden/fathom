@@ -86,6 +86,11 @@ try {
   assert.deepEqual(lines.slice(0, 2), ["+ node fresh", "- node gone"])
   assert.equal(await viewer.locator(".fathom-changes-list .fathom-line-removed").count(), 2)
 
+  // The menu offers other comparisons, and tells the host which one was picked.
+  assert.deepEqual(await viewer.locator(".fathom-changes select optgroup").evaluateAll((groups) => groups.map((group) => (group as HTMLOptGroupElement).label)), ["Working tree", "One commit"])
+  await viewer.locator(".fathom-changes select").selectOption("commit=abc")
+  assert.equal(await viewer.getAttribute("data-chosen"), "commit=abc")
+
   // Before: the earlier drawing, with what was removed.
   await viewer.locator(".fathom-changes-bar button", { hasText: "Before" }).click()
   await viewer.locator(".fathom-content svg .fathom-diff-removed").first().waitFor()

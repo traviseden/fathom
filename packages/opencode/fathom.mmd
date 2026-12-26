@@ -2,6 +2,8 @@ flowchart TD
   subgraph server["Server part: src/index.ts"]
     skill["Fathom skill"]
     tool["fathom_check tool"]
+    difftool["fathom_diff tool"]
+    review["Fathom review skill"]
     rpc["RPC: viewer, check"]
     http["viewer-server.ts<br/>loopback HTTP"]
   end
@@ -17,6 +19,9 @@ flowchart TD
 
   skill --> agent
   agent --> tool
+  review --> agent
+  agent --> difftool
+  difftool --> git
   tool --> files
   panel -- "viewer" --> rpc
   rpc --> http
@@ -29,6 +34,7 @@ flowchart TD
 
   %% @title opencode
   %% @covers src/** gui/** viewer-src/** skills/**
+  %% @dive review ./review.fathom.mmd
   %% @dive agent ./agent.fathom.mmd
   %% @dive http ./src/viewer-server.fathom.mmd
   %% @dive panel ./gui
@@ -39,9 +45,16 @@ flowchart TD
   %% @info tool The same checks as `fathom check`, returned as text. With
   %%   `changed: true` it also lists diagrams whose code changed without them,
   %%   and what changed in the diagrams since the last commit.
-  %% @info git The page asks which diagrams differ from `HEAD`, or from
-  %%   `main` on a branch, and shows the difference. Only committed diagram
-  %%   files are ever read, and nothing is written.
+  %% @info git The page asks which diagrams differ in the comparison its
+  %%   menu or its link chose: uncommitted changes, one commit, everything
+  %%   since a commit, or a branch since it left `main`. Only committed
+  %%   diagram files are ever read, and nothing is written.
+  %% @info difftool Lists what changed in the diagrams between two versions
+  %%   in git, and returns a link that opens the viewer on that comparison.
+  %%   It reads from git only, so a branch needs fetching, not checking out.
+  %% @info review Tells the agent how to fetch a branch or pull request,
+  %%   which comparison answers which question, how to check the diagram
+  %%   changes against the code, and to show the user the viewer.
   %% @info rpc `viewer` starts the HTTP server on first call and returns its
   %%   URL. No port is opened until someone runs the command.
   %% @info page Built by Vite from `viewer-src/`. While visible it asks for

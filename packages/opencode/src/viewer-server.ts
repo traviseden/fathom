@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { extname, join, sep } from "node:path"
 import { isDiagramFile, normalize } from "@fathom-fly/core"
-import { diffBases, readDiagramAt, resolveRef, treeChanges } from "@fathom-fly/core/node"
+import { diagramHistory, readDiagramAt, resolveComparison, treeChanges, type CompareRequest } from "@fathom-fly/core/node"
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -30,10 +30,12 @@ async function inside(root: string, path: string | undefined): Promise<string | 
 /**
  * Serves the built viewer and one project's diagrams on a loopback port.
  * Read-only: `/<token>/` is the page and `/<token>/diagrams/<path>` a diagram
- * source. `/<token>/changes?base=<ref>` lists the diagrams that differ from a
- * git ref, and `/<token>/before?base=<ref>&path=<path>` is a diagram as it was
- * there. Only `fathom.mmd` and `*.fathom.mmd` files are ever read, from the
- * project or from git.
+ * source. `/<token>/changes` lists the diagrams that differ between two
+ * versions (`base`, `head`, `commit` and `fork` choose them),
+ * `/<token>/before?base=<ref>&path=<path>` is a diagram as it was at a ref,
+ * and `/<token>/history` lists the commits that changed diagrams. Only
+ * `fathom.mmd` and `*.fathom.mmd` files are ever read, from the project or
+ * from git.
  */
 export async function startViewerServer(options: { directory: string; assets: string }): Promise<ViewerServer> {
   const token = randomBytes(16).toString("hex")
@@ -69,15 +71,21 @@ export async function startViewerServer(options: { directory: string; assets: st
         return send(200, "text/plain; charset=utf-8", await readFile(file))
       }
       if (rest === "changes") {
-        const base = query.get("base") || "HEAD"
+        const request: CompareRequest = { fork: query.get("fork") === "1" }
+        for (const key of ["base", "head", "commit"] as const) {
+          const value = query.get(key)
+          if (value) request[key] = value
+        }
         // Outside a git repository, or with a ref that names nothing, there is nothing to compare.
-        const [changes, bases, commit] = await Promise.all([
-          treeChanges(options.directory, base).catch(() => undefined),
-          diffBases(options.directory).catch(() => []),
-          resolveRef(options.directory, base),
-        ])
-        if (!changes) return send(404, "text/plain", "Nothing to compare with")
-        return send(200, TYPES[".json"]!, JSON.stringify({ ...changes, bases, commit }))
+        const comparison = await resolveComparison(options.directory, request).catch(() => undefined)
+        const changes = comparison && (await treeChanges(options.directory, comparison.base, comparison.head).catch(() => undefined))
+        if (!comparison || !changes) return send(404, "text/plain", "Nothing to compare with")
+        return send(200, TYPES[".json"]!, JSON.stringify({ ...changes, label: comparison.label }))
+      }
+      if (rest === "history") {
+        const history = await diagramHistory(options.directory).catch(() => undefined)
+        if (!history) return send(404, "text/plain", "No history")
+        return send(200, TYPES[".json"]!, JSON.stringify(history))
       }
       if (rest === "before") {
         const source = await readDiagramAt(options.directory, query.get("base") || "HEAD", query.get("path") ?? "")

@@ -2,13 +2,15 @@
 import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { buildManifest, checkManifest } from "./manifest.ts"
-import { changedFiles, describeChanges, inspectDiagrams, readDiagrams, staleDiagrams } from "./node.ts"
+import { changedFiles, describeChanges, diagramHistory, inspectDiagrams, readDiagrams, staleDiagrams } from "./node.ts"
 
 const HELP = `fathom - nested Mermaid diagrams
 
 Usage:
   fathom check [dir] [--changed] [--json]   Validate every diagram under dir
-  fathom diff [dir] [--base ref]            List diagram changes since a git ref
+  fathom diff [dir] [--base ref] [--head ref] [--fork]
+  fathom diff [dir] --commit ref            List what changed in the diagrams
+  fathom log [dir]                          List the commits that changed diagrams
   fathom manifest [dir]                     Print the diagram manifest as JSON
 
 check reports Mermaid syntax errors, broken @dive targets, node ids that are
@@ -16,8 +18,14 @@ not in their diagram, malformed directives and diagrams nothing dives into. With
 lists diagrams whose @covers globs match files changed since HEAD while the
 diagram itself is unchanged.
 
-diff compares the working tree with a git ref (HEAD by default) and lists the
-nodes, edges, notes and dives that were added, removed or changed.
+diff lists the nodes, edges, notes and dives that were added, removed or
+changed between two versions of the diagrams.
+  (no options)             uncommitted changes: the working tree against HEAD
+  --base ref               everything since ref, uncommitted changes included
+  --base a --head b        from a to b, without touching the working tree
+  --base main --head b --fork
+                           what branch b changed since it left main
+  --commit ref             that one commit, against its parent
 
 Exit code is 1 when there are errors, or stale diagrams with --changed.`
 
@@ -27,7 +35,10 @@ async function main(): Promise<number> {
     options: {
       changed: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
-      base: { type: "string", default: "HEAD" },
+      base: { type: "string" },
+      head: { type: "string" },
+      commit: { type: "string" },
+      fork: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   })
@@ -38,12 +49,27 @@ async function main(): Promise<number> {
   }
   const root = resolve(dir)
   if (command === "diff") {
-    const report = await describeChanges(root, values.base).catch(() => undefined)
+    const report = await describeChanges(root, {
+      ...(values.base !== undefined && { base: values.base }),
+      ...(values.head !== undefined && { head: values.head }),
+      ...(values.commit !== undefined && { commit: values.commit }),
+      fork: values.fork,
+    }).catch(() => undefined)
     if (report === undefined) {
-      console.error(`cannot compare with "${values.base}": not a git repository, or no such ref`)
+      console.error("cannot compare: not a git repository, a ref names no commit, or the two sides share no history")
       return 1
     }
     console.log(report)
+    return 0
+  }
+  if (command === "log") {
+    const history = await diagramHistory(root).catch(() => undefined)
+    if (!history) {
+      console.error("not a git repository, or it has no commits")
+      return 1
+    }
+    for (const entry of history.commits) console.log(`${entry.short}  ${entry.date.slice(0, 10)}  ${entry.subject}`)
+    if (!history.commits.length) console.log("no commit has changed a diagram")
     return 0
   }
   const sources = await readDiagrams(root)

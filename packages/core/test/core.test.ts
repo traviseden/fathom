@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import mermaid from "mermaid"
-import { describeChanges, diffBases, inspectDiagrams, readDiagramAt, resolveRef, staleDiagrams, treeChanges } from "../src/node.ts"
+import { describeChanges, diagramHistory, diffBases, inspectDiagrams, readDiagramAt, readDiagramsAt, resolveComparison, resolveRef, staleDiagrams, treeChanges } from "../src/node.ts"
 
 const infra = `---
 title: ignored frontmatter
@@ -186,13 +186,50 @@ test("finds diagram changes against a git ref", async () => {
     assert.equal(await readDiagramAt(root, "HEAD", "a/new.fathom.mmd"), undefined)
     assert.equal(await readDiagramAt(root, "HEAD", "../outside.fathom.mmd"), undefined)
     assert.equal(await readDiagramAt(root, "HEAD", ".git/config"), undefined)
-    for (const bad of ["--help", "-x", "HEAD:fathom.mmd", "a b", "nope", "HEAD..main", ""]) assert.equal(await resolveRef(root, bad), undefined, bad)
+    for (const bad of ["--help", "-x", "^HEAD", "HEAD:fathom.mmd", "a b", "nope", "HEAD..main", "HEAD^{/init}", "HEAD@{1}", ""]) assert.equal(await resolveRef(root, bad), undefined, bad)
 
     const report = await describeChanges(root)
     assert.match(report ?? "", /a\/b\/fathom\.mmd: modified\n  \+ node z\n  \+ edge y → z/)
     assert.match(report ?? "", /gone\/fathom\.mmd: removed/)
     assert.match(report ?? "", /3 diagrams changed since HEAD/)
     assert.equal(await treeChanges(join(tmpdir())), undefined)
+
+    // History: commit the change, branch off, and compare commits without touching the working tree.
+    git("add", "-A")
+    git("commit", "-q", "-m", "second")
+    git("checkout", "-q", "-b", "feature")
+    await writeFile(join(root, "a/fathom.mmd"), "flowchart LR\n  b --> c --> d\n  %% @dive b ./b\n")
+    git("commit", "-q", "-am", "on feature")
+    git("checkout", "-q", "main")
+    await writeFile(join(root, "fathom.mmd"), "flowchart LR\n  a --> g --> h\n  %% @dive a ./a\n")
+    git("commit", "-q", "-am", "third, on main")
+
+    const history = await diagramHistory(root)
+    assert.deepEqual(history?.commits.map((entry) => entry.subject), ["third, on main", "second", "init"])
+    assert.equal(history?.current, "main")
+    assert.equal(history?.main, "main")
+    assert.deepEqual(history?.branches, ["feature"])
+
+    // One commit against its parent, and the first commit against nothing.
+    const second = history!.commits[1]!
+    const one = await describeChanges(root, { commit: second.commit })
+    assert.match(one ?? "", /a\/b\/fathom\.mmd: modified\n  \+ node z/)
+    assert.match(one ?? "", new RegExp(`3 diagrams changed in ${second.short}`))
+    assert.match((await describeChanges(root, { commit: history!.commits[2]!.commit })) ?? "", /4 diagrams changed in /)
+    assert.match((await describeChanges(root, { commit: "HEAD~1" })) ?? "", /3 diagrams changed/)
+
+    // Everything since a commit, and a branch since it forked: main's own later commit is left out.
+    assert.match((await describeChanges(root, { base: second.commit })) ?? "", /^fathom\.mmd: modified\n  \+ node h\n[^]*1 diagram changed since /)
+    const plain = await describeChanges(root, { base: "main", head: "feature" })
+    assert.match(plain ?? "", /2 diagrams changed from main to feature/)
+    const forked = await describeChanges(root, { base: "main", head: "feature", fork: true })
+    assert.match(forked ?? "", /^a\/fathom\.mmd: modified\n  \+ node d\n  \+ edge c → d\n1 diagram changed on feature since it left main$/)
+    const comparison = await resolveComparison(root, { base: "main", head: "feature", fork: true })
+    assert.deepEqual((await treeChanges(root, comparison!.base, comparison!.head))?.dirty, ["a/fathom.mmd", "fathom.mmd"])
+    assert.deepEqual(Object.keys(await readDiagramsAt(root, "feature")).sort(), ["a/b/fathom.mmd", "a/fathom.mmd", "a/new.fathom.mmd", "fathom.mmd"])
+    assert.equal(await describeChanges(root, { base: "nope" }), undefined)
+    assert.equal(await describeChanges(root, { commit: "--help" }), undefined)
+    assert.equal(await describeChanges(root, { base: "main", head: "feature:fathom.mmd" }), undefined)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

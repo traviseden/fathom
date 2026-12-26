@@ -88,9 +88,16 @@ pnpm e2e
 Diagrams are text in git, so Fathom can show what an edit did to them.
 
 ```sh
-fathom diff                # working tree against HEAD
-fathom diff --base main    # working tree against another ref
+fathom diff                                   # uncommitted changes
+fathom diff --commit a1b2c3d                  # one commit, against its parent
+fathom diff --base v1.0                       # everything since a commit or tag
+fathom diff --base v1.0 --head v1.1           # between two refs
+fathom diff --base main --head feature --fork # what a branch changed since it left main
+fathom log                                    # the commits that changed a diagram
 ```
+
+Nothing is checked out: both sides are read from git, so a branch only needs
+fetching.
 
 ```
 packages/core/fathom.mmd: modified
@@ -100,9 +107,10 @@ packages/core/fathom.mmd: modified
 1 diagram changed since HEAD
 ```
 
-The viewer shows the same thing on the drawing when its host passes a `diff`
-(the OpenCode tab does, comparing with `HEAD`, or with `main` when you pick
-it). Added nodes and edges are green and changed ones amber. Removed ones
+The viewer shows the same thing on the drawing when its host passes a `diff`.
+The OpenCode tab does: it starts on uncommitted changes, and its menu at the
+bottom left switches to any commit that changed a diagram, to everything
+since one, or to a branch since it left `main`. Added nodes and edges are green and changed ones amber. Removed ones
 exist only in the earlier drawing: **Before** shows it, with them in red. A
 dive node with an amber badge leads to a diagram that changed, so you can
 follow a change down from the root.
@@ -130,7 +138,9 @@ pnpm --filter @fathom-fly/opencode build
 The agent gets the `fathom` skill and the `fathom_check` tool. OpenCode Desktop
 (2.6 or newer) also gets a `/fathom` command, which opens the diagrams in a
 browser tab beside the session, keeps them current as the agent edits and
-shows what changed since the last commit. The
+shows what changed, in uncommitted work or in any past commit or branch. A
+second skill, Fathom review, and the `fathom_diff` tool let the agent fetch a
+branch or pull request and walk through what it changed. The
 web UI does not load third-party plugin UI, so there open the viewer URL in an
 ordinary browser tab.
 
@@ -138,4 +148,3 @@ ordinary browser tab.
 
 - Diffs on the public website: it has no git at run time, so the diff view
   is in the OpenCode tab and the command line only.
-- Comparing two arbitrary refs. One side is always the working tree.

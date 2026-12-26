@@ -5,7 +5,7 @@ import { request } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
-import { runCheck } from "../src/check.ts"
+import { diffQuery, runCheck, runDiff } from "../src/check.ts"
 import { startViewerServer, type ViewerServer } from "../src/viewer-server.ts"
 
 let root: string
@@ -111,11 +111,13 @@ test("reports diagrams that fell behind changed code", async () => {
 })
 
 test("serves what changed since a git ref, and diagrams as they were there", async () => {
-  const changes = (await (await get("./changes")).json()) as { base: string; changed: Record<string, string>; dirty: string[]; bases: string[] }
-  assert.equal(changes.base, "HEAD")
+  type Changes = { base: string; head?: string; label: string; changed: Record<string, string>; dirty: string[] }
+  const changes = (await (await get("./changes")).json()) as Changes
+  assert.match(changes.base, /^[0-9a-f]{40}$/)
+  assert.equal(changes.head, undefined)
+  assert.equal(changes.label, "since HEAD")
   assert.deepEqual(changes.changed, { "pkg/fathom.mmd": "modified" })
   assert.deepEqual(changes.dirty, ["fathom.mmd", "pkg/fathom.mmd"])
-  assert.deepEqual(changes.bases, ["HEAD"])
 
   const earlier = await get("./before?base=HEAD&path=pkg/fathom.mmd")
   assert.equal(earlier.status, 200)
@@ -127,14 +129,54 @@ test("serves what changed since a git ref, and diagrams as they were there", asy
     "./before?base=HEAD&path=pkg/src/code.ts",
     "./before?base=HEAD&path=../secret.fathom.mmd",
     "./before?base=HEAD&path=missing.fathom.mmd",
+    "./before?base=HEAD&path=link.fathom.mmd",
     "./before?base=nope&path=pkg/fathom.mmd",
     "./before?base=--output%3Dx&path=pkg/fathom.mmd",
     "./before?base=HEAD%3Apkg/src/code.ts&path=pkg/fathom.mmd",
     "./changes?base=nope",
     "./changes?base=--help",
+    "./changes?commit=nope",
+    "./changes?base=HEAD&head=nope",
   ]) {
     assert.equal((await get(path)).status, 404, path)
   }
+})
+
+test("compares commits from the history, and the agent's tool reports them", async () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: project, stdio: "pipe" })
+  git("add", "-A")
+  git("commit", "-q", "-m", "add z")
+
+  const history = (await (await get("./history")).json()) as { commits: { commit: string; subject: string }[]; branches: string[] }
+  assert.deepEqual(history.commits.map((entry) => entry.subject), ["add z", "init"])
+  const [latest, first] = history.commits
+
+  // One commit: both sides come from git, and the later one is what the page shows.
+  const one = (await (await get(`./changes?commit=${latest!.commit}`)).json()) as { base: string; head: string; label: string; changed: Record<string, string> }
+  assert.equal(one.head, latest!.commit)
+  assert.equal(one.base, first!.commit)
+  assert.deepEqual(one.changed, { "pkg/fathom.mmd": "modified" })
+  assert.match(await (await get(`./before?base=${one.head}&path=pkg/fathom.mmd`)).text(), /y --> z/)
+  assert.doesNotMatch(await (await get(`./before?base=${one.base}&path=pkg/fathom.mmd`)).text(), /z/)
+  // The first commit is compared with nothing: every diagram in it is new.
+  const root = (await (await get(`./changes?commit=${first!.commit}`)).json()) as { changed: Record<string, string> }
+  assert.deepEqual(root.changed, { "fathom.mmd": "added", "pkg/fathom.mmd": "added" })
+  assert.equal(Object.keys(((await (await get("./changes")).json()) as { changed: object }).changed).length, 0)
+
+  // The symlink is committed now. Git stores it as the path it points to, which must not be served.
+  assert.equal((await get(`./before?base=${latest!.commit}&path=link.fathom.mmd`)).status, 404)
+
+  const report = await runDiff(project, { commit: "HEAD" })
+  assert.equal(report.ok, true)
+  assert.match(report.report, /pkg\/fathom\.mmd: modified\n  \+ node z\n  \+ edge y → z\n1 diagram changed in /)
+  assert.match((await runDiff(project, { base: "HEAD~1" })).report, /1 diagram changed since HEAD~1/)
+  const missing = await runDiff(project, { base: "main", head: "origin/nope", fork: true })
+  assert.equal(missing.ok, false)
+  assert.match(missing.report, /git fetch/)
+  assert.equal(diffQuery({ base: "main", head: "origin/x", fork: true }), "base=main&head=origin%2Fx&fork=1")
+  assert.equal(diffQuery({ commit: "abc", base: "ignored" }), "commit=abc")
+  assert.equal(diffQuery({}), "")
 })
 
 test("says so when there are no diagrams", async () => {

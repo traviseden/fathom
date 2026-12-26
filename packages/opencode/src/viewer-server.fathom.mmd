@@ -3,7 +3,7 @@ flowchart TD
   host{"Host is 127.0.0.1<br/>or localhost?"}
   token{"GET under the<br/>token path?"}
   kind{"Under diagrams/?"}
-  diff{"changes or before?"}
+  diff{"changes, before<br/>or history?"}
   ref{"A real git ref,<br/>and a diagram path?"}
   git[("git diff, git show")]
   name{"Named fathom.mmd<br/>or *.fathom.mmd?"}
@@ -40,10 +40,13 @@ flowchart TD
   %%   starts. The server binds to 127.0.0.1 on a port the OS picks.
   %% @info name The server reads nothing from the project except files that
   %%   follow the diagram naming convention.
-  %% @info diff `changes` lists the diagrams that differ between a git ref
-  %%   and the working tree. `before` is one diagram as it was at that ref.
+  %% @info diff `changes` lists the diagrams that differ between two
+  %%   versions: a ref and the working tree, two refs, or one commit and its
+  %%   parent. `before` is one diagram as it was at a ref. `history` lists
+  %%   the commits that changed a diagram, and the branches.
   %% @info ref The ref must resolve to a commit, and may not start with a
   %%   dash or hold a colon, so it cannot become a git option or name
-  %%   another file. The path must follow the diagram naming convention.
+  %%   another file. The path must follow the diagram naming convention,
+  %%   and a symlink committed under such a name is not served.
   %% @info within Symlinks are resolved first, so a link named like a
   %%   diagram cannot point outside the project.

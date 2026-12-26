@@ -29,6 +29,13 @@
           changed: { "fathom.mmd": "modified", "inner/fathom.mmd": "modified" },
           dirty: ["fathom.mmd", "inner/fathom.mmd"],
           loadBase: (path) => earlier[path],
+          label: "since HEAD",
+          choices: [
+            { label: "Working tree", items: [{ id: "", label: "Uncommitted changes" }] },
+            { label: "One commit", items: [{ id: "commit=abc", label: "abc Add fresh" }] },
+          ],
+          selected: "",
+          onChoose: (id) => (viewer.dataset.chosen = id),
         }
       }
       viewer.addEventListener("fathom-navigate", (event) => (document.title = event.detail.paths.join(" > ")))

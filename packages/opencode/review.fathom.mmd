@@ -1,0 +1,39 @@
+flowchart TD
+  ask(["What changed in this commit,<br/>range, branch or pull request?"])
+  fetch["git fetch the branch<br/>or pull request"]
+  pick{"Which comparison?"}
+  one["commit"]
+  since["base"]
+  branch["base, head, fork"]
+  diff["fathom_diff"]
+  verify["Check the diagram changes<br/>against the code diff"]
+  show["Open the Viewer link<br/>beside the conversation"]
+  report(["Report structure first"])
+
+  ask --> fetch
+  fetch --> pick
+  pick -- "one commit" --> one
+  pick -- "since a commit or tag" --> since
+  pick -- "a branch" --> branch
+  one --> diff
+  since --> diff
+  branch --> diff
+  diff --> verify
+  diff --> show
+  verify --> report
+
+  %% @title How the agent reviews changes
+  %% @covers skills/fathom-review/SKILL.md src/check.ts
+  %% @info fetch Fetching is enough. The comparison reads from git, so the
+  %%   agent does not check out, stash or switch branches, and the user's
+  %%   working tree is left alone.
+  %% @info branch `fork` compares from the commit where the branch left its
+  %%   base. Without it, everything that landed on the base since would
+  %%   show up backwards, as if the branch had undone it.
+  %% @info since Uncommitted changes are included, since the later side is
+  %%   the working tree unless `head` names a commit.
+  %% @info verify In both directions: each listed change should be in the
+  %%   code, and code whose structure changed with no diagram change is a
+  %%   finding.
+  %% @info show The link opens the viewer on the same comparison. It works
+  %%   only on this machine and only until OpenCode restarts.
