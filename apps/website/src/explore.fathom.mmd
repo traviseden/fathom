@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant user as Visitor
+  participant url as URL hash
+  participant page as explore.tsx
+  participant viewer as Fathom viewer
+  participant files as /_fathom/ files
+
+  user->>url: opens /fathom/#solid/viewport
+  url->>page: read ids from the hash
+  page->>viewer: trail = [solid, viewport]
+  viewer->>files: fetch each diagram on the way down
+  viewer-->>page: onNavigate(ids)
+  user->>viewer: clicks a dive node
+  viewer-->>page: onNavigate(ids)
+  page->>url: pushState(new hash)
+  user->>url: browser Back
+  url->>page: popstate
+  page->>viewer: trail = previous ids
+
+  %% @title Deep links
+  %% @covers explore.tsx
+  %% @info url The hash is the list of node ids dived through from the root,
+  %%   so any depth can be linked to and the Back button surfaces.
+  %% @info viewer Walks the ids from the root, resolving each `@dive`, and
+  %%   stops at the first id that is not one.
+  %% @info files One request per diagram, made only when it is needed.

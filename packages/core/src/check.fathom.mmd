@@ -1,0 +1,31 @@
+flowchart TD
+  find["Find fathom.mmd and<br/>*.fathom.mmd files"]
+  inspect["Render each with Mermaid"]
+  directives["Check directives"]
+  nodes["Check node ids"]
+  targets["Check dive targets"]
+  reach["Walk dives from the root"]
+  stale["Compare @covers<br/>with changed files"]
+  report(["Report and exit code"])
+
+  find --> inspect
+  inspect --> directives
+  directives --> nodes
+  nodes --> targets
+  targets --> reach
+  reach --> report
+  find -. "--changed" .-> stale
+  stale --> report
+
+  %% @title fathom check
+  %% @covers cli.ts manifest.ts node.ts
+  %% @info find Skips dot directories, `node_modules` and build output.
+  %%   Symlinks are not followed.
+  %% @info inspect A syntax error becomes a finding with Mermaid's own message
+  %%   and line. A diagram that renders yields the exact ids Mermaid drew.
+  %% @info nodes Every `@dive` and `@info` must name a node, subgraph or
+  %%   participant that Mermaid drew.
+  %% @info reach A diagram no `@dive` leads to is a warning, not an error.
+  %% @info stale A diagram is stale when a file matching its `@covers` globs
+  %%   changed since `HEAD` and the diagram did not. Untracked files count.
+  %% @info report Exit code 1 on any error, or on any stale diagram with `--changed`.

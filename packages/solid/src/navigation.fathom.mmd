@@ -1,0 +1,25 @@
+stateDiagram-v2
+  [*] --> loading
+  loading --> ready: rendered
+  loading --> failed: load or syntax error
+  ready --> reading: click an info node
+  reading --> ready: Esc or click away
+  reading --> diving: Dive in
+  ready --> diving: click a dive node
+  diving --> loading: zoomed into the node
+  ready --> surfacing: Esc or a breadcrumb
+  failed --> surfacing: Esc or a breadcrumb
+  surfacing --> loading: zoomed out
+  ready --> loading: trail, theme or loader changed
+
+  %% @title Navigation
+  %% @covers Fathom.tsx
+  %% @info loading Fetches the source and Mermaid together, then renders.
+  %%   Each attempt carries a sequence number, and a result that arrives
+  %%   after a newer attempt started is dropped.
+  %% @info diving The view zooms until the node fills it while the target
+  %%   loads. The new diagram then grows from small to fitted.
+  %% @info surfacing The parent appears framed on the node you came out of
+  %%   and pulls back to fitted. Keyboard focus returns to that node.
+  %% @info reading The note is open. A node with both `@info` and `@dive` opens its note first.
+  %% @info failed Shows the path and the error. The breadcrumbs still work.

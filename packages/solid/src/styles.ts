@@ -1,0 +1,219 @@
+/** The viewer's stylesheet, adopted into whichever document or shadow root hosts it. */
+export const styles = /* css */ `
+.fathom {
+  --fathom-bg: #ffffff;
+  --fathom-fg: #1a1d2e;
+  --fathom-muted: #62677f;
+  --fathom-surface: #ffffff;
+  --fathom-border: #d9dbe7;
+  --fathom-accent: #0b7285;
+  --fathom-accent-fg: #ffffff;
+  --fathom-info: #1f7a45;
+  --fathom-dive-fill: #f0f1fe;
+  --fathom-dive-stroke: #6a6fdc;
+  --fathom-info-fill: #e6f6ec;
+  --fathom-info-stroke: #2f9e5b;
+  --fathom-plain-fill: #f1f2f4;
+  --fathom-plain-stroke: #a3a8b4;
+  --fathom-shadow: 0 8px 28px rgb(20 24 50 / 0.16);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  overflow: hidden;
+  background: var(--fathom-bg);
+  color: var(--fathom-fg);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.fathom[data-theme="dark"] {
+  --fathom-bg: #0f1420;
+  --fathom-fg: #e6e9f5;
+  --fathom-muted: #99a0ba;
+  --fathom-surface: #1a2030;
+  --fathom-border: #2f3750;
+  --fathom-accent: #4fd1e0;
+  --fathom-accent-fg: #06222a;
+  --fathom-info: #5fd08d;
+  --fathom-dive-fill: #23254a;
+  --fathom-dive-stroke: #8a8ff5;
+  --fathom-info-fill: #16352a;
+  --fathom-info-stroke: #4fbf7f;
+  --fathom-plain-fill: #262a33;
+  --fathom-plain-stroke: #6b7280;
+  --fathom-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+}
+.fathom *, .fathom *::before, .fathom *::after { box-sizing: border-box; }
+
+.fathom-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.fathom-stage[data-dragging] { cursor: grabbing; }
+.fathom-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--fathom-accent); }
+.fathom-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.fathom-content > svg { display: block; max-width: none !important; }
+
+.fathom-kind-dive .fathom-fill { fill: var(--fathom-dive-fill); }
+.fathom-kind-dive .fathom-stroke { stroke: var(--fathom-dive-stroke); }
+.fathom-kind-info .fathom-fill { fill: var(--fathom-info-fill); }
+.fathom-kind-info .fathom-stroke { stroke: var(--fathom-info-stroke); }
+.fathom-kind-plain .fathom-fill { fill: var(--fathom-plain-fill); }
+.fathom-kind-plain .fathom-stroke { stroke: var(--fathom-plain-stroke); }
+.fathom-node { cursor: pointer; outline: none; }
+.fathom-stage[data-dragging] .fathom-node { cursor: grabbing; }
+.fathom-badge { pointer-events: none; }
+.fathom-badge circle { fill: var(--fathom-accent); stroke: var(--fathom-bg); stroke-width: 1.5; }
+.fathom-badge path { fill: none; stroke: var(--fathom-accent-fg); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fathom-badge-info circle { fill: var(--fathom-info); }
+.fathom-node:hover > .fathom-badge circle { stroke: var(--fathom-fg); }
+.fathom-focus {
+  fill: none;
+  stroke: var(--fathom-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+  display: none;
+}
+.fathom-node:focus-visible > .fathom-focus { display: inline; }
+
+.fathom-crumbs {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 8px;
+  box-shadow: var(--fathom-shadow);
+}
+.fathom-crumbs li { display: flex; align-items: center; gap: 2px; }
+.fathom-crumbs li + li::before { content: "/"; color: var(--fathom-muted); padding: 0 2px; }
+.fathom button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.fathom button:hover:not(:disabled) { background: color-mix(in srgb, var(--fathom-fg) 9%, transparent); }
+.fathom button:focus-visible, .fathom a:focus-visible, .fathom-popover:focus-visible {
+  outline: 2px solid var(--fathom-accent);
+  outline-offset: 1px;
+}
+.fathom-crumbs button[aria-current] { font-weight: 600; cursor: default; }
+.fathom-crumbs button[aria-current]:hover { background: none; }
+
+.fathom-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 8px;
+  box-shadow: var(--fathom-shadow);
+}
+.fathom-controls button { min-width: 28px; font-variant-numeric: tabular-nums; }
+
+.fathom-popover, .fathom-help {
+  position: absolute;
+  z-index: 2;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 10px;
+  box-shadow: var(--fathom-shadow);
+  padding: 12px 14px;
+  overflow: auto;
+}
+.fathom-popover { max-height: 60%; transform: translateX(-50%); }
+.fathom-popover h2, .fathom-help h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.fathom-popover p { margin: 0 0 8px; }
+.fathom-popover ul { margin: 0 0 8px; padding-left: 18px; }
+.fathom-popover > div > :last-child { margin-bottom: 0; }
+.fathom-popover code, .fathom-help kbd, .fathom-error pre {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.fathom-popover code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fathom-fg) 9%, transparent);
+}
+.fathom-popover a { color: var(--fathom-accent); }
+.fathom-popover-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.fathom .fathom-primary { background: var(--fathom-accent); color: var(--fathom-accent-fg); font-weight: 600; }
+.fathom .fathom-primary:hover:not(:disabled) { background: var(--fathom-accent); filter: brightness(1.08); }
+
+.fathom-help { right: 10px; bottom: 52px; width: min(300px, calc(100% - 20px)); max-height: calc(100% - 64px); }
+.fathom-help dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; }
+.fathom-help dt { white-space: nowrap; }
+.fathom-help dd { margin: 0; color: var(--fathom-muted); }
+.fathom-help kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--fathom-border);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fathom-fg) 5%, transparent);
+}
+
+.fathom-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 56px 24px;
+  color: var(--fathom-muted);
+  pointer-events: none;
+}
+.fathom-error { pointer-events: auto; max-width: 640px; max-height: 100%; overflow: auto; color: var(--fathom-fg); }
+.fathom-error h2 { margin: 0 0 6px; font-size: 14px; }
+.fathom-error p { margin: 0 0 8px; color: var(--fathom-muted); }
+.fathom-error pre {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+  border: 1px solid var(--fathom-border);
+  border-radius: 8px;
+  background: var(--fathom-surface);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fathom-content { transition: none !important; }
+}
+`
+
+let sheet: CSSStyleSheet | undefined
+
+/** Adopts the stylesheet into the document or shadow root that contains `el`. */
+export function adoptStyles(el: Element): void {
+  const root = el.getRootNode()
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return
+  if (!sheet) {
+    sheet = new CSSStyleSheet()
+    sheet.replaceSync(styles)
+  }
+  if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+}

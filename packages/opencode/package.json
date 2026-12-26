@@ -1,0 +1,34 @@
+{
+  "name": "@fathom/opencode",
+  "version": "0.0.0",
+  "description": "OpenCode plugin for Fathom: a skill for keeping diagrams current, a check tool and a command that shows the diagrams",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "skills",
+    "viewer"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json && tsc -p gui/tsconfig.json"
+  },
+  "dependencies": {
+    "@fathom/core": "workspace:*",
+    "@opencode/plugin": "^2.6.7"
+  },
+  "devDependencies": {
+    "@fathom/element": "workspace:*",
+    "@fathom/solid": "workspace:*",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6",
+    "vite": "^8.4.5",
+    "vite-plugin-solid": "3.0.0-next.27"
+  }
+}

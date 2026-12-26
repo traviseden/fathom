@@ -1,0 +1,25 @@
+{
+  "name": "@fathom/core",
+  "version": "0.0.0",
+  "description": "Parser, resolver and checker for Fathom nested Mermaid diagrams",
+  "type": "module",
+  "bin": {
+    "fathom": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./vite": "./src/vite.ts"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "mermaid": "^13.0.0"
+  }
+}

@@ -1,0 +1,39 @@
+flowchart LR
+  parse["parse.ts<br/>directives"]
+  path["path.ts<br/>target resolution"]
+  manifest["manifest.ts<br/>index and checks"]
+  node["node.ts<br/>files, git, Mermaid"]
+  cli["cli.ts<br/>fathom check"]
+  vite["vite.ts<br/>dev and build plugin"]
+  browser(["Browser code"])
+  mermaid[["mermaid"]]
+
+  parse --> manifest
+  path --> manifest
+  manifest --> node
+  node --> cli
+  node --> vite
+  node -. "optional" .-> mermaid
+  parse --> browser
+  path --> browser
+
+  %% @title core
+  %% @covers src/** test/**
+  %% @dive parse ./src/parse.fathom.mmd
+  %% @dive cli ./src/check.fathom.mmd
+  %% @info path Turns a `@dive` target into a root-relative path.
+  %%   - Relative to the diagram that declares it, or to the root when it starts with `/`
+  %%   - A target that is not an `.mmd` file is a directory, and means its `fathom.mmd`
+  %%   - A target that climbs out of the root resolves to nothing
+  %% @info manifest `buildManifest` indexes every diagram's title, dives and notes.
+  %%   `checkManifest` reports broken dives, unknown node ids and unreachable diagrams.
+  %%   Both work on sources already in memory, so they run in a browser too.
+  %% @info node Everything that needs Node: walking the tree for diagram files,
+  %%   asking git which files changed, and rendering with Mermaid to learn the
+  %%   real node ids.
+  %% @info vite Serves each diagram as its own file under `/_fathom/`, so the
+  %%   viewer fetches a diagram only when someone dives into it.
+  %% @info browser The viewer imports only `parse.ts` and `path.ts`. Nothing it
+  %%   pulls in touches the file system.
+  %% @info mermaid Loaded with a dynamic import. Without it the check still
+  %%   runs, matching node ids against the diagram text instead.

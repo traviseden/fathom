@@ -1,0 +1,21 @@
+{
+  "name": "fathom-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fathom/website dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "check": "node packages/core/src/cli.ts check",
+    "e2e": "node apps/website/test/e2e.ts && node packages/element/test/e2e.ts"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "@types/node": "^26.0.0"
+  }
+}

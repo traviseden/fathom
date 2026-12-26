@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant fathom as Fathom
+  participant load as load(path)
+  participant core as core
+  participant mermaid as mermaid
+  participant nodes as nodes.ts
+  participant viewport as viewport
+
+  fathom->>load: path of the diagram
+  load-->>fathom: Mermaid source
+  fathom->>core: parseDiagram(source)
+  core-->>fathom: title, dives, notes
+  fathom->>mermaid: render(id, source, theme)
+  mermaid-->>fathom: svg, width, height
+  fathom->>nodes: find and mark each node
+  fathom->>viewport: resize, then fit
+
+  %% @title Rendering one diagram
+  %% @covers Fathom.tsx nodes.ts
+  %% @info load Results are cached per path, and a failed load is forgotten
+  %%   so the next attempt retries. Hovering or focusing a dive node starts
+  %%   loading its target early.
+  %% @info mermaid The theme is passed per call, so the viewer never changes
+  %%   Mermaid's global config for the rest of the page.
+  %% @info nodes A directive naming a node Mermaid did not draw logs a
+  %%   console warning and is skipped.

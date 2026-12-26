@@ -1,0 +1,5 @@
+export { Fathom } from "./Fathom.tsx"
+export type { FathomProps } from "./Fathom.tsx"
+export { fetchLoader, recordLoader } from "./loaders.ts"
+export { styles } from "./styles.ts"
+export type { WheelMode } from "./viewport.ts"

@@ -1,0 +1,35 @@
+flowchart TD
+  line(["Next line"])
+  front{"Inside front matter?"}
+  comment{"A %% comment?"}
+  body["Diagram body:<br/>first word is the type"]
+  directive{"Starts with @?"}
+  known{"Known directive?"}
+  record["Record title, dive,<br/>info or covers"]
+  warn["Warning:<br/>unknown directive"]
+  cont{"Indented, with<br/>a note open?"}
+  append["Append to the note"]
+  close["Close the open note"]
+
+  line --> front
+  front -- "yes" --> line
+  front -- "no" --> comment
+  comment -- "no" --> body
+  body --> close
+  comment -- "yes" --> directive
+  directive -- "yes" --> known
+  known -- "yes" --> record
+  known -- "no" --> warn
+  directive -- "no" --> cont
+  cont -- "yes" --> append
+  cont -- "no" --> close
+
+  %% @title Parsing a diagram
+  %% @covers parse.ts
+  %% @info record Malformed directives become errors with their line number:
+  %%   a missing node id or path, a second `@title`, or two `@dive`s for one node.
+  %% @info cont A comment line continues a note when its text is indented two
+  %%   or more spaces past the `%%`. A lone `.` on such a line breaks the
+  %%   paragraph. A bare `%%` is an error, because Mermaid draws it as a node.
+  %% @info body Lines like `%%{init: ...}%%` are Mermaid's own directives and
+  %%   are left alone.

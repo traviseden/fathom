@@ -1,0 +1,36 @@
+flowchart TD
+  req(["Request"])
+  host{"Host is 127.0.0.1<br/>or localhost?"}
+  token{"GET under the<br/>token path?"}
+  kind{"Under diagrams/?"}
+  name{"Named fathom.mmd<br/>or *.fathom.mmd?"}
+  within{"Real path inside<br/>the project?"}
+  asset{"A known asset<br/>inside viewer/?"}
+  ok(["200"])
+  forbidden(["403"])
+  missing(["404"])
+
+  req --> host
+  host -- "no" --> forbidden
+  host -- "yes" --> token
+  token -- "no" --> missing
+  token -- "yes" --> kind
+  kind -- "yes" --> name
+  name -- "no" --> missing
+  name -- "yes" --> within
+  within -- "no" --> missing
+  within -- "yes" --> ok
+  kind -- "no" --> asset
+  asset -- "no" --> missing
+  asset -- "yes" --> ok
+
+  %% @title Serving diagrams locally
+  %% @covers viewer-server.ts
+  %% @info host A page on another origin can reach a loopback port by
+  %%   rebinding DNS, but it cannot forge the Host header.
+  %% @info token 16 random bytes in the path, new each time the server
+  %%   starts. The server binds to 127.0.0.1 on a port the OS picks.
+  %% @info name The server reads nothing from the project except files that
+  %%   follow the diagram naming convention.
+  %% @info within Symlinks are resolved first, so a link named like a
+  %%   diagram cannot point outside the project.

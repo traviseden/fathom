@@ -1,0 +1,11 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "fathom"
+name = "Fathom"
+version = "0.0.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Show this project's nested Mermaid diagrams in a side tab"
+# server-write (which includes server-rpc) lets the command ask the plugin's server part for the local
+# viewer URL with the session's folder named, which plain server-rpc cannot do yet. embeds opens that
+# page in one of the app's browser tabs.
+capabilities = ["server-write", "embeds"]

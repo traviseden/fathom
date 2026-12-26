@@ -1,0 +1,26 @@
+{
+  "name": "@fathom/solid",
+  "version": "0.0.0",
+  "description": "SolidJS viewer for Fathom nested Mermaid diagrams",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fathom/core": "workspace:*",
+    "mermaid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6",
+    "vite": "^8.4.5",
+    "vite-plugin-solid": "^3.0.0-next.27"
+  }
+}

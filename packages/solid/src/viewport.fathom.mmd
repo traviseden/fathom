@@ -1,0 +1,42 @@
+flowchart LR
+  wheel(["Wheel event"])
+  pointer(["Pointer events"])
+  gesture(["Safari gesture"])
+  keys(["Keys"])
+  buttons(["Toolbar"])
+  pinch{"Ctrl or Cmd held,<br/>or a mouse wheel?"}
+  count{"How many pointers?"}
+  zoom["Zoom about a point"]
+  pan["Pan"]
+  fit["Fit to view"]
+  apply["Apply transform<br/>to the content"]
+
+  wheel --> pinch
+  pinch -- "yes" --> zoom
+  pinch -- "no" --> pan
+  pointer --> count
+  count -- "one, past 4px" --> pan
+  count -- "two" --> zoom
+  gesture --> zoom
+  keys --> pan
+  keys --> zoom
+  keys --> fit
+  buttons --> zoom
+  buttons --> fit
+  zoom --> apply
+  pan --> apply
+  fit --> apply
+
+  %% @title Pan and zoom
+  %% @covers viewport.ts
+  %% @info pinch Browsers report a trackpad pinch as a wheel event with Ctrl
+  %%   set. A mouse wheel is told from a two-finger scroll by its whole-notch
+  %%   deltas. The `wheel` prop overrides the guess with `zoom` or `pan`.
+  %% @info count The pointer is captured only once a press has moved 4px, so
+  %%   a plain click still lands on the node under it.
+  %% @info keys Arrows or `h j k l` pan, `+` and `-` zoom, `0` fits and `1`
+  %%   shows actual size. Shift makes pan steps bigger.
+  %% @info fit Centers the diagram in the space the breadcrumbs and toolbar
+  %%   leave clear, and never enlarges it past 100%.
+  %% @info apply A CSS transform on one element. Animated changes use a
+  %%   transition, which is skipped under reduced motion.

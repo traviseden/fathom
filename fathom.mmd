@@ -1,0 +1,36 @@
+flowchart TD
+  files[("Diagram files<br/>fathom.mmd beside the code")]
+  core["core<br/>parse and check"]
+  solid["solid<br/>the viewer"]
+  element["element<br/>fathom-viewer tag"]
+  opencode["opencode<br/>agent plugin"]
+  website["website<br/>docs and this page"]
+  agent(["Coding agent"])
+  reader(["Reader"])
+
+  files --> core
+  core --> solid
+  solid --> element
+  solid --> website
+  element --> opencode
+  core --> opencode
+  opencode -- "skill and check tool" --> agent
+  agent -- "edits" --> files
+  website --> reader
+  opencode -- "diagram tab" --> reader
+
+  %% @title Fathom
+  %% @dive core ./packages/core
+  %% @dive solid ./packages/solid
+  %% @dive element ./packages/element
+  %% @dive opencode ./packages/opencode
+  %% @dive website ./apps/website
+  %% @info files Ordinary Mermaid files with a few comment directives.
+  %%   - `fathom.mmd` is a directory's diagram, and the one at the root is the entry point
+  %%   - `name.fathom.mmd` is an extra diagram in the same directory
+  %%   .
+  %%   They render anywhere Mermaid does, because the directives are comments.
+  %% @info agent The agent reads these diagrams to find its way around, and updates
+  %%   them when a change alters what they show. The plugin's skill tells it how,
+  %%   and the check tool tells it whether it got it right.
+  %% @info reader Dives in by clicking a marked node, and surfaces with **Esc**.

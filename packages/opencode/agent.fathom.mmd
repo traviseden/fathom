@@ -1,0 +1,34 @@
+flowchart TD
+  task(["Task from the user"])
+  read["Read diagrams from the root,<br/>following dives"]
+  code["Change the code"]
+  changed["fathom_check, changed: true"]
+  review{"Does a listed diagram<br/>now say something wrong?"}
+  edit["Edit the diagram"]
+  check["fathom_check"]
+  clean{"Errors?"}
+  done(["Done"])
+
+  task --> read
+  read --> code
+  code --> changed
+  changed --> review
+  review -- "yes" --> edit
+  review -- "no" --> done
+  edit --> check
+  check --> clean
+  clean -- "yes" --> edit
+  clean -- "no" --> done
+
+  %% @title How the agent keeps diagrams current
+  %% @covers skills/fathom/SKILL.md src/check.ts
+  %% @info read Diagrams are a map, not the territory: the skill tells the
+  %%   agent to confirm a detail against the code before relying on it.
+  %% @info changed Lists diagrams whose `@covers` globs match files changed
+  %%   since the last commit. These are candidates to review, not edits to make.
+  %% @info review Structure changes count: something added, removed, renamed
+  %%   or rewired, or a note that is no longer true. A bug fix inside a
+  %%   function does not.
+  %% @info edit New diagrams get a `@title`, a `@covers` and a `@dive` from
+  %%   their parent. Around 5 to 12 nodes each, with more detail pushed down
+  %%   a level.

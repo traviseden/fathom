@@ -1,0 +1,27 @@
+flowchart TD
+  cmd(["/fathom command"])
+  ask["Ask the server part<br/>for the viewer URL"]
+  found{"Got a URL?"}
+  tab{"A tab already<br/>shows it?"}
+  show["Bring that tab forward"]
+  open["Open a browser tab<br/>in the side region"]
+  fail(["Error toast"])
+
+  cmd --> ask
+  ask --> found
+  found -- "no" --> fail
+  found -- "yes" --> tab
+  tab -- "yes" --> show
+  tab -- "no" --> open
+
+  %% @title The /fathom command
+  %% @covers init.ts plugin.toml
+  %% @info ask A server plugin's RPC exists only in folders that load the
+  %%   plugin, and the desktop RPC call names no folder. The command tries
+  %%   the plain call, then names the session's folder in the query.
+  %% @info open One of the app's own browser tabs, not a plugin-drawn
+  %%   embed: the host forwards clicks, pinch and keys to browser tabs. The
+  %%   URL carries the app's light or dark theme.
+  %% @info fail Shown when the server is on another machine, since the
+  %%   viewer listens on that machine's loopback address, or when every way
+  %%   of reaching the server part failed.

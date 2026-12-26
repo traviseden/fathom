@@ -1,0 +1,29 @@
+flowchart LR
+  page(["Any web page"])
+  attrs["Attributes<br/>src, root, theme, wheel"]
+  props["Properties<br/>load, trail"]
+  signals["Solid signals"]
+  shadow["Shadow root"]
+  fathom[["Fathom component"]]
+  event(["fathom-navigate event"])
+
+  page --> attrs
+  page --> props
+  attrs --> signals
+  props --> signals
+  signals --> fathom
+  shadow --- fathom
+  fathom --> event
+  event --> page
+
+  %% @title element
+  %% @covers src/**
+  %% @info attrs `src` is the base URL diagrams are fetched from. Without
+  %%   `src` or a `load` property the element renders nothing.
+  %% @info props `load` replaces fetching with any function from path to
+  %%   source. Setting `trail` navigates, and reading it gives the current
+  %%   position.
+  %% @info shadow Keeps the viewer's styles from leaking in or out. The
+  %%   host defaults to a block 480px tall, so set a height to suit.
+  %% @info event Fires on every navigation with `detail.ids` and
+  %%   `detail.paths`. It bubbles and crosses the shadow boundary.

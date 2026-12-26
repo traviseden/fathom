@@ -1,0 +1,32 @@
+flowchart LR
+  visitor(["Visitor"])
+  home["/ home page<br/>src/home.tsx"]
+  explore["/fathom/ explorer<br/>src/explore.tsx"]
+  example["src/example.ts<br/>inline diagrams"]
+  plugin["fathomDiagrams<br/>Vite plugin"]
+  repo[("The repo's own<br/>fathom.mmd files")]
+  viewer[["Fathom viewer"]]
+
+  visitor --> home
+  home -- "Explore this repo" --> explore
+  home --> viewer
+  example --> home
+  explore --> viewer
+  repo --> plugin
+  plugin -- "/_fathom/ path" --> explore
+
+  %% @title website
+  %% @covers src/** index.html fathom/index.html vite.config.ts
+  %% @dive explore ./src/explore.fathom.mmd
+  %% @info home Introduces the idea with a live example. The panel beside
+  %%   the viewer shows the source of whichever diagram you are in.
+  %% @info example Four small diagrams served from memory with
+  %%   `recordLoader`: infrastructure, a database schema, a page map and a
+  %%   checkout state machine.
+  %% @info plugin In development it reads diagrams from disk on every
+  %%   request and reloads the page when one changes. In a build it copies
+  %%   each one into the output as its own file.
+  %% @info repo The page you are looking at. These files sit beside the
+  %%   code in the repository, and this site only serves them.
+  %% @info viewer Two HTML entry points share it. There is no client-side
+  %%   router, so the site works on any static host.
