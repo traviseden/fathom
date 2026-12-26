@@ -1,7 +1,7 @@
 import { Fathom, recordLoader } from "@fathom-fly/solid"
 import { render } from "@solidjs/web"
-import { createSignal, For } from "solid-js"
-import { example } from "./example.ts"
+import { createMemo, createSignal, For } from "solid-js"
+import { EXAMPLES } from "./example.ts"
 import { PACKAGES, REPO } from "./names.ts"
 import "./site.css"
 
@@ -57,7 +57,7 @@ const DIRECTIVES = [
   {
     name: "@covers",
     usage: "%% @covers <glob> …",
-    text: "The files this diagram describes, relative to it. The checker uses these to flag a diagram when its code changed and it did not.",
+    text: "The files this diagram describes, relative to it. The checker uses these to flag a diagram when those files changed and it did not. Optional: leave it out when a diagram describes something that is not in the files.",
     code: "%% @covers src/routes/** src/db/*.ts",
   },
 ]
@@ -99,7 +99,10 @@ const OPENCODE = `// opencode.json
 
 function Home() {
   const [path, setPath] = createSignal("fathom.mmd")
-  const load = recordLoader(example)
+  const [chosen, setChosen] = createSignal<(typeof EXAMPLES)[number]["id"]>("software")
+  const example = createMemo(() => EXAMPLES.find((candidate) => candidate.id === chosen())!.diagrams)
+  // A new loader for a new set of diagrams, which sends the viewer back to that set's root.
+  const load = createMemo(() => recordLoader(example()))
 
   return (
     <>
@@ -120,13 +123,15 @@ function Home() {
 
       <main>
         <section class="hero">
-          <h1>Mermaid diagrams you can dive into</h1>
+          <h1>Diagrams you can dive into</h1>
           <p class="lede">
-            One diagram cannot hold a whole system. Fathom lets a node open the diagram behind it, so you can start at the
-            infrastructure, dive into the database for its schema, surface, then dive into a page for its state machine.
+            One diagram cannot hold a whole system. Fathom lets a node open the diagram behind it, so you start with the
+            big picture and go as deep as you need: from a company to a team to one person's day, from a building to a
+            room to a machine, from an architecture to a service to a single state machine.
           </p>
           <p class="lede">
-            It is plain Mermaid with a few comments. Every file still renders anywhere Mermaid does.
+            Anything you can draw as boxes and arrows, you can nest. It is plain Mermaid with a few comments, so every
+            file still renders anywhere Mermaid does.
           </p>
         </section>
 
@@ -137,13 +142,29 @@ function Home() {
             note. Grey nodes are just nodes. Press <kbd>Esc</kbd> to come back up, scroll or pinch to zoom, drag to pan, and <kbd>?</kbd> for the
             keyboard controls.
           </p>
+          <div class="demo-tabs" role="group" aria-label="Example">
+            <For each={EXAMPLES}>
+              {(item) => (
+                <button
+                  type="button"
+                  aria-pressed={chosen() === item.id ? "true" : "false"}
+                  onClick={() => {
+                    setChosen(item.id)
+                    setPath("fathom.mmd")
+                  }}
+                >
+                  {item.name}
+                </button>
+              )}
+            </For>
+          </div>
           <div class="demo-grid">
             <div class="demo-viewer">
-              <Fathom load={load} onNavigate={({ paths }) => setPath(paths.at(-1) ?? "fathom.mmd")} />
+              <Fathom load={load()} onNavigate={({ paths }) => setPath(paths.at(-1) ?? "fathom.mmd")} />
             </div>
             <figure class="demo-source">
               <figcaption>{path()}</figcaption>
-              <Code code={example[path()] ?? ""} label={`Source of ${path()}`} />
+              <Code code={example()[path()] ?? ""} label={`Source of ${path()}`} />
             </figure>
           </div>
         </section>
@@ -152,7 +173,8 @@ function Home() {
           <h2 id="syntax-title">Four directives</h2>
           <p>
             Directives are Mermaid comments that start with <code>@</code>. They name nodes by the same ids the diagram
-            uses, in flowcharts, state, entity, class and sequence diagrams.
+            uses, in flowcharts, state, entity, class and sequence diagrams, so each level can be the kind of diagram
+            that suits it.
           </p>
           <div class="cards">
             <For each={DIRECTIVES}>
@@ -173,10 +195,15 @@ function Home() {
         </section>
 
         <section id="layout" aria-labelledby="layout-title">
-          <h2 id="layout-title">Diagrams live beside the code</h2>
+          <h2 id="layout-title">Diagrams are files in folders</h2>
           <p>
-            A directory's diagram is its <code>fathom.mmd</code>, like a README. More diagrams sit next to it as{" "}
-            <code>name.fathom.mmd</code>. The diagram for a module changes in the same commit as the module.
+            A folder's diagram is its <code>fathom.mmd</code>, like a README. More diagrams sit next to it as{" "}
+            <code>name.fathom.mmd</code>. That is the whole convention, and it fits whatever the folders hold: a
+            handbook, a set of procedures, the plans for a building, a novel's plot.
+          </p>
+          <p>
+            In a codebase the diagrams sit beside the code they describe, so the diagram for a module changes in the
+            same commit as the module, and git shows what changed in the picture as well as in the text.
           </p>
           <Code code={LAYOUT} label="Example repository layout" />
         </section>
@@ -198,15 +225,15 @@ function Home() {
               <h3>Check</h3>
               <p>
                 The checker finds Mermaid syntax errors, broken dives and misnamed nodes, and diagrams that fell behind
-                their code.
+                the files they describe. <code>fathom diff</code> lists what changed between two versions.
               </p>
               <Code code={CLI} />
             </article>
             <article class="card">
               <h3>OpenCode</h3>
               <p>
-                The plugin teaches the agent to keep diagrams current as it changes code, and adds a command that opens
-                them beside the session.
+                The plugin teaches the agent to keep diagrams current as it works, shows them beside the session, and
+                colors what each change did to them.
               </p>
               <Code code={OPENCODE} />
             </article>
@@ -216,7 +243,7 @@ function Home() {
 
       <footer>
         <p>
-          This site's own architecture is written in Fathom. <a href="./fathom/">Dive into the repository</a>, or read
+          This site and the code behind it are described in Fathom. <a href="./fathom/">Dive into the repository</a>, or read
           the source on <a href={REPO}>GitHub</a>.
         </p>
       </footer>

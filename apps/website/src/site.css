@@ -133,3 +133,15 @@ body.explore #app { display: flex; flex-direction: column; }
   .bar p { display: none; }
   main { padding: 0 16px; }
 }
+
+.demo-tabs { display: flex; gap: 6px; margin-top: 16px; }
+.demo-tabs button {
+  font: inherit;
+  color: inherit;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+.demo-tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }

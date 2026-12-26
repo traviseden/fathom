@@ -1,12 +1,15 @@
 # Fathom
 
-Mermaid diagrams you can dive into. Site and live demo: <https://fathom.fly>
+Diagrams you can dive into. Site and live demo: <https://fathom.fly>
 
 One diagram cannot hold a whole system. Fathom lets a node open the diagram
-behind it: start at the infrastructure, dive into the database for its schema,
-surface, then dive into a page for its state machine. Diagrams are plain
+behind it, so you start with the big picture and go as deep as you need: from
+a company to a team to one person's day, from a building to a room to a
+machine, from an architecture to a service to a single state machine.
+
+Anything you can draw as boxes and arrows, you can nest. Diagrams are plain
 Mermaid with a few comment directives, so every file still renders anywhere
-Mermaid does.
+Mermaid does. The example below is software; the idea is not tied to it.
 
 ```mermaid
 flowchart LR
@@ -27,9 +30,11 @@ flowchart LR
 | `%% @title <text>` | The diagram's name in the breadcrumb trail. |
 | `%% @covers <glob> ...` | The source files the diagram describes, used to flag it when they change. |
 
-Diagrams sit beside the code they describe. A directory's diagram is its
-`fathom.mmd`, the one at the repo root is the entry point, and extra diagrams
-are named `<name>.fathom.mmd`.
+Diagrams are files in folders. A folder's diagram is its `fathom.mmd`, the one
+at the top is the entry point, and extra diagrams are named
+`<name>.fathom.mmd`. In a codebase that puts each diagram beside the code it
+describes, so the two change in the same commit. The same layout works for a
+handbook, a set of procedures or the plans for a building.
 
 ## Install
 
