@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/solid",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SolidJS viewer for Fathom: diagrams you can dive into, written in plain Mermaid",
   "homepage": "https://fathom.fly",
   "repository": {

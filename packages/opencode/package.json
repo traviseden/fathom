@@ -1,6 +1,6 @@
 {
   "name": "@fathom-fly/opencode",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode plugin for Fathom, diagrams you can dive into: skills for keeping them current and reviewing changes, check and diff tools, and a viewer beside the session",
   "homepage": "https://fathom.fly",
   "repository": {
