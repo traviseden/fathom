@@ -1,0 +1,39 @@
+flowchart LR
+  source["Source text<br/>and file name"]
+  subgraph look["Look for cached code"]
+    direction TB
+    key["Look up by name<br/>and kind of code"]
+    valid{"Same hash<br/>as the source?"}
+    accepted{"V8<br/>accepts it?"}
+    key --> valid -- yes --> accepted
+  end
+  subgraph make["Make new code"]
+    direction TB
+    compile["Compile<br/>from source"]
+    keep["Keep the code<br/>in memory"]
+    flush["Write at exit<br/>temp file, rename"]
+    compile --> keep --> flush
+  end
+  run(["Run it"])
+  disk[("Cache directory")]
+
+  source --> look
+  look -- "both yes" --> run
+  look -- "a no" --> make --> disk
+  make -- "once compiled" --> run
+  disk --> look
+
+  %% @title The compile cache
+  %% @note The cache is used only when it is turned on, through `NODE_COMPILE_CACHE`
+  %%   or `module.enableCompileCache()`. For TypeScript it holds the stripped
+  %%   source as well as V8's compiled code.
+  %% @info source Off by default. Set `NODE_COMPILE_CACHE=dir` or call `module.enableCompileCache()`. It covers CommonJS, ES modules, WebAssembly and
+  %%   TypeScript with its types removed.
+  %% @info key The directory has one subdirectory for each combination of Node version, architecture, V8 settings and user, because V8's compiled code
+  %%   only fits the V8 that made it.
+  %% @info valid The file's header has the size and a hash of the source, and a hash of the cached data. An edited source or a damaged file
+  %%   does not match, and is ignored.
+  %% @info flush Waiting until exit keeps the first run from getting slower while it loads. `module.flushCompileCache()` writes earlier. Renaming
+  %%   a finished file means that another process never sees half of one.
+  %%   .
+  %%   All of it is in [compile_cache.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/compile_cache.cc).

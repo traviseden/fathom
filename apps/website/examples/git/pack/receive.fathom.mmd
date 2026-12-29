@@ -1,0 +1,32 @@
+flowchart LR
+  stream(["Pack from<br/>the network"])
+  first["First pass: write to disk,<br/>decompress each entry"]
+  kind{"Delta?"}
+  hash["Hash it to<br/>get its id"]
+  later["Put aside"]
+  second["Second pass: apply<br/>deltas from each base"]
+  thin["Append bases a thin<br/>pack left out"]
+  index["Write .idx and .rev"]
+  final["Move into<br/>objects/pack"]
+
+  stream --> first --> kind
+  kind -- no --> hash --> second
+  kind -- yes --> later --> second
+  second --> thin --> index --> final
+
+  %% @title Receiving a pack
+  %% @note `index-pack` computes the id of every object from its content, so the
+  %%   index is never taken from the server. It adds the bases a thin pack left
+  %%   out.
+  %%   .
+  %%   By default, a fetch of fewer than 100 objects goes to `unpack-objects`
+  %%   instead and becomes loose objects. A clone always keeps its pack.
+  %% @dive second ./chain.fathom.mmd
+  %% @dive index ./lookup.fathom.mmd
+  %% @info stream The pack has no list of its ids. The receiver has to work out each one. A checksum at
+  %%   the end of the pack shows whether it was damaged on the way. See
+  %%   [index-pack.c](https://github.com/git/git/blob/b8df996a24/builtin/index-pack.c).
+  %% @info hash If an object with the same id exists already, the contents are compared. A difference is
+  %%   reported as a hash collision, and the pack is refused.
+  %% @info thin A pack on disk has to be complete, so that reading an object never depends on another
+  %%   pack.

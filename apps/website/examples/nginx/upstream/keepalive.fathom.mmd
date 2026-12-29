@@ -1,0 +1,34 @@
+stateDiagram-v2
+  Choosing: Server chosen
+  Opening: New connection
+  Active: Carrying a request
+  Deciding: Worth keeping?
+  Idle: Idle in the worker's list
+  Closed: Closed
+
+  [*] --> Choosing
+  Choosing --> Active: idle connection to that address
+  Choosing --> Opening: none
+  Opening --> Active: connected
+  Active --> Deciding: response read to its end
+  Active --> Closed: error
+  Deciding --> Idle: yes
+  Deciding --> Closed: no
+  Idle --> Active: taken for a request
+  Idle --> Closed: 60 s, or the server closes it
+  Closed --> [*]
+
+  %% @title Reusing upstream connections
+  %% @note The balancer chooses first. An idle connection never affects which server
+  %%   is chosen, only how it is reached. Without a `keepalive` directive, a
+  %%   connection is reused only by the location that opened it. An address
+  %%   written straight into `proxy_pass`, with no upstream block, gets a new
+  %%   connection each time.
+  %% @dive Choosing ./balance.fathom.mmd
+  %% @info Deciding Both sides must agree to keep it, and the whole request body must have been sent. A
+  %%   connection is retired after 1000 requests or an hour, and when its worker is shutting
+  %%   down.
+  %% @info Idle Each worker keeps up to 32 for each upstream block by default. When the list is full, the one
+  %%   unused for longest is closed. A read event is left on, so nginx notices if the server
+  %%   closes it. See
+  %%   [ngx_http_upstream_keepalive_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_upstream_keepalive_module.c).

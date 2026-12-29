@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant c as kubectl exec
+  participant api as API server
+  participant k as Kubelet
+  participant cri as Container runtime
+
+  c->>api: open pods/exec, upgrade the connection
+  api->>api: may this user create pods/exec?
+  api->>k: same request, to the pod's node
+  k->>cri: Exec: which URL?
+  cri-->>k: a one-time streaming URL
+  k->>cri: connect to it
+  Note over c,cri: input and output flow through every hop
+
+  %% @title kubectl exec
+  %% @note The API server finds the node from the Pod and connects to its kubelet.
+  %%   This is one of the few cases where the API server calls a node, and it
+  %%   needs a network path to it.
+  %% @dive api ../apiserver/request.fathom.mmd
+  %% @info c Tries WebSocket first and falls back to SPDY, an older protocol, if a server or proxy on the way
+  %%   refuses the upgrade.
+  %% @info k Listens on port 10250 and checks every request. It verifies client certificates itself. For
+  %%   tokens and permissions it asks the API server by default, and remembers the answers for a while.
+  %%   `kubectl logs` takes the same way, but the kubelet answers it itself, from the log files on
+  %%   its disk. See
+  %%   [server.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/server/server.go).
+  %% @info cri The gRPC call only returns an address. The stream goes over a separate connection.

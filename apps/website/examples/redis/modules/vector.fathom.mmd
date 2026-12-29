@@ -1,0 +1,35 @@
+flowchart TD
+  query(["VSIM: nearest to this vector"])
+  subgraph l2 ["Layer 2, few nodes"]
+    a2["A"]
+  end
+  subgraph l1 ["Layer 1, about 1 node in 4"]
+    direction LR
+    a1["A"] --> d1["D"]
+  end
+  subgraph l0 ["Layer 0, every node"]
+    direction LR
+    d0["D"] --> e0["E"] --> f0["F"]
+    d0 --> g0["G"]
+  end
+
+  query -- "enter at the top" --> l2
+  l2 -- "down at A" --> l1
+  l1 -- "down at D" --> l0
+
+  %% @title Searching a vector set
+  %% @note Vector sets are a module that is built into the server.
+  %% @info query Comparing with every vector would be exact but slow. This graph, called HNSW, gets
+  %%   close to the best answer by visiting a small part of them.
+  %%   .
+  %%   Vector sets are a module that is built into the server. The command is in
+  %%   [vset.c](https://github.com/redis/redis/blob/3e14ddad96/modules/vector-sets/vset.c).
+  %% @info a1 In each upper layer the search moves to the nearest node it can find, then goes down
+  %%   at that node. Upper layers have few nodes, so these are long steps.
+  %% @info d0 In the bottom layer it keeps a list of the best nodes so far, 100 by default, and
+  %%   looks at their neighbors until none is closer. `EF` makes the list longer, which is
+  %%   slower and more exact.
+  %% @info e0 A new node gets its top layer by chance, and by default up to 16 links
+  %%   per layer, 32 in the bottom one. Vectors are scaled to length 1 and stored with one byte per number, unless the
+  %%   options say otherwise. See
+  %%   [hnsw.c](https://github.com/redis/redis/blob/3e14ddad96/modules/vector-sets/hnsw.c).

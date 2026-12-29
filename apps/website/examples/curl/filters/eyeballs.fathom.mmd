@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant he as HAPPY-EYEBALLS
+  participant a6 as First IPv6 address
+  participant a4 as First IPv4 address
+  participant b6 as Second IPv6 address
+
+  he->>a6: connect
+  Note over he: 200 ms without an answer
+  he->>a4: connect
+  Note over he: another 200 ms
+  he->>b6: connect
+  a4-->>he: connected
+  he->>he: keep this one
+  he--xa6: close
+  he--xb6: close
+
+  %% @title Racing addresses
+  %% @note With HTTP/3 in play there can be one race inside another: each HTTP
+  %%   version races the server's addresses, so several connections may be tried
+  %%   at once.
+  %% @info he IPv6 may be announced and still not work on a network. Waiting for it to
+  %%   time out would take very long, so a second attempt is started while the
+  %%   first is still running.
+  %%   .
+  %%   The delay is `CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS`. See
+  %%   [cf-ip-happy.c](https://github.com/curl/curl/blob/460c958455/lib/cf-ip-happy.c).
+  %% @info a6 IPv6 goes first, and the two families take turns after that. An attempt
+  %%   that fails makes the next one start at once if no other is running.
+  %% @info a4 The first attempt to connect wins. Its filters are moved into the
+  %%   connection's own chain.
+  %% @info b6 At most six attempts run together. When one more is started, the oldest
+  %%   is dropped.

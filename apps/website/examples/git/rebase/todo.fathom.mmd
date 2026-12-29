@@ -1,0 +1,35 @@
+flowchart LR
+  range(["Commits in topic<br/>and not in main"])
+  skip["A pick line for each,<br/>but not for changes<br/>main has"]
+  updates["--update-refs:<br/>add update-ref lines"]
+  squash["--autosquash:<br/>move fixup! lines"]
+  exec["--exec:<br/>add exec lines"]
+  edit["-i: open the<br/>editor"]
+  trim["Skip picks already<br/>in place"]
+  write[("git-rebase-todo")]
+
+  range --> skip --> updates
+  updates --> squash --> exec
+  exec --> edit --> trim --> write
+
+  %% @title Writing the todo list
+  %% @note The commits not in `main` are listed oldest first, without merge commits.
+  %%   A commit whose change `main` already has is left out, found by comparing
+  %%   patches and not ids.
+  %% @dive range ../walk/walk.fathom.mmd
+  %% @info skip Merges are left out too. Changes that `main` has are found by comparing patch ids, which
+  %%   are hashes of a commit's diff.
+  %%   `--reapply-cherry-picks` keeps them. With `--rebase-merges`, merges are kept and
+  %%   written as `label`, `reset` and `merge` lines.
+  %% @info squash A commit titled `fixup! Add parser` moves directly below the one titled
+  %%   `Add parser`, and its line becomes `fixup`. `git commit --fixup` writes such titles. See
+  %%   `todo_list_rearrange_squash()` in
+  %%   [sequencer.c](https://github.com/git/git/blob/b8df996a24/sequencer.c).
+  %% @info updates If another branch points at a commit in the list, a line after it notes where that
+  %%   branch should go. The branches are moved when the rebase ends. It keeps a stack of branches
+  %%   together. A branch that is checked out in another worktree is left alone.
+  %% @info trim If the first pick's parent is already the commit to rebase onto, picking it
+  %%   would change nothing. The rebase starts after such commits, and their ids stay
+  %%   the same.
+  %% @info write Read again whenever the rebase continues, so you can change it with
+  %%   `git rebase --edit-todo` along the way.

@@ -1,0 +1,28 @@
+flowchart LR
+  add(["PFADD visitors ada"])
+  hash["64-bit hash<br/>of ada"]
+  index["14 bits choose one<br/>of 16384 registers"]
+  run["Count trailing zeros<br/>in the other 50<br/>bits, plus 1"]
+  reg["Keep the highest<br/>count seen"]
+  count(["PFCOUNT visitors"])
+  cached{"Changed since<br/>last count?"}
+  est["Estimate from<br/>all registers"]
+  same["Stored result"]
+
+  add --> hash --> index & run --> reg
+  count --> cached
+  cached -- yes --> est
+  cached -- no --> same
+  reg -. "read by" .-> est
+
+  %% @title Counting without remembering
+  %% @info add Counts distinct members approximately. The members themselves are not
+  %%   stored, so the size does not depend on how many there are.
+  %% @info run A long run of zeros is rare in a random number. Having seen one suggests that many
+  %%   different members were added. Adding the same member again gives the same hash and
+  %%   changes nothing.
+  %% @info reg A register takes 6 bits, so all of them take 12 KB. While most are zero, a
+  %%   compressed form is used, up to 3000 bytes by default.
+  %%   .
+  %%   It is all kept in an ordinary string that starts with `HYLL`. The format is described in
+  %%   [hyperloglog.c](https://github.com/redis/redis/blob/3e14ddad96/src/hyperloglog.c).

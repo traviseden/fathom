@@ -1,0 +1,32 @@
+flowchart LR
+  options["Read the<br/>command line"]
+  inherit["Take over sockets<br/>named in NGINX"]
+  cycle["ngx_init_cycle()"]
+  mode{"What was<br/>asked for?"}
+  test(["-t<br/>report and exit"])
+  signal(["-s reload<br/>signal the master, exit"])
+  daemon["Install signal handlers,<br/>daemonize, write pid file"]
+  kind{"master_process"}
+  master["Master process"]
+  single["Single process"]
+
+  options --> inherit --> cycle --> mode
+  mode -- "a config test" --> test
+  mode -- "a signal" --> signal
+  mode -- "to run" --> daemon --> kind
+  kind -- on --> master
+  kind -- off --> single
+
+  %% @title Startup
+  %% @note A cycle is one loaded configuration with everything it opened. Startup and
+  %%   reload both go through `ngx_init_cycle()`.
+  %% @dive cycle ./cycle.fathom.mmd
+  %% @dive master ../process
+  %% @dive inherit ../process/upgrade.fathom.mmd
+  %% @info options Everything here happens in `main()`, in
+  %%   [nginx.c](https://github.com/nginx/nginx/blob/410864a114/src/core/nginx.c).
+  %% @info test Files are opened and sockets are bound during a test too, so `-t` finds more than syntax
+  %%   errors. A port that is already in use is not reported, since that may be the running nginx.
+  %% @info signal `nginx -s` reads the configuration to find the pid file, then sends the
+  %%   signal to the process named there.
+  %% @info single One process does everything. This mode is meant for development.

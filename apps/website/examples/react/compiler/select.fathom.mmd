@@ -1,0 +1,30 @@
+flowchart LR
+  fn["A function in<br/>the module"]
+  name{"Looks like a<br/>component<br/>or hook?"}
+  compile["Compile it"]
+  replace(["Replace it with<br/>the result"])
+  keep(["Keep the original"])
+
+  fn -- "use memo" --> compile
+  fn -- "no directive" --> name
+  fn -- "use no memo" --> keep
+  name -- yes --> compile
+  name -- no --> keep
+  compile -- "worked" --> replace
+  compile -- "cannot compile it" --> keep
+
+  %% @title Which functions are compiled
+  %% @info fn Files in `node_modules` are left out by default, and so are classes. See
+  %%   [Program.ts](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/src/Entrypoint/Program.ts).
+  %%   .
+  %%   A directive is a string at the top of the function body. A function with `use no memo` is still analysed
+  %%   for reporting, but the output is not used.
+  %% @info name The name has to start with an uppercase letter, or with `use` as hooks do, or the function is
+  %%   passed directly to `memo()` or `forwardRef()`. It also has to contain JSX or call a hook,
+  %%   and a component must have parameters and return values that fit one. A wrong
+  %%   guess would change how a program runs, so the name alone is not enough.
+  %%   .
+  %%   This is the default mode, called `infer`. The others are listed in
+  %%   [Options.ts](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/src/Entrypoint/Options.ts).
+  %% @info compile The plugin does not try to repair code that breaks the rules. One bad function does
+  %%   not stop others in the file from being compiled.

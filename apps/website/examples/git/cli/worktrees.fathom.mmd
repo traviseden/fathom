@@ -1,0 +1,38 @@
+flowchart LR
+  subgraph main["Main working tree"]
+    files[("Files")]
+    subgraph git["Its .git directory"]
+      shared["Shared<br/>objects, refs, config"]
+      own["Its own<br/>HEAD, index"]
+      admin["worktrees/fix<br/>HEAD, index"]
+    end
+  end
+  subgraph linked["Linked worktree, ../fix"]
+    dotgit[".git, a file"]
+    files2[("Files")]
+  end
+
+  own --- files
+  dotgit -- "gitdir:" --> admin
+  admin -- "commondir" --> shared
+  own --> shared
+  admin --- files2
+
+  %% @title Linked worktrees
+  %% @note Every worktree has its own `HEAD`, so each can be on a different branch.
+  %%   Git refuses to check out a branch that is already checked out elsewhere,
+  %%   unless forced.
+  %%   .
+  %%   There is one object database and one set of branches. A commit made in one
+  %%   worktree is visible in the others at once, with no fetch.
+  %%   .
+  %%   The table `common_list` in
+  %%   [path.c](https://github.com/git/git/blob/b8df996a24/path.c) says which
+  %%   paths are shared.
+  %% @dive shared ../refs
+  %% @dive own ../index
+  %% @info admin Made by `git worktree add ../fix`. It holds what must differ between
+  %%   worktrees. A file named `commondir` leads to the shared part, and one named `gitdir` leads
+  %%   back to the worktree. See
+  %%   [builtin/worktree.c](https://github.com/git/git/blob/b8df996a24/builtin/worktree.c).
+  %% @info dotgit A single line that gives the path of the directory with this worktree's state.

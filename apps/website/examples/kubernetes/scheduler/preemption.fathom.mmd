@@ -1,0 +1,35 @@
+flowchart LR
+  stuck(["Pod fits nowhere"])
+  eligible{"May it preempt?"}
+  dry["Dry run on nodes<br/>without the lower<br/>priority pods"]
+  reprieve["Put back as many<br/>as still fit"]
+  choose["Choose the node<br/>that loses least"]
+  nominate["Set the pod's<br/>nominatedNodeName"]
+  delete["Delete the victims<br/>in the background"]
+  queue["Back to the queue"]
+
+  stuck --> eligible
+  eligible -- "yes" --> dry --> reprieve --> choose
+  choose --> nominate --> queue
+  choose --> delete
+  eligible -- "no" --> queue
+  delete -. "pod deleted event" .-> queue
+
+  %% @title Preemption
+  %% @dive queue ./queue.fathom.mmd
+  %% @info eligible Not with `preemptionPolicy: Never`, and not while victims of its earlier
+  %%   preemption are still shutting down on the nominated node.
+  %% @info dry Works on a copy of the node. If the Pod does not fit even with every lower priority
+  %%   Pod gone, the node is ruled out.
+  %% @info reprieve Starts with Pods whose removal would break a PodDisruptionBudget, and with the
+  %%   highest priority. The ones that cannot be put back are the victims.
+  %% @info choose Fewest broken disruption budgets first. Then the lowest top priority among victims,
+  %%   and the smallest sum of priorities. Each Pod adds a large fixed amount to that sum, so fewer Pods
+  %%   usually win. Then the fewest Pods, and last the node where the oldest of the most important
+  %%   victims started latest.
+  %%   Budgets are a preference here, not a guarantee.
+  %% @info nominate Reserves the space against Pods of equal or lower priority. It is no promise: the Pod
+  %%   is scheduled again from the start and can land on another node.
+  %%   .
+  %%   See
+  %%   [preemption.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/framework/preemption/preemption.go).

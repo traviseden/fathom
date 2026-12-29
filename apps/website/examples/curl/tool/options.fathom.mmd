@@ -1,0 +1,34 @@
+flowchart LR
+  word["Next word"]
+  dash{"Starts with<br/>a dash?"}
+  url(["Add a URL"])
+  table[("aliases[]<br/>all options, sorted")]
+  look["Find the option"]
+  kind{"What does<br/>it take?"}
+  flag["On or off"]
+  value["A text value"]
+  file["A file name"]
+  store["Store in<br/>OperationConfig"]
+  setopt(["curl_easy_setopt()"])
+
+  word --> dash
+  dash -- no --> url
+  dash -- yes --> look --> kind
+  table -.-> look
+  kind --> flag & value & file
+  flag --> store
+  value --> store
+  file --> store
+  store -- "for each transfer" --> setopt
+
+  %% @title Options
+  %% @dive setopt ../api/setopt.fathom.mmd
+  %% @info dash After `--`, everything left is taken as a URL, even with a dash in
+  %%   front.
+  %% @info look A long option is found with a binary search in the sorted table. A
+  %%   short one is a direct lookup by its letter.
+  %%   .
+  %%   See [tool_getparam.c](https://github.com/curl/curl/blob/460c958455/src/tool_getparam.c).
+  %% @info flag `--no-` in front of a long option of this kind turns it off.
+  %% @info store Parsing mostly fills in structs, this one or a global one. The options of a transfer
+  %%   are passed to libcurl when it is created, so the order of most options does not matter.

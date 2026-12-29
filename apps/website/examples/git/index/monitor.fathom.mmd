@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant os as Operating system
+  participant daemon as fsmonitor daemon
+  participant status as git status
+  participant index as Index
+
+  os->>daemon: src/a.c was written
+  Note over daemon: keep a list of changed paths
+  status->>index: read entries and the last token
+  status->>daemon: what changed since this token?
+  daemon-->>status: a new token, src/a.c
+  status->>index: mark src/a.c as not known to be clean
+  status->>os: lstat src/a.c only
+  status->>index: if it is written, save the new token
+
+  %% @title File system monitor
+  %% @note Large repositories split the `stat` calls over several threads. With a
+  %%   file system monitor turned on, files it reports as untouched are not
+  %%   checked at all.
+  %% @info daemon Runs in the background for one working tree when `core.fsmonitor` is `true`. The first command
+  %%   that needs it starts it. It exists for Linux, macOS and Windows. See
+  %%   [fsmonitor--daemon.c](https://github.com/git/git/blob/b8df996a24/builtin/fsmonitor--daemon.c).
+  %% @info status Without this, a refresh calls `lstat` for every tracked file. Here the work depends on
+  %%   how much changed and not on how large the repository is.
+  %%   .
+  %%   If the daemon cannot say what changed, it answers `/` and Git checks every file. See
+  %%   `refresh_fsmonitor()` in
+  %%   [fsmonitor.c](https://github.com/git/git/blob/b8df996a24/fsmonitor.c).
+  %% @info index An extension called `FSMN` holds the token and says which entries are not
+  %%   known to be clean. A new token alone does not cause the index to be written. More than
+  %%   100 reported paths do. An older token still works, with a longer answer.

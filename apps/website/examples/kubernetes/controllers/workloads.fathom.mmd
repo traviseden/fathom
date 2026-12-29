@@ -1,0 +1,29 @@
+flowchart LR
+  hpa["HorizontalPodAutoscaler<br/>changes replicas"]
+  dep["Deployment<br/>versions and rollouts"]
+  rs["ReplicaSet<br/>a number of equal pods"]
+  sts["StatefulSet<br/>pods with a name<br/>and a disk"]
+  ds["DaemonSet<br/>one pod per node"]
+  cron["CronJob<br/>a Job on a schedule"]
+  job["Job<br/>runs until done"]
+  pods["Pods"]
+  drain["Eviction API<br/>limits disruption"]
+
+  hpa --> dep --> rs --> pods
+  hpa -.-> sts
+  sts --> pods
+  ds --> pods
+  cron --> job --> pods
+  drain -- "removes" --> pods
+
+  %% @title Controllers that create pods
+  %% @dive hpa ./autoscaler.fathom.mmd
+  %% @dive dep ./deployment.fathom.mmd
+  %% @dive rs ./replicaset.fathom.mmd
+  %% @dive sts ./statefulset.fathom.mmd
+  %% @dive ds ./daemonset.fathom.mmd
+  %% @dive job ./job.fathom.mmd
+  %% @dive drain ./eviction.fathom.mmd
+  %% @dive pods ../apply/pod.fathom.mmd
+  %% @info cron Creates Job objects and leaves the rest to the Job controller. Each kind has its own
+  %%   directory under [pkg/controller](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/controller).

@@ -1,0 +1,30 @@
+flowchart LR
+  subgraph give["Give it work"]
+    direction TB
+    add["add_task()"]
+    addgroup["add_group_task()<br/>one function, many items"]
+  end
+  high["Task queue"]
+  low["Low priority queue"]
+  threads["Worker threads"]
+  single["Run the function"]
+  group["Take the next item,<br/>until none are left"]
+  wait["wait_for_task_completion()"]
+
+  give --> high
+  give -- "low priority, too many running" --> low
+  low -- "when a place is free" --> high
+  high --> threads
+  threads --> single & group
+  wait -. "a waiting worker helps" .-> high
+
+  %% @title The worker pool
+  %% @info add One pool serves the whole engine: loading, culling, shader compiling, physics and
+  %%   scripts. See
+  %%   [worker_thread_pool.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/object/worker_thread_pool.cpp).
+  %% @info low Long jobs could keep every worker busy and hold up work that a frame waits for. So
+  %%   low priority tasks may use only part of the threads, 30 percent by default.
+  %% @info group All workers share one counter. Each takes the next number, does that item and
+  %%   comes back. A slow item does not hold up the others.
+  %% @info wait If the caller is a worker itself, it runs other tasks while it waits. Without that,
+  %%   all workers could be waiting for tasks that nobody is free to run.

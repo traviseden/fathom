@@ -1,0 +1,31 @@
+flowchart LR
+  add["addReply()"]
+  buf["c->buf<br/>up to 16 KB"]
+  list["c->reply<br/>list of blocks"]
+  limit{"Over the<br/>output limit?"}
+  write["writeToClient()<br/>about 64 KB a turn"]
+  socket(["Socket"])
+  handler["Write handler,<br/>next turn"]
+  close(["Disconnect"])
+
+  add -- "fits" --> buf
+  add -- "does not fit" --> list --> limit
+  limit -- yes --> close
+  buf & list -- "beforeSleep()" --> write --> socket
+  write -- "data left over" --> handler --> write
+
+  %% @title Sending the reply
+  %% @note Most replies are written before the server goes to sleep, without waiting
+  %%   for the socket to report that it is writable.
+  %% @info add Nothing is sent while the command runs. The replies to a whole pipeline
+  %%   therefore leave in few system calls.
+  %%   .
+  %%   A long string value can be referenced instead of copied. The socket is then
+  %%   written straight from the stored value. See
+  %%   [networking.c](https://github.com/redis/redis/blob/3e14ddad96/src/networking.c).
+  %% @info write Stopping early gives other clients a turn, even if one client
+  %%   reads a huge reply over a fast link. Replicas are exempt, and so is everybody while
+  %%   memory is over `maxmemory`, because then sending frees memory.
+  %% @info limit A client that asks for much and reads slowly could fill the memory. Normal
+  %%   clients have no limit by default. Pub/Sub clients are cut off at 32 MB, or at 8 MB
+  %%   for a minute. The setting is `client-output-buffer-limit`.

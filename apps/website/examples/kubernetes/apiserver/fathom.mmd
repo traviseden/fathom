@@ -1,0 +1,36 @@
+flowchart LR
+  filters["Handler chain<br/>who, how many, allowed?"]
+  agg["Aggregator<br/>kube-aggregator"]
+  remote["Your API server<br/>behind a Service"]
+  subgraph local["Served here"]
+    direction TB
+    core["Built-in APIs<br/>pods, deployments"]
+    crd["Custom resources<br/>apiextensions-apiserver"]
+    none["404"]
+    core -- "not mine" --> crd
+    crd -- "not mine" --> none
+  end
+  store["Write path<br/>admission, validation"]
+  storage["Storage<br/>watch cache"]
+  etcd[("etcd")]
+
+  filters --> agg
+  agg -- "registered<br/>elsewhere" --> remote
+  agg --> local
+  local --> store --> storage --> etcd
+
+  %% @title API server
+  %% @dive filters ./request.fathom.mmd
+  %% @dive crd ./crd.fathom.mmd
+  %% @dive store ./write.fathom.mmd
+  %% @dive storage ./storage.fathom.mmd
+  %% @info agg Three API servers run in one process, each passing on what it does not recognize.
+  %%   They are put together by `CreateServerChain()` in
+  %%   [server.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/cmd/kube-apiserver/app/server.go).
+  %% @info remote An `APIService` object can hand a whole API group and version to another server.
+  %%   The aggregator proxies the request and adds headers naming the user it already
+  %%   authenticated. It answers 503 while that service is marked unavailable.
+  %% @info core Types compiled into the server. Each has a small strategy, such as
+  %%   [the one for Pods](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/registry/core/pod/strategy.go), and shares the generic code
+  %%   for everything else.
+  %% @info none A server that only answers "not found" ends the chain.

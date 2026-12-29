@@ -1,0 +1,27 @@
+stateDiagram-v2
+  direction LR
+  state "SyncPod" as sync
+  state "SyncTerminatingPod" as terminating
+  state "SyncTerminatedPod" as terminated
+  [*] --> sync: pod added
+  sync --> sync: change, event or retry
+  sync --> terminating: deleted, evicted or finished
+  terminating --> terminating: kill failed, retry
+  terminating --> terminated: no containers left
+  terminated --> [*]: volumes and cgroups gone
+
+  %% @title What a pod worker does
+  %% @note A sync makes the node match the Pod's spec. It is written to be repeated:
+  %%   each pass looks at what is running and starts what is missing. Between
+  %%   passes the worker waits for the PLEG to report a status newer than its
+  %%   last sync.
+  %%   .
+  %%   The kubelet checks that the Pod fits when it first sees it, and can reject
+  %%   a Pod the scheduler placed here.
+  %% @dive sync ./syncpod.fathom.mmd
+  %% @dive terminating ./shutdown.fathom.mmd
+  %% @info terminated Waits for the volumes to be unmounted and removes the Pod's cgroup. Then the
+  %%   object can be deleted from the API server.
+  %%   .
+  %%   The states are described at the top of
+  %%   [pod_workers.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/pod_workers.go).

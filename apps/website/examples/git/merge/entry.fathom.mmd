@@ -1,0 +1,37 @@
+flowchart LR
+  path(["One path, three versions<br/>base, ours, theirs"])
+  same{"Do two of<br/>them match?"}
+  take["Take the side<br/>that changed"]
+  kinds{"What is<br/>there?"}
+  content["Merge line by line"]
+  gone["Changed on one side,<br/>deleted on the other"]
+  added["Added on<br/>one side"]
+  overlap{"Do changes<br/>overlap?"}
+  clean(["Clean"])
+  conflict(["Conflict"])
+
+  path --> same
+  same -- yes --> take --> clean
+  same -- no --> kinds
+  kinds -- "both sides" --> content --> overlap
+  kinds -- "base and one side" --> gone --> conflict
+  kinds -- "one side only" --> added --> clean
+  overlap -- no --> clean
+  overlap -- yes --> conflict
+
+  %% @title Merging one path
+  %% @note A file renamed on one side and edited on the other is an ordinary merge of
+  %%   one path by the time it gets here.
+  %%   .
+  %%   Where both sides changed the content, it is merged line by line. Changes
+  %%   that touch or overlap in the base conflict, unless they are identical. A
+  %%   merge driver chosen in `.gitattributes` can replace this step. See
+  %%   [merge-ll.c](https://github.com/git/git/blob/b8df996a24/merge-ll.c).
+  %% @dive content ../diff/lines.fathom.mmd
+  %% @dive conflict ./conflict.fathom.mmd
+  %% @info same Only ids and modes are compared, so most paths are settled without reading a
+  %%   file. If both sides made the same change, either one will do.
+  %% @info gone The changed version is left in the working tree for you to keep or delete.
+  %% @info kinds A file on one side and a directory or symbolic link on the other are cases of their own, not
+  %%   drawn here. See `process_entry()` in
+  %%   [merge-ort.c](https://github.com/git/git/blob/b8df996a24/merge-ort.c).

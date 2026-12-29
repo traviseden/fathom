@@ -1,0 +1,32 @@
+flowchart LR
+  find["Find or create the<br/>new ReplicaSet"]
+  up{"Room for more<br/>new pods?"}
+  grow["Scale up the<br/>new ReplicaSet"]
+  down{"Enough pods<br/>available?"}
+  shrink["Scale down old<br/>unhealthy first"]
+  done{"All<br/>replaced?"}
+  wait["Wait for the<br/>next change"]
+  clean["Delete ReplicaSets<br/>past the history limit"]
+
+  find --> up
+  up -- "yes" --> grow --> wait
+  up -- "no" --> down
+  down -- "yes" --> shrink --> wait
+  down -- "no" --> done
+  done -- "yes" --> clean
+  done -- "no" --> wait
+
+  %% @title A rolling update
+  %% @dive grow ./replicaset.fathom.mmd
+  %% @info find The new Pod template is hashed. The hash becomes part of the ReplicaSet's name and a label on its Pods. Going back to
+  %%   an earlier template finds the old ReplicaSet again, so a rollback is the same process
+  %%   in the other direction.
+  %% @info up `maxSurge` allows this many Pods above the desired count. The default is 25%, rounded
+  %%   up.
+  %% @info down `maxUnavailable` allows this many below the desired count. The default is 25%,
+  %%   rounded down. New Pods that are not available count against it, so a broken
+  %%   version stops the rollout with most old Pods still serving.
+  %% @info wait Each sync makes at most one of these moves and then returns. Nothing about the
+  %%   rollout is kept in memory, so another controller manager can continue it.
+  %%   .
+  %%   See [rolling.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/deployment/rolling.go).

@@ -1,0 +1,26 @@
+flowchart LR
+  quic["QUIC connection"]
+  stream["Stream as an<br/>ngx_connection_t"]
+  kind{"Which way does<br/>it carry data?"}
+  uni["One way"]
+  control["Control stream<br/>settings"]
+  qpack["QPACK streams<br/>header table"]
+  bidi["Both ways<br/>one request"]
+  headers["Parse headers"]
+  process["ngx_http_process_request()"]
+
+  quic --> stream --> kind
+  kind --> uni --> control & qpack
+  kind --> bidi --> headers --> process
+  qpack -. "entries it refers to" .-> headers
+
+  %% @title HTTP/3 streams
+  %% @dive process ../http/phases.fathom.mmd
+  %% @info stream Each stream is given the same struct as a socket, with its own `recv` and `send`
+  %%   functions. A lost packet delays only the streams whose bytes were in it, and requests that wait
+  %%   for header table entries it carried.
+  %% @info qpack HTTP/3's header compression. One stream carries changes to the table of repeated
+  %%   headers, and the other confirms what has arrived. A request that refers to an entry which has not
+  %%   arrived yet waits for it.
+  %% @info bidi One stream is one request and its response. See
+  %%   [ngx_http_v3_request.c](https://github.com/nginx/nginx/blob/410864a114/src/http/v3/ngx_http_v3_request.c).

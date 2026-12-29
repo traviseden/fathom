@@ -1,0 +1,32 @@
+flowchart LR
+  connect(["net.connect()"])
+  lookup["dns.lookup()<br/>on the thread pool"]
+  sort["Alternate IPv6<br/>and IPv4"]
+  attempt["Try the next<br/>address"]
+  wait{"Connected<br/>in 500 ms?"}
+  also["Leave it running"]
+  single["One attempt"]
+  event(["'connect' event<br/>close the others"])
+
+  connect -- "host name" --> lookup --> sort
+  connect -- "IP address" --> single --> event
+  sort -- "several" --> attempt --> wait
+  sort -- "only one" --> single
+  wait -- "no, and there<br/>are more" --> also --> attempt
+  wait -- yes --> event
+
+  %% @title Connecting to a host
+  %% @note `dns.lookup()` asks the operating system through `getaddrinfo()`, so it
+  %%   follows `/etc/hosts` and similar settings. `dns.resolve()` is different:
+  %%   it talks to DNS servers itself and does not use the thread pool.
+  %% @dive lookup ../loop/threadpool.fathom.mmd
+  %% @info sort The family of the first address goes first, and the two take turns after that.
+  %% @info wait A host can have an IPv6 address that does not work from where you are. Without a second
+  %%   attempt, the program would
+  %%   wait until the operating system gives up. An attempt that fails starts the next one at once. The
+  %%   last address has no such limit, unless it fails while others are still trying.
+  %%   .
+  %%   Change the time with `autoSelectFamilyAttemptTimeout`. The code is `internalConnectMultiple()` in
+  %%   [net.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/net.js).
+  %% @info event The first attempt to succeed becomes the socket. An older attempt that was left running
+  %%   can still win.

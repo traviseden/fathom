@@ -1,0 +1,46 @@
+classDiagram
+  direction LR
+  class curl_mime {
+    boundary
+    firstpart
+  }
+  class curl_mimepart {
+    kind
+    name
+    filename
+    mimetype
+    encoder
+    nextpart
+  }
+  class data["DATA"] {
+    memory
+  }
+  class file["FILE"] {
+    read when it is needed
+  }
+  class readcb["CALLBACK"] {
+    your read function
+  }
+  class multipart["MULTIPART"] {
+    another curl_mime
+  }
+
+  curl_mime --> curl_mimepart : list of parts
+  curl_mimepart <|-- data
+  curl_mimepart <|-- file
+  curl_mimepart <|-- readcb
+  curl_mimepart <|-- multipart
+  multipart --> curl_mime : contains
+
+  %% @title Forms and attachments
+  %% @info curl_mime A form post with `--form`, or a mail with attachments. Parts are
+  %%   separated by the boundary, a line with random characters.
+  %%   .
+  %%   See [mime.c](https://github.com/curl/curl/blob/460c958455/lib/mime.c).
+  %% @info curl_mimepart Is written out in a fixed order: curl's headers, your headers,
+  %%   an empty line, the content. The encoder can turn the content into base64 or
+  %%   quoted-printable on the way.
+  %% @info file Is opened and read while it is sent, so a large file does not have to
+  %%   fit into memory.
+  %% @info multipart Makes it possible to nest. A mail with a text and an HTML version
+  %%   plus an attachment is a multipart inside a multipart.

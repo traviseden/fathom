@@ -1,0 +1,30 @@
+stateDiagram-v2
+  state "Good and bad known" as Range
+  state "Choose the midpoint" as Choose
+  state "Testing a commit" as Testing
+  state "First bad commit" as Found
+  state "Several candidates" as Unclear
+  [*] --> Range: git bisect start BAD GOOD
+  Range --> Choose: list what BAD reaches and GOOD does not
+  Choose --> Testing: check it out
+  Testing --> Range: good, bad or skip
+  Choose --> Found: only BAD is left
+  Choose --> Unclear: only skipped are left
+  Found --> [*]: git bisect reset
+  Unclear --> [*]: git bisect reset
+
+  %% @title git bisect
+  %% @note The range is kept as refs: `refs/bisect/bad`, and one
+  %%   `refs/bisect/good-ID` for each good commit. The list is the same as for
+  %%   `git log BAD --not GOOD`.
+  %%   .
+  %%   While you test, `HEAD` is detached at the commit. `git bisect run` does
+  %%   this step with a script: exit code 0 means good and 125 means skip.
+  %% @dive Range ./walk.fathom.mmd
+  %% @dive Testing ../checkout
+  %% @info Choose For each commit, Git counts how many in the list it can reach, itself included. The best
+  %%   one reaches half, because either answer then removes about half of the list.
+  %%   With merges this is not the middle of the list by date. See `do_find_bisection()` in
+  %%   [bisect.c](https://github.com/git/git/blob/b8df996a24/bisect.c).
+  %% @info Found A thousand commits take about ten tests.
+  %% @info Unclear Git lists the commits that could be the first bad one and stops. `skip` can lead here.

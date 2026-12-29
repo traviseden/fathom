@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph before ["beforeSleep()"]
+    wake["Wake blocked clients,<br/>expire some keys"]
+    aof["Write the<br/>AOF buffer"]
+    replies["Send pending<br/>replies"]
+  end
+  poll["aeApiPoll()<br/>sleep"]
+  files["Serve the<br/>ready sockets"]
+  cron["serverCron()<br/>when it is due"]
+  threads["I/O threads"]
+
+  wake --> aof --> replies --> poll --> files --> cron
+  cron -- "next turn" --> wake
+  threads <-. "exchange clients" .-> replies
+
+  %% @title The event loop
+  %% @note Because commands run on one thread, each one is atomic, and the data
+  %%   structures need no locks. The price is that one slow command delays
+  %%   everybody.
+  %%   .
+  %%   `beforeSleep()` is for work that should happen once per turn and not once
+  %%   per command. See
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c).
+  %%   The AOF buffer is written before the replies on purpose. With `appendfsync
+  %%   always`, a client is told OK only after its write is on disk, unless
+  %%   `no-appendfsync-on-rewrite` is on and a child process is saving.
+  %% @dive wake ./block.fathom.mmd
+  %% @dive files ./parse.fathom.mmd
+  %% @dive aof ../persistence/aof.fathom.mmd
+  %% @dive replies ./reply.fathom.mmd
+  %% @dive threads ./threads.fathom.mmd
+  %% @dive cron ./cron.fathom.mmd
+  %% @info poll Uses evport, epoll, kqueue or select, the first of those that the
+  %%   platform has. The sleep ends in time for the next timer. The loop itself is in
+  %%   [ae.c](https://github.com/redis/redis/blob/3e14ddad96/src/ae.c).

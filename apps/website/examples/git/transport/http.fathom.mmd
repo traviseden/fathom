@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant git as git fetch
+  participant helper as git-remote-https
+  participant web as Web server
+  participant up as git-upload-pack
+
+  git->>helper: stateless-connect git-upload-pack
+  helper->>web: GET info/refs, Git-Protocol: version=2
+  web->>up: run by git http-backend
+  up-->>git: capabilities
+  loop each request
+    git->>helper: ls-refs or fetch
+    helper->>web: POST git-upload-pack
+    web->>up: a new process each time
+    up-->>git: the answer
+  end
+
+  %% @title Fetch over HTTP
+  %% @note `git-remote-https` turns one conversation into separate requests. The
+  %%   helper then only passes data along, and the fetch itself is run by `git
+  %%   fetch` as over SSH. See `stateless_connect()` in
+  %%   [remote-curl.c](https://github.com/git/git/blob/b8df996a24/remote-curl.c).
+  %%   .
+  %%   On the server, `upload-pack` is started with `--stateless-rpc`: it answers
+  %%   one request and exits. That is why the client repeats its wants and the
+  %%   common commits in every round.
+  %% @dive helper ./credentials.fathom.mmd
+  %% @dive up ./negotiate.fathom.mmd
+  %% @info web Any server that can run CGI programs. `git http-backend` is the one that comes with
+  %%   Git, in [http-backend.c](https://github.com/git/git/blob/b8df996a24/http-backend.c). Hosting services often
+  %%   have their own.

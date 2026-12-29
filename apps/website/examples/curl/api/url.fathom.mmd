@@ -1,0 +1,35 @@
+flowchart LR
+  text(["https://me:pw@curl.se:8080<br/>/docs?x=1#top"])
+  scheme["Scheme<br/>https"]
+  auth["Authority<br/>me:pw@curl.se:8080"]
+  login["User and password"]
+  host["Host<br/>name or IP address"]
+  port["Port"]
+  frag["Fragment<br/>top"]
+  query["Query<br/>x=1"]
+  path["Path<br/>/docs"]
+  peer["Where to connect,<br/>which handler to use"]
+
+  text --> scheme --> auth
+  auth --> login & port & host
+  auth -- "rest of the text" --> frag --> query --> path
+  scheme --> peer
+  host --> peer
+  port --> peer
+
+  %% @title Reading a URL
+  %% @dive peer ../protocols
+  %% @info text The parser is public as well, as `curl_url_set()` and
+  %%   `curl_url_get()`. An application that uses it reads a URL the same way
+  %%   libcurl will, which avoids security problems where two parsers disagree.
+  %%   .
+  %%   See `parseurl()` in [urlapi.c](https://github.com/curl/curl/blob/460c958455/lib/urlapi.c).
+  %% @info scheme When it is missing and `CURLOPT_DEFAULT_PROTOCOL` is not set, libcurl
+  %%   guesses from the host name:
+  %%   `ftp.example.com` becomes FTP, and names without a known prefix become
+  %%   HTTP.
+  %% @info host Unusual IPv4 forms such as `0x7f.1` are rewritten to
+  %%   `127.0.0.1`.
+  %% @info frag Cut off first, then the query. What is left is the path. A fragment
+  %%   is never sent to a server.
+  %% @info path `/a/../b` is cleaned up to `/b` unless `CURLOPT_PATH_AS_IS` is set.

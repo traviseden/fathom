@@ -1,0 +1,31 @@
+flowchart LR
+  file(["app.ts"])
+  where{"Inside<br/>node_modules?"}
+  refuse["Error"]
+  cache{"In the<br/>compile cache?"}
+  amaro["Amaro<br/>blank out the types"]
+  js["JavaScript<br/>same lines and columns"]
+  format{"Which format?"}
+  cjs["CommonJS loader"]
+  esm["ESM loader"]
+
+  file --> where
+  where -- yes --> refuse
+  where -- no --> cache
+  cache -- yes --> js
+  cache -- no --> amaro --> js
+  js --> format
+  format --> cjs & esm
+
+  %% @title Running TypeScript
+  %% @dive cache ./cache.fathom.mmd
+  %% @dive cjs ./require.fathom.mmd
+  %% @dive esm ./esm.fathom.mmd
+  %% @info refuse Packages are expected to publish JavaScript. `--experimental-strip-private-modules` makes an exception for packages marked `"private": true`. The check is in `stripTypeScriptModuleTypes()`, in
+  %%   [typescript.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/typescript.js).
+  %% @info amaro A wrapper around the SWC compiler, kept in
+  %%   [deps/amaro](https://github.com/nodejs/node/tree/56d3b8863d/deps/amaro). It runs in `strip-only` mode: types are replaced by
+  %%   spaces and nothing is checked. Syntax that needs new code to be written, such as an `enum`, is an error.
+  %% @info js Because the types become spaces, a line number in a stack trace is right without a source map.
+  %% @info format `.mts` is ESM and `.cts` is CommonJS. For `.ts`, the `type` in `package.json` decides, and
+  %%   without one the stripped source is checked for ESM syntax.

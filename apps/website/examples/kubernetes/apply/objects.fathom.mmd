@@ -1,0 +1,49 @@
+classDiagram
+  direction LR
+  class Deployment {
+    replicas
+    strategy
+    template
+  }
+  class ReplicaSet {
+    replicas
+    selector
+    template
+  }
+  class Pod {
+    nodeName
+    containers
+    status.phase
+  }
+  class Service {
+    selector
+    clusterIP
+    ports
+  }
+  class EndpointSlice {
+    endpoints
+    ports
+  }
+  Deployment "1" --> "many" ReplicaSet : owns
+  ReplicaSet "1" --> "many" Pod : owns
+  Service "1" --> "many" EndpointSlice : owns
+  Service ..> Pod : selects by label
+  EndpointSlice ..> Pod : lists addresses of
+
+  %% @title Which object owns which
+  %% @note Ownership is data. Each owned object has an entry in
+  %%   `metadata.ownerReferences` with the owner's UID, and the [garbage
+  %%   collector](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/controller/garbagecollector)
+  %%   uses it to delete what a deleted owner leaves behind.
+  %%   .
+  %%   The Deployment controller creates the ReplicaSet, and the ReplicaSet
+  %%   controller creates the Pods. They never call each other, they only see
+  %%   each other's objects.
+  %%   .
+  %%   A Service does not own Pods. It finds them by label, so Pods from any
+  %%   source can sit behind the same Service.
+  %% @dive Deployment ../controllers/deployment.fathom.mmd
+  %% @dive ReplicaSet ../controllers/replicaset.fathom.mmd
+  %% @dive Pod ./pod.fathom.mmd
+  %% @dive Service ../network
+  %% @dive EndpointSlice ../network/endpointslices.fathom.mmd

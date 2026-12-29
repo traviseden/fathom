@@ -1,0 +1,30 @@
+flowchart LR
+  configure["./configure<br/>chooses modules"]
+  table["ngx_modules[]<br/>compiled in"]
+  so[/"A module's .so file"/]
+  load["load_module<br/>dlopen()"]
+  check{"Same version and<br/>signature?"}
+  insert["Insert in the<br/>right position"]
+  cycle["The cycle's<br/>list of modules"]
+  numbers["Each gets its<br/>slot numbers"]
+  error(["Configuration<br/>error"])
+
+  configure --> table --> cycle
+  configure -- "=dynamic" --> so --> load --> check
+  check -- yes --> insert --> cycle
+  check -- no --> error
+  cycle --> numbers
+
+  %% @title Static and dynamic modules
+  %% @dive cycle ../startup/cycle.fathom.mmd
+  %% @info configure Writes a C file with the list. Many modules are left out unless asked for,
+  %%   among them TLS, HTTP/2, HTTP/3, `stream` and `mail`. See
+  %%   [auto/options](https://github.com/nginx/nginx/blob/410864a114/auto/options).
+  %% @info check A module reads nginx's structs directly, so it must be built against the same version
+  %%   with matching options. The signature records the options that matter.
+  %% @info insert Order matters most for filters. The file can carry a list of
+  %%   modules that it has to come before. See
+  %%   [ngx_module.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_module.c).
+  %% @info numbers `index` is a module's place among all modules, `ctx_index` among those of its type.
+  %%   They are used as array positions to find a module's configuration quickly. That is
+  %%   why `load_module` has to come before blocks such as `http`.

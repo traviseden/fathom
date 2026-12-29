@@ -1,0 +1,36 @@
+flowchart LR
+  response(["Response from<br/>upstream"])
+  allowed{"May it<br/>be stored?"}
+  temp["Write to a<br/>temporary file"]
+  rename["Rename into place,<br/>update the index"]
+  files[("Files and index")]
+  expire["Remove what was not<br/>used for 10 minutes"]
+  trim["Over a limit: remove<br/>the least recently used"]
+  loader["Cache loader<br/>after a start"]
+
+  response --> allowed
+  allowed -- yes --> temp -- complete --> rename --> files
+  subgraph manager["Cache manager"]
+    expire --> trim
+  end
+  manager --> files
+  loader -- "index files on disk" --> files
+
+  %% @title Storing and cleaning up
+  %% @note Two extra processes look after the files. Both are started only when a
+  %%   cache is configured. The cache loader indexes files already on disk, a
+  %%   batch at a time, then exits. The cache manager runs the same event loop as
+  %%   a worker, driven by a timer.
+  %% @dive files ./layout.fathom.mmd
+  %% @info allowed Needs a lifetime, from the response's `X-Accel-Expires`, `Cache-Control` or
+  %%   `Expires`, or else from `proxy_cache_valid`. By default a response with `Set-Cookie`, or with
+  %%   `private`, `no-store` or `no-cache`, is not stored.
+  %% @info rename A reader sees either the old file or the whole new one. If the response is
+  %%   cut short, the temporary file is deleted.
+  %% @info expire `inactive`, counted from the last use. It has nothing to do with freshness: a fresh
+  %%   copy that nobody asks for is removed too.
+  %% @info trim The limits are `max_size`, `min_free` and the room in the shared zone. The manager
+  %%   works in short turns with pauses, to keep the disk free for requests. See
+  %%   [ngx_http_file_cache.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_file_cache.c).
+  %% @info loader Until it is done the cache is marked as cold, and a request looks on disk when the
+  %%   index has no entry.

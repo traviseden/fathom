@@ -1,0 +1,38 @@
+flowchart LR
+  start(["rewrite, if, set,<br/>return, in order"])
+  match{"rewrite:<br/>regex matches?"}
+  what{"Replacement<br/>and flag"}
+  redirect(["Send a 301 or 302"])
+  none["No flag<br/>try the next directive"]
+  last["last<br/>stop here"]
+  brk["break<br/>stop, stay in<br/>this location"]
+  changed{"URI changed?"}
+  find["Choose a<br/>location again"]
+  go(["Preaccess phase"])
+
+  start --> match
+  match -- no --> start
+  match -- yes --> what
+  what -- "a full URL, redirect<br/>or permanent" --> redirect
+  what --> none & last & brk
+  none --> start
+  last --> changed
+  start -- "no more" --> changed
+  changed -- yes --> find
+  changed -- no --> go
+  brk --> go
+
+  %% @title Rewriting the URI
+  %% @note The directives of a location become one list of steps when the
+  %%   configuration loads, and a request runs through the list. See
+  %%   [ngx_http_rewrite_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_rewrite_module.c).
+  %%   .
+  %%   `return` ends the request at once with the status it gives.
+  %% @dive find ./location.fathom.mmd
+  %% @dive go ./phases.fathom.mmd
+  %% @dive start ./variables.fathom.mmd
+  %% @info last The new URI may belong to another location, whose own rewrite rules then run.
+  %% @info changed Ten such jumps are allowed, so that rules which rewrite each other's result end in a
+  %%   500 instead of running forever.
+  %% @info match An `if` whose condition is true runs the steps in its block, and the request goes on
+  %%   with the settings of that block, as if it were a location.

@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant k as Kubelet
+  participant api as API server
+  participant nl as Node lifecycle
+  participant te as Taint eviction
+  participant own as Pod's controller
+
+  loop every 10 seconds
+    k->>api: renew the node's Lease
+  end
+  Note over k: the machine dies
+  nl->>nl: no news for 50 seconds
+  nl->>api: Ready is Unknown, taint: unreachable
+  Note over nl: Service traffic stops here
+  te->>te: wait as long as pods tolerate, 5 min
+  te->>api: delete the pods
+  Note over api: Terminating, no kubelet to confirm
+  api-->>own: a pod is being deleted
+  own->>api: create a replacement
+
+  %% @title When a node dies
+  %% @note A ReplicaSet does not count a Pod that is being deleted, and replaces it.
+  %%   A StatefulSet waits, because the old Pod could still be running with the
+  %%   same name and disk.
+  %% @dive own ./replicaset.fathom.mmd
+  %% @dive api ../apiserver/delete.fathom.mmd
+  %% @info k A Lease is a very small object, so frequent heartbeats cost little. The full node status is
+  %%   written when it changes, and otherwise every 5 minutes.
+  %% @info nl If many nodes in a zone go quiet at once, it slows the tainting down or stops it, since a broken
+  %%   network is more likely than that many broken machines. It also marks the Pods on the node as not ready.
+  %%   See [nodelifecycle](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/controller/nodelifecycle).
+  %% @info te The 300 seconds are a toleration added to each Pod by an admission plugin. A Pod can set its own.

@@ -1,0 +1,31 @@
+flowchart LR
+  args(["main ^v1.0 -- src<br/>setup_revisions()"])
+  how{"Where does the<br/>next commit<br/>come from?"}
+  limit["limit_list()<br/>made the whole<br/>list first"]
+  queue["Take the newest in<br/>the queue, add<br/>its parents"]
+  show{"Show this<br/>commit?"}
+  out(["get_revision()<br/>returns it"])
+
+  args --> how
+  how -- "a prepared list" --> limit --> show
+  how -- "a queue by date" --> queue --> show
+  show -- "no, try the next" --> how
+  show -- yes --> out
+  out -- "next call" --> how
+
+  %% @title Walking history
+  %% @note `log`, `rev-list`, `rebase` and `pack-objects` all use this code, so they
+  %%   understand the same ranges. See
+  %%   [revision.c](https://github.com/git/git/blob/b8df996a24/revision.c).
+  %%   .
+  %%   Without other options the queue is ordered by committer date. A plain `git
+  %%   log` therefore prints its first commit almost at once, however long the
+  %%   history is.
+  %% @dive args ../refs/names.fathom.mmd
+  %% @dive how ./topo.fathom.mmd
+  %% @dive queue ./graph.fathom.mmd
+  %% @dive show ./paths.fathom.mmd
+  %% @dive out ../diff
+  %% @info limit Used when the full set must be known first, for example with an excluded commit such as `^v1.0`
+  %%   or with `--cherry-pick`. An excluded commit passes its mark on to its
+  %%   parents, and in this way everything that `v1.0` can reach is excluded.

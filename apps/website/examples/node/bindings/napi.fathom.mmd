@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant js as JavaScript
+  participant addon as Addon<br/>main thread
+  participant queue as Queue and<br/>uv_async_t
+  participant thread as Addon's own<br/>thread
+
+  js->>addon: start(callback)
+  addon->>addon: napi_create_threadsafe_function()
+  addon->>thread: start the thread
+  addon-->>js: return at once
+  loop for each result
+    thread->>queue: napi_call_threadsafe_function(data)
+    queue->>addon: wakes the event loop
+    addon->>js: callback(value)
+  end
+  thread->>queue: napi_release_threadsafe_function()
+  queue->>addon: finalize
+
+  %% @title Calling JavaScript from another thread
+  %% @note The queue is protected by a mutex. It can have a maximum size, and then a
+  %%   caller either waits or gets `napi_queue_full`. After many calls in a row
+  %%   it goes back to the event loop, so that other work gets a turn.
+  %%   .
+  %%   This is `ThreadSafeFunction` in
+  %%   [node_api.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_api.cc).
+  %% @dive queue ../loop/poll.fathom.mmd
+  %% @info js V8 lets only one thread at a time into an isolate, and that is the thread running the event loop. Another thread cannot call a
+  %%   JavaScript function directly.
+  %% @info addon Turns the C data into JavaScript values and calls the function. By default it calls it without arguments, so most addons supply their own
+  %%   `call_js_cb`.
+  %% @info thread For a single long computation, `napi_create_async_work()` is easier. It uses the libuv thread pool and needs no thread of its own.

@@ -1,0 +1,33 @@
+flowchart LR
+  url(["Remote URL"])
+  which{"What kind?"}
+  ssh["ssh runs<br/>git-upload-pack"]
+  local["Child process<br/>git-upload-pack"]
+  daemon["TCP to<br/>git daemon"]
+  helper["git remote-https<br/>child process"]
+  bundle["Read the pack<br/>from the file"]
+  proto["Git protocol"]
+
+  url --> which
+  which -- "ssh:// or host:path" --> ssh
+  which -- "path or file://" --> local
+  which -- "git://" --> daemon
+  which -- "https://" --> helper
+  which -- "bundle file" --> bundle
+  ssh & local & daemon & helper --> proto
+
+  %% @title Reaching the other side
+  %% @note Any scheme Git does not know is handed to a program named
+  %%   `git-remote-SCHEME`, so others can add their own. If a web server only
+  %%   serves files, `git-remote-https` downloads the objects itself, without the
+  %%   Git protocol. See
+  %%   [transport.c](https://github.com/git/git/blob/b8df996a24/transport.c).
+  %% @dive helper ./http.fathom.mmd
+  %% @dive proto ./fetch.fathom.mmd
+  %% @info ssh Git has no SSH code of its own. It runs `ssh` with the host and the command `git-upload-pack 'path'`, and talks to that
+  %%   program's input and output. A push runs `git-receive-pack`. See `git_connect()` in
+  %%   [connect.c](https://github.com/git/git/blob/b8df996a24/connect.c).
+  %% @info daemon There is no authentication, so it suits read-only access to public repositories. See
+  %%   [git-daemon](https://github.com/git/git/blob/b8df996a24/Documentation/git-daemon.adoc).
+  %% @info bundle A file made by `git bundle`: a list of refs followed by a pack. It carries history
+  %%   where there is no network.

@@ -1,0 +1,32 @@
+flowchart LR
+  source(["Component<br/>or hook"])
+  lower["Lower to HIR<br/>a control flow graph"]
+  effects["Infer mutation<br/>and aliasing"]
+  check["Check the<br/>Rules of React"]
+  scopes["Infer reactive<br/>scopes"]
+  deps["Find dependencies,<br/>prune and merge"]
+  result(["Memoized<br/>function"])
+  skip(["Left as it was"])
+
+  source --> lower --> effects
+  effects --> scopes --> deps
+  effects --> check
+  check -- "broken" --> skip
+  deps -- "generate<br/>code" --> result
+
+  %% @title React Compiler
+  %% @dive source ./select.fathom.mmd
+  %% @dive scopes ./scopes.fathom.mmd
+  %% @dive result ./cache.fathom.mmd
+  %% @info lower HIR stands for High-level Intermediate Representation. It keeps the difference between, say, a
+  %%   ternary and an `if`, so that the output can look like the input. All passes are listed in order in
+  %%   [Pipeline.ts](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/src/Entrypoint/Pipeline.ts).
+  %% @info effects Works out where each value is changed for the last time. Only after that point is it safe to
+  %%   cache.
+  %% @info check Finds conditional hooks, refs read during render and state set during render, among
+  %%   others. Checks run at several points in the pipeline. The ESLint plugin reports what they find.
+  %% @info deps A scope with a hook call inside is removed, since hooks cannot be called conditionally. Scopes that
+  %%   always change together are merged.
+  %% @info skip With the default settings, code that breaks the rules does not fail the build. The function keeps its original code
+  %%   and still works. Each pass has a page in
+  %%   [docs/passes](https://github.com/react/react/tree/599f5cd016/compiler/packages/babel-plugin-react-compiler/docs/passes).

@@ -1,0 +1,36 @@
+flowchart LR
+  psync["Replica sends<br/>PSYNC id offset"]
+  same{"Same history?"}
+  have{"Offset still in<br/>the backlog?"}
+  partial["Partial sync<br/>the missing bytes"]
+  full["Full sync<br/>everything"]
+  stream["Stream<br/>every write"]
+  ack["Replica reports<br/>its offset"]
+  role["Planned change<br/>of master"]
+
+  psync --> same
+  same -- yes --> have
+  same -- no --> full
+  have -- yes --> partial
+  have -- no --> full
+  partial & full --> stream
+  stream -- "once a second" --> ack
+  role -. "waits for<br/>equal offsets" .-> ack
+  stream -- "connection lost, reconnect" --> psync
+
+  %% @title How a replica catches up
+  %% @note Every history of writes has a random ID, and a position in it is an offset
+  %%   in bytes. The same ID and offset mean the same data.
+  %%   .
+  %%   The master does not wait for replicas before it answers its clients, so a
+  %%   write can be lost if the master dies first. A client that needs more can
+  %%   use `WAIT`.
+  %% @dive full ./fullsync.fathom.mmd
+  %% @dive have ./backlog.fathom.mmd
+  %% @dive stream ./backlog.fathom.mmd
+  %% @dive same ./promote.fathom.mmd
+  %% @dive ack ./wait.fathom.mmd
+  %% @dive role ./handover.fathom.mmd
+  %% @info psync A replica that has never synced sends `?` and -1. The answer is decided in
+  %%   `masterTryPartialResynchronization()` in
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).

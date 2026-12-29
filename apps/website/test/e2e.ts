@@ -56,13 +56,17 @@ try {
 
   await check("an info node opens a note with rendered markdown", async () => {
     await node("api").click()
-    const popover = viewer.locator(".fathom-popover")
-    await popover.waitFor()
-    assert.equal(await popover.locator("li").count(), 2)
-    assert.equal(await popover.locator("code").textContent(), "db")
+    const notes = viewer.locator(".fathom-notes")
+    await notes.waitFor()
+    assert.equal(await notes.locator("li").count(), 2)
+    assert.equal(await notes.locator("code").textContent(), "db")
+    // The note has space of its own: it never covers the diagram.
+    const panel = (await notes.boundingBox())!
+    const stage = (await viewer.locator(".fathom-stage").boundingBox())!
+    assert.ok(stage.x + stage.width <= panel.x + 1 || stage.y + stage.height <= panel.y + 1, "the note is beside or below the diagram")
     await shot("2-info")
     await page.keyboard.press("Escape")
-    await popover.waitFor({ state: "detached" })
+    await notes.waitFor({ state: "detached" })
     assert.deepEqual(await crumbs(), ["Infrastructure"])
   })
 
@@ -199,6 +203,65 @@ try {
       await repo.waitForFunction(() => document.querySelectorAll(".fathom-crumbs button").length === 1)
     }
     await repo.close()
+  })
+
+  await check("page notes show beside the diagram, stay hidden once hidden, and every arrow dives in one click", async () => {
+    const wide = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+    wide.on("pageerror", (error) => errors.push(error.message))
+    const notes = wide.locator(".fathom-notes")
+    const heading = async () => (await notes.count()) && (await notes.locator("h2").textContent())
+    await wide.goto(`${base}/examples/git/`)
+    await wide.locator(".fathom[data-status=ready] .fathom-node").first().waitFor()
+    await settle(wide)
+    assert.equal(await heading(), "Git")
+    const fit = () => wide.locator(".fathom-content").evaluate((el) => {
+      const box = el.querySelector("svg")!.getBoundingClientRect()
+      const stage = el.parentElement!.getBoundingClientRect()
+      return Math.abs(box.left - stage.left - (stage.right - box.right)) < 2 && box.left >= stage.left && box.right <= stage.right
+    })
+    assert.ok(await fit(), "the diagram is fitted beside the notes")
+    await shot("7-notes", wide)
+    await wide.locator(".fathom-stage").focus()
+    await wide.keyboard.press("n")
+    await settle(wide)
+    assert.equal(await notes.count(), 0)
+    assert.ok(await fit(), "and fitted again without them")
+    await wide.locator('.fathom-node[data-id="commit"]').click()
+    await wide.waitForFunction(() => document.querySelectorAll(".fathom-crumbs button").length === 2)
+    await settle(wide)
+    assert.equal(await notes.count(), 0, "hidden notes stay hidden after a dive")
+    await wide.locator(".fathom-notes-open").click()
+    await settle(wide)
+    assert.equal(await heading(), "What happens when you commit")
+    // A node's note takes the panel over, and leads back to the page's.
+    await wide.locator('.fathom-node[data-id="hooks"]').focus()
+    await wide.keyboard.press("Enter")
+    await settle(wide)
+    assert.equal(await heading(), "Hooks")
+    assert.ok(await notes.evaluate((el) => el === document.activeElement), "from the keyboard, focus moves to the note")
+    await wide.keyboard.press("Escape")
+    await settle(wide)
+    assert.equal(await heading(), "What happens when you commit")
+    assert.equal(await wide.evaluate(() => document.activeElement?.getAttribute("data-id")), "hooks")
+    await wide.locator('.fathom-node[data-id="hooks"] .fathom-fill').first().click()
+    await settle(wide)
+    await wide.locator(".fathom-notes-back").click()
+    await settle(wide)
+    assert.equal(await heading(), "What happens when you commit")
+    await wide.close()
+
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    phone.on("pageerror", (error) => errors.push(error.message))
+    await phone.goto(`${base}/examples/git/`)
+    await phone.locator(".fathom[data-status=ready] .fathom-node").first().waitFor()
+    await settle(phone)
+    assert.equal(await phone.locator(".fathom-notes").count(), 0, "notes start hidden on a phone")
+    await phone.locator(".fathom-notes-open").click()
+    await settle(phone)
+    const panel = (await phone.locator(".fathom-notes").boundingBox())!
+    const stage = (await phone.locator(".fathom-stage").boundingBox())!
+    assert.ok(stage.y + stage.height <= panel.y + 1 && panel.height < 400, "and open below the diagram")
+    await phone.close()
   })
 
   await check("the examples page lists every example, and each place to start exists", async () => {

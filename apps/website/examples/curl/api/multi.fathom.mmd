@@ -1,0 +1,55 @@
+classDiagram
+  direction LR
+  class Curl_multi {
+    xfers
+    process
+    dirty
+    pending
+    max_total_connections
+  }
+  class Curl_easy {
+    mid
+    mstate
+    set
+    state
+    req
+  }
+  class connectdata {
+    connection_id
+    origin
+    attached_xfers
+  }
+  class cpool {
+    conns
+    idles
+    dest2bundle
+  }
+  class Curl_share {
+    specifier
+    cpool
+  }
+
+  Curl_multi --> Curl_easy : runs many
+  Curl_multi --> cpool : owns
+  Curl_easy --> connectdata : uses one at a time
+  cpool --> connectdata : keeps by destination
+  Curl_easy --> Curl_share : may join
+  Curl_share --> cpool : may own instead
+
+  %% @title The multi interface
+  %% @note A multi handle holds a set of transfers and everything they can share. The
+  %%   sets such as `process` and `dirty` are bitsets of transfer ids, so finding
+  %%   who has work to do stays cheap with many transfers.
+  %%   .
+  %%   An application drives it with `curl_multi_perform()` and
+  %%   `curl_multi_poll()`, or with its own event loop. See
+  %%   [multihandle.h](https://github.com/curl/curl/blob/460c958455/lib/multihandle.h).
+  %%   .
+  %%   An easy handle is one transfer. `set` is what the application asked for,
+  %%   `state` and `req` are what is happening now. See
+  %%   [urldata.h](https://github.com/curl/curl/blob/460c958455/lib/urldata.h).
+  %% @dive Curl_multi ./events.fathom.mmd
+  %% @dive Curl_easy ../transfer/states.fathom.mmd
+  %% @dive connectdata ../filters
+  %% @dive cpool ../conn
+  %% @dive Curl_share ./share.fathom.mmd

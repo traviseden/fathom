@@ -1,0 +1,34 @@
+flowchart LR
+  timer(["Every second"])
+  ask(["After a sync<br/>changed a pod"])
+  relist["List containers<br/>all pods, or one"]
+  runtime["Container runtime"]
+  compare{"Different from<br/>last time?"}
+  inspect["Read the full<br/>pod status"]
+  cache[("Pod status cache")]
+  events["ContainerStarted,<br/>ContainerDied"]
+  loop["Sync loop"]
+  worker["Pod worker<br/>waiting for news"]
+
+  timer --> relist
+  ask --> relist
+  relist <--> runtime
+  relist --> compare
+  compare -- "yes" --> inspect --> cache
+  inspect --> events --> loop
+  cache --> worker
+
+  %% @title Pod lifecycle event generator
+  %% @dive worker ./worker.fathom.mmd
+  %% @dive loop .
+  %% @info relist The runtime is polled. The kubelet compares two lists and makes the events itself,
+  %%   so it also notices what happened while it was not looking.
+  %% @info ask Relists only the one Pod, so that the result of a sync is seen at once and not up to a
+  %%   second later.
+  %% @info compare A Pod that is being synced is skipped until the sync is over. Otherwise each
+  %%   container the kubelet starts would cause another sync.
+  %% @info cache Pod workers read status from here and do not each ask the runtime.
+  %% @info events If no relist succeeds for three minutes, the PLEG reports itself unhealthy, and the
+  %%   kubelet stops syncing Pods until it recovers.
+  %%   .
+  %%   See [generic.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/pleg/generic.go).

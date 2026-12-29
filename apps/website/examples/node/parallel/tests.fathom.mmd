@@ -1,0 +1,26 @@
+flowchart LR
+  cli(["node --test"])
+  find["Find test files"]
+  queue["Run several at once<br/>processors minus one"]
+  c1["Child process<br/>a.test.js"]
+  c2["Child process<br/>b.test.js"]
+  events["Events over stdout<br/>V8 serialized"]
+  order["Put back in<br/>file order"]
+  reporter["Reporter<br/>spec, tap, dot"]
+  code(["Exit code<br/>1 if any failed"])
+
+  cli --> find --> queue
+  queue --> c1 & c2 --> events --> order
+  order --> reporter
+  order --> code
+
+  %% @title The test runner
+  %% @note A process for each file means that globals, mocks and crashes in one
+  %%   cannot affect another. `--test-isolation=none` runs everything in one
+  %%   process, which starts faster. See
+  %%   [runner.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/test_runner/runner.js).
+  %% @dive c1 ./child.fathom.mmd
+  %% @info events Node sets `NODE_TEST_CONTEXT` to `child-v8` for these processes, and `node:test` then writes its results in a form the parent can read. Your own `console.log()` output is
+  %%   picked out from between them.
+  %% @info order `test:pass` and `test:fail` wait until it is their file's turn. A few events, such as `test:complete`, are passed on at once.
+  %% @info reporter Gets a stream of events such as `test:pass` and `test:fail`. You can write your own.

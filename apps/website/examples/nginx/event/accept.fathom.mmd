@@ -1,0 +1,36 @@
+flowchart LR
+  ready["Listening socket<br/>is readable"]
+  accept["accept4()"]
+  room{"Free slot in<br/>the worker?"}
+  reuse["Close idle keepalive<br/>connections"]
+  drop(["Close the new socket"])
+  setup["Create its pool,<br/>address and log"]
+  handler["Listener's handler"]
+  http["ngx_http_init_connection()"]
+  stream["ngx_stream_init_connection()"]
+  mail["ngx_mail_init_connection()"]
+
+  ready --> accept --> room
+  room -- "few left" --> reuse --> room
+  room -- none --> drop
+  room -- yes --> setup --> handler
+  handler --> http & stream & mail
+
+  %% @title Accepting a connection
+  %% @dive http ../http/read.fathom.mmd
+  %% @dive stream ../stream
+  %% @dive mail ../stream/mail.fathom.mmd
+  %% @info ready All workers watch the same sockets. With epoll the kernel is asked, through
+  %%   `EPOLLEXCLUSIVE`, not to wake every worker for one connection. `accept_mutex`, which
+  %%   makes workers take turns, is off by default.
+  %%   .
+  %%   With `reuseport` each worker has a listening socket of its own.
+  %% @info accept With epoll, one connection per wakeup, unless `multi_accept` is on. See
+  %%   [ngx_event_accept.c](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event_accept.c).
+  %% @info room Slots are allocated once, `worker_connections` of them. The default is 512.
+  %%   Connections to upstream servers use the same slots.
+  %% @info reuse Starts when a sixteenth of the slots or fewer are free. It takes the
+  %%   connections that have been idle the longest. See
+  %%   [ngx_connection.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_connection.c).
+  %% @info handler Set when the configuration was loaded, by whichever block had the `listen`
+  %%   directive.

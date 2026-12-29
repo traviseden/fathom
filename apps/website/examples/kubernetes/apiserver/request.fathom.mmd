@@ -1,0 +1,36 @@
+flowchart LR
+  info["Parse the path<br/>verb, group, resource"]
+  authn{"Authenticate<br/>who is it?"}
+  audit["Start the audit event,<br/>impersonate if asked"]
+  apf{"Priority and<br/>fairness"}
+  authz{"Authorize<br/>may they?"}
+  handler["Resource<br/>handler"]
+  e401["401"]
+  e429["429"]
+  e403["403"]
+
+  info --> authn
+  authn -- "yes" --> audit --> apf
+  apf -- "seat free" --> authz
+  authz -- "allowed" --> handler
+  authn -- "bad" --> e401
+  apf -- "queue full" --> e429
+  authz -- "no" --> e403
+
+  %% @title The path of a request
+  %% @note Authorization asks each configured authorizer in order. The first one that
+  %%   allows or denies decides. If none has an opinion, the answer is no.
+  %%   Members of `system:masters` are allowed before the others are asked.
+  %%   .
+  %%   Priority and fairness sorts requests into levels by who sent them and what
+  %%   they want. Each level has its own share of the server, so one noisy client
+  %%   cannot starve node heartbeats. Requests wait in queues when their level is
+  %%   busy. See the [flowcontrol
+  %%   package](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/staging/src/k8s.io/apiserver/pkg/util/flowcontrol).
+  %% @dive handler ./write.fathom.mmd
+  %% @dive authn ./authn.fathom.mmd
+  %% @dive apf ./fairness.fathom.mmd
+  %% @dive authz ./rbac.fathom.mmd
+  %% @info info The chain is built in `DefaultBuildHandlerChain()` in
+  %%   [config.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/server/config.go). It reads bottom to top:
+  %%   the filter added last runs first.

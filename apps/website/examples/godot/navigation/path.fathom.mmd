@@ -1,0 +1,30 @@
+flowchart LR
+  ask(["Start and target<br/>positions"])
+  nearest["Nearest polygon<br/>to each"]
+  same{"The same<br/>polygon?"}
+  take["Take the cheapest<br/>polygon so far"]
+  neighbours["Add its neighbours, with<br/>distance and cost"]
+  corridor["Corridor of polygons"]
+  funnel["Pull a string<br/>through it"]
+  empty(["Empty path"])
+  straight(["Two points"])
+  points(["Corner points<br/>of the path"])
+
+  ask --> nearest --> same
+  nearest -- "none found" --> empty
+  same -- yes --> straight
+  same -- no --> take --> neighbours
+  neighbours -- "until the target is reached" --> take
+  take --> corridor --> funnel --> points
+
+  %% @title Finding a path
+  %% @info take This is the A* algorithm: the cost so far plus the straight distance to the target,
+  %%   times the travel cost. It heads
+  %%   for the target and leaves out most of the map. See
+  %%   [nav_mesh_queries_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/navigation_3d/3d/nav_mesh_queries_3d.cpp).
+  %% @info neighbours A region can have a `travel_cost` and an `enter_cost`. With a high cost for a swamp, the
+  %%   path goes around it if the way is not too long.
+  %% @info corridor If the target cannot be reached, the path leads to a reachable polygon near it. The
+  %%   choice is an estimate and not always the closest one.
+  %% @info funnel The corridor says which polygons to cross but not where. The string gives the shortest way
+  %%   inside it, with a point only where it bends. Another option goes through the middle of each edge.

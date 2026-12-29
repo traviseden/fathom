@@ -1,0 +1,33 @@
+flowchart LR
+  patterns["info/sparse-checkout<br/>src/ui"]
+  subgraph full["Index"]
+    a["README"]
+    b["src/ui/button.c"]
+    c["docs/one.txt<br/>skip-worktree"]
+    d["docs/two.txt<br/>skip-worktree"]
+  end
+  subgraph sparse["Sparse index"]
+    a2["README"]
+    b2["src/ui/button.c"]
+    e["docs/<br/>id of the tree"]
+  end
+
+  patterns -- "marks entries" --> full
+  c & d -- "become" --> e
+  a --> a2
+  b --> b2
+
+  %% @title Sparse checkout
+  %% @note A sparse index is optional, turned on by `index.sparse`. A whole directory
+  %%   outside the selection is one entry, so reading and writing the index gets
+  %%   cheaper as less is checked out.
+  %%   .
+  %%   Commands that were not adapted to this get the full list, which Git
+  %%   rebuilds from the trees. See
+  %%   [sparse-index.c](https://github.com/git/git/blob/b8df996a24/sparse-index.c).
+  %% @dive e ../objects
+  %% @info patterns The directories you asked for with `git sparse-checkout set`. Files directly in the top
+  %%   directory, and in each directory on the way down, are included too. See
+  %%   [git-sparse-checkout](https://github.com/git/git/blob/b8df996a24/Documentation/git-sparse-checkout.adoc).
+  %% @info c The bit tells Git that the file is meant to be absent. The entry stays, so the next
+  %%   commit still contains the file.

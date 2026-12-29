@@ -1,0 +1,31 @@
+flowchart LR
+  player["AnimationPlayer<br/>current clip, fading ones"]
+  tree["AnimationTree<br/>walks its blend nodes"]
+  clips["Clips, each with<br/>a time and a weight"]
+  reset["Reset the result<br/>of every track"]
+  blend["Read each track at its time,<br/>add it by weight"]
+  apply["Write each result once"]
+  bones["Bone poses"]
+  nodes["Position, rotation,<br/>scale"]
+  props["Any property"]
+  calls["Method calls"]
+
+  reset --> player & tree --> clips --> blend --> apply
+  apply --> bones & nodes & props
+  blend -. "when a key is passed" .-> calls
+
+  %% @title Playing animations
+  %% @dive nodes ./transform.fathom.mmd
+  %% @dive bones ../render/mesh.fathom.mmd
+  %% @info player Decides which clips play. During a cross-fade there are several, with weights that
+  %%   change over time.
+  %% @info tree Used when many animations have to be mixed, for example walking and running by speed.
+  %%   Both nodes share the rest, in
+  %%   [animation_mixer.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/animation/animation_mixer.cpp).
+  %% @info blend Two clips that move the same arm have a track with the same target. They are added
+  %%   into one result, so the arm ends up between them.
+  %% @info apply The node changes once per update, however many clips were mixed. With
+  %%   `AnimationPlayer`, a value track in `Discrete` mode is not mixed by default. It is written as
+  %%   soon as a key is passed. `AnimationTree` treats it like the other tracks.
+  %% @info calls A clip can call a function at a certain moment, for example to play a footstep. By
+  %%   default the call is deferred.

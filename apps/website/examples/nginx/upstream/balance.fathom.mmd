@@ -1,0 +1,42 @@
+flowchart LR
+  list["List of<br/>servers"]
+  sticky{"sticky:<br/>chosen before?"}
+  method{"Method in the<br/>upstream block"}
+  rr["Round robin<br/>by weight"]
+  least["least_conn<br/>fewest connections"]
+  hash["hash, ip_hash<br/>same key, same server"]
+  random["random<br/>pick one, or best of two"]
+  usable{"Usable?"}
+  backup["Backup servers,<br/>if supported"]
+  chosen(["Address"])
+  none(["502"])
+
+  list --> sticky
+  sticky -- "yes, and usable" --> chosen
+  sticky -- no --> method
+  method --> rr & least & hash & random --> usable
+  usable -- yes --> chosen
+  usable -- "none left" --> backup
+  backup --> chosen
+  backup -- "none left" --> none
+
+  %% @title Choosing an upstream server
+  %% @note If a server fails, the next one can be tried only until response headers
+  %%   have been sent to the client. After that, a failure ends the response
+  %%   early. See `ngx_http_upstream_next()` in
+  %%   [ngx_http_upstream.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_upstream.c).
+  %% @dive list ./resolve.fathom.mmd
+  %% @info rr The default. Each server has a running score. Every pick adds each server's weight to its
+  %%   score, takes the highest, and subtracts the total weight from the winner. This
+  %%   spreads a heavy server's turns out instead of giving them in a row. See
+  %%   [ngx_http_upstream_round_robin.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_upstream_round_robin.c).
+  %% @info least Takes weight into account, and uses round robin to settle ties. `least_time` is similar but
+  %%   also looks at how quickly each server has been answering.
+  %% @info hash With `consistent`, adding or removing a server moves only a share of the keys to a
+  %%   different one.
+  %% @info usable Not marked `down`, not at `max_conns`, not already tried for this request, and
+  %%   not failing. A server with `max_fails` failures, 1 by default, is left alone for
+  %%   `fail_timeout`, 10 seconds. With only one address in the group, failures are not counted.
+  %% @info backup Servers marked `backup`. `hash`, `ip_hash` and `random` do not support them.
+  %% @info chosen Counts are kept in each worker separately, unless the upstream block has a `zone` in
+  %%   shared memory.

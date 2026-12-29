@@ -1,0 +1,32 @@
+flowchart LR
+  log["git log"]
+  path["git log -- path"]
+  blame["git blame"]
+  bisect["git bisect"]
+  base["git merge-base"]
+  names["Names to ids<br/>object-name.c"]
+  walk["Revision walk<br/>revision.c"]
+  reach["Reachability<br/>commit-reach.c"]
+  graph1[("commit-graph")]
+  objects[("Commit objects")]
+
+  log & path & bisect --> walk
+  names -- "where to start" --> walk & reach
+  base --> reach
+  walk & reach --> graph1
+  blame --> graph1
+  graph1 -. "if not in it" .-> objects
+
+  %% @title Reading history
+  %% @note The walk turns a range such as `main ^v1.0` into a series of commits.
+  %%   `rev-list`, `rebase`, `bundle` and `pack-objects` use it too.
+  %% @dive log ../diff
+  %% @dive path ./paths.fathom.mmd
+  %% @dive blame ./blame.fathom.mmd
+  %% @dive bisect ./bisect.fathom.mmd
+  %% @dive base ./base.fathom.mmd
+  %% @dive names ../refs/names.fathom.mmd
+  %% @dive walk ./walk.fathom.mmd
+  %% @dive reach ./base.fathom.mmd
+  %% @dive graph1 ./graph.fathom.mmd
+  %% @dive objects ../objects

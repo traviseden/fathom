@@ -1,0 +1,39 @@
+sequenceDiagram
+  participant js as Your code
+  participant lib as lib/fs.js
+  participant job as ReadFileJob<br/>C++
+  participant pool as Thread pool
+  participant uvloop as Event loop
+
+  js->>lib: readFile(path, callback)
+  lib->>job: new ReadFileJob(path), run()
+  job->>pool: check permission, uv_queue_work()
+  lib-->>js: return, nothing read yet
+  Note over pool: open, fstat, and if small: read, close
+  pool->>uvloop: uv_async_send()
+  uvloop->>job: AfterThreadPoolWork()
+  alt up to 512 KiB
+    job->>lib: buffer
+  else larger, or not a regular file
+    job->>lib: open file descriptor
+    lib->>pool: read chunk after chunk, then close
+    pool->>lib: buffer
+  end
+  lib->>js: callback(null, data)
+
+  %% @title Follow fs.readFile()
+  %% @note For a small file, doing all four steps in one trip saves going back to the
+  %%   event loop between them. Most files are small enough for this.
+  %%   .
+  %%   A large file is read in chunks of 512 KiB, each a trip of its own, so it
+  %%   does not keep a pool thread busy for the whole file. The class is in
+  %%   [node_file.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_file.cc).
+  %%   .
+  %%   The calls block, which is why they run on the thread pool and not on the
+  %%   main thread.
+  %% @dive job ../bindings
+  %% @dive pool ../loop/threadpool.fathom.mmd
+  %% @dive uvloop ../loop/poll.fathom.mmd
+  %% @dive js ../loop/ticks.fathom.mmd
+  %% @info lib Checks the arguments, and turns the bytes into a string if you gave an encoding. The code is in
+  %%   [fs.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/fs.js).

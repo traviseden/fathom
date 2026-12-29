@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant app as Application
+  participant curl as HTTP code
+  participant server as Server
+
+  app->>curl: POST with 10 MB, user, password, Digest
+  curl->>server: POST with an empty body
+  server-->>curl: 401, WWW-Authenticate with a nonce
+  curl->>curl: read the challenge, pick the method
+  curl->>server: POST with Authorization and 10 MB
+  alt accepted
+    server-->>curl: 200
+    curl-->>app: the response
+  else refused again
+    server-->>curl: 401
+    curl-->>app: this 401 is the response
+  end
+
+  %% @title Logging in with HTTP
+  %% @info app `CURLOPT_HTTPAUTH` says which methods may be used. Basic is the default.
+  %%   With Basic, or any single method that needs no challenge, the login goes
+  %%   out with the first request.
+  %% @info curl If several methods are allowed, curl first asks without a login. From
+  %%   what the server offers it prefers Negotiate, then Bearer, Digest, Basic.
+  %%   .
+  %%   See `pickoneauth()` in [http.c](https://github.com/curl/curl/blob/460c958455/lib/http.c).
+  %% @info server Digest needs a random value from the server, the nonce. curl knows
+  %%   that its first try must fail, so it does not send the 10 MB with it.

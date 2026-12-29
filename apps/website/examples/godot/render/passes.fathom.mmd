@@ -1,0 +1,40 @@
+flowchart TD
+  subgraph prepare["Prepare"]
+    direction LR
+    sort["Fill and sort<br/>the draw lists"] --> depth["Depth pre-pass"]
+  end
+  subgraph light["Work out the light"]
+    direction LR
+    shadows["Shadow maps"] --> gi["Global<br/>illumination"] --> screen["Screen-space effects<br/>SSAO, SSIL, SSR"] --> cluster["Lights into<br/>clusters"]
+  end
+  subgraph drawing["Draw"]
+    direction LR
+    opaque["Opaque objects"] --> sky["Sky"] --> trans["Transparent objects<br/>back to front"]
+  end
+  subgraph finish["Finish the picture"]
+    direction LR
+    scale["TAA, FSR 2<br/>or MetalFX"] --> post["Depth of field,<br/>glow, tonemap"] --> out(["Render target<br/>2D goes on top"])
+  end
+  prepare --> light --> drawing --> finish
+
+  %% @title The passes of a Forward+ frame
+  %% @note The passes are in
+  %%   [render_forward_clustered.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp).
+  %%   Opaque objects are sorted so that those with the same shader and material
+  %%   follow each other.
+  %% @dive sort ./mesh.fathom.mmd
+  %% @dive shadows ./shadow.fathom.mmd
+  %% @dive cluster ./clusters.fathom.mmd
+  %% @dive gi ./gi.fathom.mmd
+  %% @dive opaque ./pipeline.fathom.mmd
+  %% @dive out ./canvas.fathom.mmd
+  %% @info depth Draws only the depth of opaque objects. The later passes then run the expensive
+  %%   lighting code only for the surface that ends up visible. Some effects also need surface
+  %%   normals, which are written here too.
+  %% @info screen Computed from the depth and normals of the pre-pass. Only the effects that the
+  %%   environment turns on run.
+  %% @info trans After the sky, because they are blended with what is behind them. They are
+  %%   sorted by distance as whole objects, so two that cross each other can look wrong.
+  %% @info scale Each uses the previous frames to smooth or enlarge the picture. None is on by
+  %%   default.
+  %% @info post Tonemapping turns the wide range of brightness into colours a screen can show.

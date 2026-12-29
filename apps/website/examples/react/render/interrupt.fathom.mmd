@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant user as User
+  participant browser as Browser
+  participant react as Scheduler and roots
+  participant trans as Transition render
+  participant screen as Screen
+
+  react->>trans: work for about 5 ms
+  trans-->>react: not finished, yield
+  react->>browser: give back the thread
+  user->>browser: click
+  browser->>react: setState in SyncLane
+  Note over trans: Unfinished tree is dropped
+  react->>screen: render and commit the click
+  react->>trans: start again from the root
+  trans-->>react: finished
+  react->>screen: commit the transition
+
+  %% @title An urgent update interrupts
+  %% @note React stops between two fibers, never inside a component. One slow
+  %%   component still blocks the page for as long as it runs.
+  %%   .
+  %%   Fibers finished so far are not kept, because the new update may have
+  %%   changed their input. `prepareFreshStack` starts from the current tree
+  %%   again. See
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %%   .
+  %%   An update in the same or a lower priority does not interrupt.
+  %% @dive react ../schedule/tasks.fathom.mmd
+  %% @dive trans ../transitions
+  %% @info browser JavaScript has one thread for the page. Nothing can happen while React is
+  %%   working, so React has to stop by itself.
+  %% @info screen The user never sees half of a transition, since nothing reaches the page before the commit.

@@ -1,0 +1,24 @@
+flowchart TD
+  subgraph measureit["Measure"]
+    direction LR
+    change(["A label gets<br/>a longer text"]) --> up["Forget the minimum sizes<br/>of its parents too"] --> measure["Measure again, deferred"]
+  end
+  subgraph arrange["Arrange, if the size changed"]
+    direction LR
+    sort["The container queues<br/>a sort, deferred"] --> minimum["Give each child its<br/>minimum size, then up<br/>to its desired size"] --> share["Share what is left<br/>by stretch ratio"] --> place["Set each child's<br/>rectangle"]
+  end
+  again["The same in each child<br/>that is a container"]
+  measureit --> arrange --> again
+
+  %% @title Laying out the interface
+  %% @info up A container is at least as large as its contents, so its own minimum size may be wrong
+  %%   now. See [control.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/gui/control.cpp).
+  %% @info measure Deferred, so ten changes to a label in one function cause one measurement.
+  %% @info sort This is why a new control still has its old size on the next line of the script. The
+  %%   layout runs when the message queue is emptied.
+  %% @info share Only children with the `Expand` flag take part. The ratio applies to their whole size,
+  %%   not only to what is added.
+  %%   This is what `HBoxContainer` and `VBoxContainer` do. Other containers have other rules. See
+  %%   [box_container.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/gui/box_container.cpp).
+  %% @info place The container decides, so setting the position of a child by hand lasts until the
+  %%   next sort. A child without the `Fill` flag gets only the size it needs.

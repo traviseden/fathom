@@ -1,0 +1,31 @@
+flowchart TD
+  ready["Finished tree"]
+  wait["Wait for a stylesheet,<br/>if one is missing"]
+  view["Start a view transition,<br/>if one is needed"]
+  before["Before mutation<br/>getSnapshotBeforeUpdate"]
+  mutation["Mutation<br/>change the DOM"]
+  layout["Layout<br/>useLayoutEffect, refs"]
+  paint(["Browser paints"])
+  passive["Passive effects<br/>useEffect"]
+
+  ready --> before
+  ready -.- wait
+  before --> mutation
+  before -.- view
+  mutation -- "the new tree becomes<br/>the current one" --> layout
+  layout -- "usually" --> paint --> passive
+  layout -- "after a click" --> passive
+
+  %% @title Commit phase
+  %% @note When the DOM is changed, `root.current` is set to the new tree. That
+  %%   happens after the mutation phase, so `componentWillUnmount` still sees the
+  %%   old tree, and before layout, so `componentDidMount` sees the new one. See
+  %%   `flushMutationEffects` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %% @dive wait ../dom/resources.fathom.mmd
+  %% @dive view ./view.fathom.mmd
+  %% @dive mutation ./mutation.fathom.mmd
+  %% @dive passive ./effects.fathom.mmd
+  %% @dive layout ./effects.fathom.mmd
+  %% @info before The last chance to read the page as it was, for example a scroll position. React
+  %%   DOM also saves the selection and turns off its event handling until the DOM changes are done.

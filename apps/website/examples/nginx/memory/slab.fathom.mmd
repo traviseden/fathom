@@ -1,0 +1,27 @@
+flowchart LR
+  ask["Ask for n bytes"]
+  size{"More than<br/>half a page?"}
+  round["Round up to<br/>8, 16, 32, ... bytes"]
+  slot{"A page of that<br/>size with room?"}
+  bit["Find a free bit,<br/>set it"]
+  page["Take a free page,<br/>divide it"]
+  pages["Take whole pages<br/>next to each other"]
+  full(["None left:<br/>NULL"])
+  done(["Address"])
+
+  ask --> size
+  size -- no --> round --> slot
+  slot -- yes --> bit --> done
+  slot -- no --> page --> bit
+  size -- yes --> pages --> done
+  page & pages -- "zone is full" --> full
+
+  %% @title The slab allocator
+  %% @info ask Shared memory cannot be thrown away with a request, so pieces must be freed one at a
+  %%   time. Pieces of one size on a page keep that cheap and stop the zone from breaking into
+  %%   odd gaps. See [ngx_slab.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_slab.c).
+  %% @info bit Each page has a bitmap with one bit for each piece. When the last piece on a page is
+  %%   freed, the page goes back to the free list and can be used for another size.
+  %% @info pages Neighboring free pages are joined again when they are freed.
+  %% @info full The size is set in the configuration and does not grow. What to do about a full zone is up
+  %%   to the module.

@@ -1,0 +1,32 @@
+flowchart LR
+  start(["git switch topic"])
+  refresh["Lock and refresh<br/>the index"]
+  compare["Compare the trees of<br/>HEAD and topic<br/>with the index"]
+  safe{"Would a local<br/>change be lost?"}
+  abort(["Stop, nothing<br/>was changed"])
+  files["Delete, then write<br/>the files that differ"]
+  index["Write the index"]
+  head["Point HEAD at<br/>refs/heads/topic"]
+
+  start --> refresh --> compare --> safe
+  safe -- yes --> abort
+  safe -- no --> files --> index --> head
+
+  %% @title Switching branches
+  %% @note Git compares the working tree with the index by size, timestamps and other
+  %%   `stat` data first. It reads a file only when that is not enough to decide.
+  %%   .
+  %%   Switching changes `HEAD` itself, where a commit changes the branch it
+  %%   names. With `--detach`, `HEAD` gets a commit id instead of a branch name.
+  %%   .
+  %%   The trees and the index are walked side by side in `unpack_trees()`, in
+  %%   [unpack-trees.c](https://github.com/git/git/blob/b8df996a24/unpack-trees.c).
+  %% @dive compare ./entry.fathom.mmd
+  %% @dive files ./file.fathom.mmd
+  %% @dive head ../refs/transaction.fathom.mmd
+  %% @dive index ./reset.fathom.mmd
+  %% @info start `git checkout topic` runs the same code, `merge_working_tree()` and
+  %%   `update_refs_for_switch()` in
+  %%   [builtin/checkout.c](https://github.com/git/git/blob/b8df996a24/builtin/checkout.c).
+  %% @info safe Every path is decided before any file is touched, so a refusal leaves
+  %%   everything as it was and can list all the paths in the way.

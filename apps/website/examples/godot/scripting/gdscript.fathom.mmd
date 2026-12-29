@@ -1,0 +1,28 @@
+flowchart LR
+  source[("player.gd")]
+  tokens["Tokenizer"]
+  parser["Parser<br/>makes a syntax tree"]
+  analyzer["Analyzer<br/>names and types"]
+  compiler["Compiler<br/>walks the tree"]
+  gen["Bytecode generator"]
+  func(["GDScriptFunction<br/>opcodes, constants"])
+  cache["GDScriptCache"]
+  others[("Other scripts")]
+
+  source --> tokens --> parser --> analyzer --> compiler --> gen --> func
+  analyzer -- "types from" --> cache --> others
+
+  %% @title Compiling GDScript
+  %% @dive func ./vm.fathom.mmd
+  %% @info source Compiled when it is loaded. An exported game can hold the script as tokens, in a
+  %%   `.gdc` file. That skips the first step but not the others.
+  %% @info parser Written by hand, with a table that gives each token its precedence. See
+  %%   [gdscript_parser.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/gdscript/gdscript_parser.cpp).
+  %% @info analyzer Finds out what every name refers to and, where it can, the type of every
+  %%   expression. Type hints do more than catch mistakes: with known types the generator can
+  %%   choose faster opcodes.
+  %% @info gen Writes the opcodes and assigns stack slots. If both operands of `+` have a known
+  %%   type, it stores the function for exactly that pair. If not, the VM has to find it when it
+  %%   runs. See [gdscript_byte_codegen.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/gdscript/gdscript_byte_codegen.cpp).
+  %% @info cache Two scripts may refer to each other. The cache first hands out a script that is
+  %%   parsed but not compiled, so neither has to wait for the other to be complete.

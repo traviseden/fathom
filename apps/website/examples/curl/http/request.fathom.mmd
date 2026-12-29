@@ -1,0 +1,37 @@
+flowchart LR
+  start(["Curl_http()"])
+  method["Choose method<br/>and Host"]
+  auth["Prepare login<br/>headers"]
+  reader["Set up the<br/>body source"]
+  range["Resume and<br/>ranges"]
+  lines["Write each line<br/>http_add_hd()"]
+  custom[("Your own<br/>headers")]
+  send["Send headers,<br/>body if it fits"]
+  perform(["PERFORMING<br/>send the rest"])
+
+  start --> method --> auth --> reader --> range --> lines
+  custom -.-> lines
+  lines --> send --> perform
+
+  %% @title Building a request
+  %% @note curl writes an HTTP/1.1 request, and the filters for versions 2 and 3
+  %%   translate. See
+  %%   [http.c](https://github.com/curl/curl/blob/460c958455/lib/http.c).
+  %%   .
+  %%   `ws` and `wss` use the HTTP handler until the server answers `101`. Any
+  %%   other final answer is an error.
+  %% @dive auth ./auth.fathom.mmd
+  %% @dive reader ../transfer/upload.fathom.mmd
+  %% @dive perform ../transfer/receive.fathom.mmd
+  %% @info method Follows from the options: `CURLOPT_POSTFIELDS` makes it a POST,
+  %%   `CURLOPT_UPLOAD` a PUT. `CURLOPT_CUSTOMREQUEST` only changes the word that
+  %%   is sent.
+  %% @info lines The order is fixed: request line, `Host`, login, `Range`,
+  %%   `User-Agent`, `Accept` and others, cookies, conditions, and your own
+  %%   headers near the end.
+  %%   .
+  %%   See [http.c](https://github.com/curl/curl/blob/460c958455/lib/http.c).
+  %% @info custom A header you set replaces the one curl would have written. An entry
+  %%   with nothing after the colon, such as `Accept:`, removes it.
+  %% @info send The request is complete text in memory here, whatever the HTTP version.
+  %%   `Curl_req_send()` passes it on. See [request.c](https://github.com/curl/curl/blob/460c958455/lib/request.c).

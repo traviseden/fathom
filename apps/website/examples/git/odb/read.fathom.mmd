@@ -1,0 +1,43 @@
+flowchart LR
+  start(["Read object by id"])
+  packs["Look in the packs<br/>of every object<br/>directory"]
+  loose["Look for a loose<br/>file in every<br/>directory"]
+  again{"Already<br/>retried?"}
+  refresh["Reload alternates<br/>and the pack list"]
+  promisor{"Promisor<br/>remote?"}
+  fetch["Fetch it,<br/>look again"]
+  found(["Object"])
+  missing(["Not found"])
+
+  start --> packs
+  packs -- "hit" --> found
+  packs -- "miss" --> loose
+  loose -- "hit" --> found
+  loose -- "miss" --> again
+  again -- no --> refresh --> packs
+  again -- yes --> promisor
+  promisor -- yes --> fetch --> found
+  promisor -- no --> missing
+
+  %% @title Finding an object
+  %% @note Objects can be missing on purpose. A partial clone leaves some objects
+  %%   out. When one is needed, Git fetches it from the remote that promised to
+  %%   have it, then reads again.
+  %%   .
+  %%   An object that is mentioned in a `.promisor` pack but is not here counts
+  %%   as promised and not as damage. Checks for missing objects accept it. See
+  %%   [partial-clone.adoc](https://github.com/git/git/blob/b8df996a24/Documentation/technical/partial-clone.adoc).
+  %% @dive packs ../pack/lookup.fathom.mmd
+  %% @dive found ../pack/chain.fathom.mmd
+  %% @info loose The path follows from the id: the first two hex digits are the directory
+  %%   and the rest is the file name. The second time, only directories that were not known before are
+  %%   searched for loose files.
+  %% @info refresh Another process may have repacked while this one was running, moving the
+  %%   object from a loose file into a pack this process has not seen. One retry
+  %%   with a fresh list covers that.
+  %%   .
+  %%   Callers that can accept a wrong "no" pass `OBJECT_INFO_QUICK` and skip it.
+  %%   See `odb_source_files_read_object_info()` in
+  %%   [source-files.c](https://github.com/git/git/blob/b8df996a24/odb/source-files.c).
+  %% @info fetch Only in a partial clone, and only when the caller allows it. If the
+  %%   fetch does not bring the object, the read still fails.

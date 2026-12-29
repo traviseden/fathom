@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant curl as SMTP handler
+  participant chain as Filter chain
+  participant server as Server
+
+  server-->>curl: 220 ready
+  curl->>server: EHLO
+  server-->>curl: 250, with STARTTLS
+  curl->>server: STARTTLS
+  server-->>curl: 220 go ahead
+  curl->>chain: add an SSL filter, handshake
+  curl->>server: EHLO again, now encrypted
+  curl->>server: AUTH
+  curl->>server: MAIL FROM, RCPT TO for each receiver
+  curl->>server: DATA
+  server-->>curl: 354 send it
+  curl->>server: the mail, then a line with one dot
+  server-->>curl: 250 accepted
+
+  %% @title Sending a mail
+  %% @note With `smtp://` the connection begins without encryption. Filters can be
+  %%   added to a chain in use, so the switch to TLS needs no new connection.
+  %%   After it the connection counts as `smtps`.
+  %% @dive chain ../tls
+  %% @info curl curl only asks for `STARTTLS` when the application set
+  %%   `CURLOPT_USE_SSL`, or with `--ssl` or `--ssl-reqd`. Otherwise it goes on
+  %%   without encryption. The answer to `EHLO` lists what the server can do.
+  %%   IMAP and POP3 work in a similar way.
+  %%   .
+  %%   See [smtp.c](https://github.com/curl/curl/blob/460c958455/lib/smtp.c).
+  %% @info server If it sent more after its `220`, curl stops. Someone in the middle
+  %%   could have added that text before the encryption began.

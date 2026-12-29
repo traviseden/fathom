@@ -1,0 +1,27 @@
+stateDiagram-v2
+  direction LR
+  one: One table
+  two: Two tables
+  paused: Paused
+
+  [*] --> one
+  one --> two: as many entries as slots, grow
+  one --> two: only 1/8 full, shrink
+  two --> two: move one bucket chain
+  two --> paused: a scan needs entries to stay put
+  paused --> two: the scan is over
+  two --> one: old table is empty, free it
+
+  %% @title Resizing a little at a time
+  %% @info one While a child process is saving, the limits are relaxed to 4 times as
+  %%   many entries as slots, and to 1/32 full. Moving entries writes to memory, and
+  %%   every page written while the child runs has to be copied.
+  %% @info two Moving millions of keys at once would stop the server. Instead each
+  %%   lookup, insert or delete moves one bucket and its children. New keys go
+  %%   into the new table only, so the old one can only get emptier.
+  %%   .
+  %%   `serverCron()` adds up to about 1 ms of moving per call, so an idle table finishes
+  %%   too, unless `activerehashing` is off or a child process is running. See
+  %%   [dict.c](https://github.com/redis/redis/blob/3e14ddad96/src/dict.c).
+  %% @info paused Also used by iterators that allow changes, and by a delete that is split
+  %%   into find and remove.

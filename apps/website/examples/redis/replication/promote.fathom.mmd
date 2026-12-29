@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant b as Replica B
+  participant a as Replica A
+
+  Note over a,b: both follow history X
+  a->>a: at offset 900: REPLICAOF NO ONE
+  a->>a: old ID is X, valid up to 901
+  a->>a: new ID is Y
+  b->>b: REPLICAOF A
+  b->>a: PSYNC X 851
+  a->>a: X is my old ID, 851 is in the backlog
+  a-->>b: +CONTINUE Y
+  a->>b: bytes from 851 on
+
+  %% @title Promoting a replica
+  %% @note A replica that is promoted starts a new ID but remembers the old one, so
+  %%   the other replicas can continue with it.
+  %%   .
+  %%   B had received less than A, up to 850. If it had received more than A, its
+  %%   offset would be past the point where the histories split, and it would
+  %%   need a full sync.
+  %% @dive b ./fathom.mmd
+  %% @info a Any later write by A belongs to a new history, so a new ID is needed. Otherwise
+  %%   the old master could return with different writes under the same ID and offset.
+  %%   .
+  %%   See `shiftReplicationId()` in
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).

@@ -1,0 +1,37 @@
+flowchart LR
+  old(["Copy has expired"])
+  first{"Is someone already<br/>refreshing it?"}
+  use{"Old copy allowed<br/>while updating?"}
+  updating(["UPDATING<br/>send the old copy"])
+  background{"Refresh in the<br/>background?"}
+  stale(["STALE<br/>send the old copy"])
+  ask["Ask the upstream<br/>server"]
+  answer{"Answer"}
+  new(["EXPIRED<br/>send and store<br/>the new one"])
+  same(["REVALIDATED<br/>mark as fresh again"])
+
+  old --> first
+  first -- yes --> use
+  use -- yes --> updating
+  use -- no --> ask
+  first -- no --> background
+  background -- yes --> stale
+  background -- no --> ask
+  ask --> answer
+  answer -- "a new version" --> new
+  answer -- "304 Not Modified" --> same
+  answer -- "error, and allowed" --> stale
+
+  %% @title When a cached copy has expired
+  %% @dive ask ../upstream
+  %% @info use Set with `proxy_cache_use_stale updating`, or by the upstream server with
+  %%   `stale-while-revalidate` in its `Cache-Control` header.
+  %% @info background `proxy_cache_background_update` starts a subrequest that refreshes the copy, and
+  %%   the client gets the old one at once. It needs an old copy to be allowed while updating, and is off by
+  %%   default.
+  %% @info same With `proxy_cache_revalidate` on, nginx sends the copy's `Last-Modified` and `ETag`. If
+  %%   nothing changed, only the times in the file's header are rewritten.
+  %% @info stale After an error this needs `proxy_cache_use_stale` to list that kind of error. If the
+  %%   upstream server could not be reached or timed out, `stale-if-error` or `stale-while-revalidate`
+  %%   from an earlier response is enough. See
+  %%   [ngx_http_upstream.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_upstream.c).

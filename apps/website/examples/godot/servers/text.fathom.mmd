@@ -1,0 +1,31 @@
+flowchart TD
+  subgraph shape["Shape: once, when the text changes"]
+    direction LR
+    text(["Text, font,<br/>size, language"]) --> runs["Cut into runs of one<br/>direction, script, font"] --> hb["HarfBuzz picks and<br/>places the glyphs"] --> miss{"Glyphs<br/>missing?"}
+    miss -- "yes, next font" --> hb
+  end
+  subgraph lay["Lay out"]
+    direction LR
+    breaks["Find line breaks"] --> lines["One buffer per line"] --> fit["Justify, or cut<br/>with an ellipsis"]
+  end
+  subgraph drawing["Draw"]
+    direction LR
+    cached["Glyph image from<br/>the font's atlas"] --> rect["Textured rectangle<br/>on the canvas"]
+  end
+  shape --> lay --> drawing
+
+  %% @title From a string to glyphs
+  %% @note The text server turns a string into positioned glyphs: ligatures,
+  %%   right-to-left text, fallback fonts. All servers are in [servers].
+  %% @dive rect ../render/canvas.fathom.mmd
+  %% @info runs English inside an Arabic sentence runs the other way. The ICU library finds where the
+  %%   direction changes.
+  %% @info hb Letters do not map to pictures one to one. Two letters can join into one glyph, and an
+  %%   Arabic letter looks different at the start of a word. See
+  %%   [text_server_adv.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/text_server_adv/text_server_adv.cpp).
+  %% @info miss Tries the fallback fonts in order, and then the system's fonts if that is allowed.
+  %%   What is still missing is drawn as a box with its code in it.
+  %% @info cached FreeType draws each glyph once for each size, into a texture shared by many glyphs.
+  %%   A font imported as MSDF stores one image that can be drawn at any size.
+  %% @info lines Made by [label.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/gui/label.cpp) in this
+  %%   example. Changing the width of a label breaks the lines again but does not shape the text again.

@@ -1,11 +1,27 @@
 flowchart LR
   page["/examples/<br/>the list"]
   sqlite["/examples/sqlite/"]
+  git["/examples/git/"]
+  redis["/examples/redis/"]
+  nginx["/examples/nginx/"]
+  curl["/examples/curl/"]
+  node["/examples/node/"]
+  react["/examples/react/"]
+  kubernetes["/examples/kubernetes/"]
+  godot["/examples/godot/"]
 
-  page --> sqlite
+  page --> sqlite & git & redis & nginx & curl & node & react & kubernetes & godot
 
   %% @title Examples
-  %% @covers index.html ../src/gallery.ts ../src/examples.tsx ../src/example-page.tsx
+  %% @covers index.html */example.ts ../src/gallery.ts ../src/examples.tsx ../src/example-page.tsx
   %% @dive sqlite ./sqlite
-  %% @info page Each example is a directory here, holding its diagrams and the
-  %%   page that shows them. The list is in `src/gallery.ts`.
+  %% @dive git ./git
+  %% @dive redis ./redis
+  %% @dive nginx ./nginx
+  %% @dive curl ./curl
+  %% @dive node ./node
+  %% @dive react ./react
+  %% @dive kubernetes ./kubernetes
+  %% @dive godot ./godot
+  %% @info page Each example is a directory here, holding its diagrams, the page
+  %%   that shows them, and `example.ts`, which describes it for the list.

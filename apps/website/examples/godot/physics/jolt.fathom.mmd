@@ -1,0 +1,31 @@
+flowchart LR
+  add["Add the bodies<br/>that are waiting"]
+  forces["Damping, gravity<br/>and forces"]
+  subgraph update["PhysicsSystem::Update(), in the Jolt library"]
+    direction TB
+    jobs["Split into jobs"]
+    listener["Contact found:<br/>note it"]
+  end
+  pool["Godot's worker pool"]
+  merge["Put the notes<br/>of all threads together"]
+  bodies["Contacts of each body"]
+  areas["Areas entered and left"]
+
+  add --> forces --> update --> merge
+  jobs -- "runs on" --> pool
+  merge --> bodies & areas
+
+  %% @title A step of Jolt Physics
+  %% @note Jolt is a separate library behind the same interface as Godot Physics,
+  %%   connected by [jolt_physics]. Godot hands it the step as a whole and
+  %%   collects the contacts it reports.
+  %% @dive pool ../core/workers.fathom.mmd
+  %% @dive areas ./area.fathom.mmd
+  %% @info add Bodies made since the last step are added together, which is cheaper than one by one. See
+  %%   [jolt_space_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/jolt_physics/spaces/jolt_space_3d.cpp).
+  %% @info forces Jolt could do the damping too, but in another order. Godot does it before the forces, as in
+  %%   its own engine, so a project behaves alike in both.
+  %% @info update From here to the end of the step is Jolt's work. It finds the pairs, solves the contacts
+  %%   and moves the bodies.
+  %% @info listener Called from several threads at once, so each writes to a list of its own. See
+  %%   [jolt_contact_listener_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/jolt_physics/spaces/jolt_contact_listener_3d.cpp).

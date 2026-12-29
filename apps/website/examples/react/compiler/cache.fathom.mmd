@@ -1,0 +1,29 @@
+flowchart TD
+  slots["const $ = _c(2)"]
+  test{"$[0] !== a.b"}
+  compute["t0 = [a.b]<br/>$[0] = a.b, $[1] = t0"]
+  read["t0 = $[1]"]
+  result["Return t0"]
+  same(["Same object as last time,<br/>so children can be skipped"])
+  store[("Cache array<br/>on the fiber")]
+
+  store --> slots --> test
+  test -- "true, it changed" --> compute --> result
+  test -- "false" --> read --> same --> result
+
+  %% @title What compiled code does
+  %% @note A cached block depends on the values used inside it that can differ
+  %%   between renders, such as props, state and context. If neither has changed,
+  %%   the whole block is skipped, including the `if`.
+  %%   .
+  %%   When the cached value is JSX, React gets the same element with the same
+  %%   props object. The child can be skipped without `memo()`.
+  %% @dive same ../render/bailout.fathom.mmd
+  %% @info slots The compiler's output for a function that returns `[a.b]`, from the test
+  %%   [simple-scope](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/src/__tests__/fixtures/compiler/simple-scope.expect.md).
+  %%   `_c` is imported from `react/compiler-runtime`, and the number is how many slots are needed.
+  %% @info store Kept for the component between renders. The slots start out filled with a marker that
+  %%   equals nothing else, so the first render always computes. See `useMemoCache` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %% @info test One comparison for each dependency, written inline. Unlike `useMemo` there is no dependency
+  %%   array to create, and it can come after an early return.

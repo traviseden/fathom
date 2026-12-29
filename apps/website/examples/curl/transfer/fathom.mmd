@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant app as Application
+  participant multi as Multi handle
+  participant conn as Connection
+  participant http as HTTP handler
+  participant server as Server
+
+  app->>multi: start https://curl.se/
+  multi->>conn: find one to reuse, or create one
+  conn->>server: resolve, connect, TLS handshake
+  multi->>http: do_it()
+  http->>conn: request line and headers
+  conn->>server: encrypted bytes
+  loop until the response is complete
+    server-->>conn: encrypted bytes
+    conn-->>http: decrypted bytes
+    http->>http: parse headers, decode the body
+    http-->>app: write callback
+  end
+  multi->>http: done()
+  multi->>conn: back to the pool, or close
+  multi-->>app: result
+
+  %% @title One HTTPS transfer
+  %% @note `multi_runsingle()` moves the transfer from one step to the next. Any step
+  %%   can be left unfinished when the network is not ready, and continues on a
+  %%   later call. See
+  %%   [multi.c](https://github.com/curl/curl/blob/460c958455/lib/multi.c).
+  %%   .
+  %%   Data is handed over as it arrives. libcurl does not collect the whole
+  %%   response first, so a large download needs little memory.
+  %% @dive multi ./states.fathom.mmd
+  %% @dive conn ../conn
+  %% @dive http ../http
+  %% @dive app ./times.fathom.mmd

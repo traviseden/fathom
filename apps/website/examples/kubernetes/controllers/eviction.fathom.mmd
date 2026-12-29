@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant k as kubectl drain
+  participant api as API server
+  participant pdb as PodDisruptionBudget
+  participant dc as Disruption controller
+
+  dc->>pdb: disruptionsAllowed is 1
+  k->>api: cordon the node
+  k->>api: evict pod A
+  api->>pdb: take one: 1 becomes 0
+  api->>api: delete pod A
+  k->>api: evict pod B
+  api-->>k: 429, budget is used up
+  Note over dc: a replacement for A becomes ready
+  dc->>pdb: disruptionsAllowed is 1
+  k->>api: evict pod B, again
+
+  %% @title Draining a node
+  %% @dive api ../apiserver/delete.fathom.mmd
+  %% @info k Sets the node unschedulable first, so replacements go elsewhere. It asks for all Pods at once and
+  %%   repeats a refused request every 5 seconds.
+  %% @info pdb The count is taken with the same version check as every update, so two drains cannot both
+  %%   use the last
+  %%   one.
+  %% @info dc Compares the ready Pods with `minAvailable` or `maxUnavailable`. With one running replica
+  %%   and `minAvailable: 1` nothing is ever allowed, and the drain waits until someone steps in.

@@ -1,0 +1,38 @@
+flowchart LR
+  multi["MULTI ... EXEC<br/>a queue of commands"]
+  eval["EVAL, EVALSHA<br/>a script sent by the client"]
+  fcall["FCALL<br/>a function stored in Redis"]
+  cache[("Script cache")]
+  libs[("Function libraries")]
+  prepare["scriptPrepareForRun()<br/>may it run here?"]
+  lua["Lua<br/>redis.call()"]
+  run["Commands run<br/>one after another"]
+  unit["Propagate the writes<br/>as one unit"]
+
+  multi --> run
+  eval --> cache --> prepare
+  fcall --> libs --> prepare
+  prepare --> lua --> run
+  run --> unit
+
+  %% @title Transactions and scripts
+  %% @note Replicas and the AOF get the writes the script made, not the script. A
+  %%   replica need not run the Lua code.
+  %% @dive multi ./multi.fathom.mmd
+  %% @dive lua ./busy.fathom.mmd
+  %% @dive unit ../command/call.fathom.mmd
+  %% @info cache Compiled scripts, found by the SHA1 of their text. `EVALSHA` sends
+  %%   only the hash and gets a `NOSCRIPT` error if the script is not here.
+  %%   .
+  %%   The cache is not saved, so clients must be ready to send the text again. See
+  %%   [eval.c](https://github.com/redis/redis/blob/3e14ddad96/src/eval.c).
+  %% @info libs Loaded once with `FUNCTION LOAD`. Libraries are part of the data: they are
+  %%   replicated and saved in the RDB file, so a function can be called by name after a
+  %%   restart. See
+  %%   [functions.c](https://github.com/redis/redis/blob/3e14ddad96/src/functions.c).
+  %% @info prepare Refuses scripts that may write on a read-only replica, or when the
+  %%   disk or the number of good replicas would stop a write. Scripts declare
+  %%   what they do with flags such as `no-writes`. An `EVAL` script without a
+  %%   `#!lua` line has no flags, so its commands are checked one by one instead.
+  %% @info run Nothing else runs in between, because one thread runs every command. If one
+  %%   fails, the writes before it stay. There is no rollback.

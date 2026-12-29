@@ -1,0 +1,33 @@
+stateDiagram-v2
+  direction LR
+  state "Showing content" as content
+  state "Something suspended" as suspended
+  state "Showing fallback" as fallback
+  state "Retry" as retry
+
+  [*] --> content: nothing suspends
+  [*] --> suspended: first render
+  content --> suspended: new promise
+  suspended --> fallback: commit
+  suspended --> content: held transition
+  fallback --> retry: promise resolves
+  retry --> suspended: another promise
+  retry --> content: commit
+
+  %% @title A Suspense boundary
+  %% @note The children sit in an extra fiber of the type Offscreen. That gives React
+  %%   one place to mark the whole subtree as hidden. `<Activity>` uses the same
+  %%   type. See `updateSuspenseComponent` in
+  %%   [ReactFiberBeginWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberBeginWork.js).
+  %% @dive content ./activity.fathom.mmd
+  %% @dive retry ./waking.fathom.mmd
+  %% @info suspended React goes back up to the boundary and renders it a second time, now with the
+  %%   fallback.
+  %%   .
+  %%   A transition that would hide content already on the page is not committed. The old content
+  %%   stays, and React tries again when the promise resolves.
+  %% @info fallback If the content was on the page before, its DOM nodes stay there with
+  %%   `display: none`, and its state is kept. Its layout effects are cleaned up while it is hidden.
+  %%   Its `useEffect` effects are not.
+  %%   .
+  %%   On a first render there is nothing to hide. State of components that never got committed is lost.

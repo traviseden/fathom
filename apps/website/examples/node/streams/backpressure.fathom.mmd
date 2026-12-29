@@ -1,0 +1,37 @@
+sequenceDiagram
+  participant source as Source<br/>Readable
+  participant pipe as pipe()
+  participant dest as Destination<br/>Writable
+  participant slow as Slow device
+
+  source->>pipe: 'data' event
+  pipe->>dest: write(chunk)
+  dest->>slow: _write(chunk)
+  dest-->>pipe: true, keep going
+  source->>pipe: 'data' event
+  pipe->>dest: write(chunk)
+  Note over dest: still busy, so the chunk is buffered
+  dest-->>pipe: false, buffer is full
+  pipe->>source: pause()
+  Note over source: its own buffer fills, then it stops reading
+  slow-->>dest: done
+  dest->>slow: the buffered chunks
+  slow-->>dest: done, buffer empty
+  dest->>pipe: 'drain' event
+  pipe->>source: resume()
+
+  %% @title Backpressure
+  %% @dive source ./read.fathom.mmd
+  %% @info pipe Links the two streams. With one destination, Node sometimes skips the `data` event and
+  %%   writes the chunk directly, with the same result. If you write the loop yourself, you have to stop
+  %%   when `write()` returns `false` and wait for `drain`. A loop that ignores it still works, but
+  %%   every chunk
+  %%   waits in memory.
+  %% @info dest One `_write()` runs at a time, and the rest are buffered. `write()` returns `false` once
+  %%   the buffered length reaches the `highWaterMark`, 64 KiB by default and 16 KiB on Windows. The
+  %%   chunk is accepted all the same.
+  %%   .
+  %%   `drain` comes when the buffer is empty, not when it is a little below the mark. See
+  %%   [writable.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/streams/writable.js).
+  %% @info slow A disk, or a client with a slow connection. If the destination supports `_writev()`, all
+  %%   of the buffered chunks go out together.

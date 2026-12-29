@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph one["Files of one pack"]
+    pack[(".pack<br/>the objects")]
+    idx[".idx<br/>id to offset"]
+    rev[".rev<br/>offset to id"]
+    bitmap[".bitmap<br/>what can be reached"]
+    mtimes[".mtimes<br/>cruft packs only"]
+  end
+  midx["multi-pack-index<br/>id to pack and offset"]
+  others[("More packs")]
+  whole["Whole object<br/>compressed"]
+  delta["Delta<br/>base plus changes"]
+
+  midx --> pack
+  midx --> others
+  idx --> pack
+  rev --> idx
+  bitmap -.-> pack
+  mtimes -.-> pack
+  pack --> whole & delta
+
+  %% @title Packs
+  %% @note A `.pack` file holds the word `PACK`, a version, the number of objects,
+  %%   the objects one after another, and a checksum. The same format is sent
+  %%   over the network. All of these formats are described in
+  %%   [gitformat-pack](https://github.com/git/git/blob/b8df996a24/Documentation/gitformat-pack.adoc).
+  %% @dive idx ./lookup.fathom.mmd
+  %% @dive midx ./lookup.fathom.mmd
+  %% @dive bitmap ./bitmap.fathom.mmd
+  %% @dive delta ./chain.fathom.mmd
+  %% @dive pack ./delta.fathom.mmd
+  %% @info rev Lists the objects in the order they have in the pack. Git uses it to go from an
+  %%   offset back to an id, or to find where an object ends.
+  %% @info mtimes A cruft pack holds objects that nothing refers to. Their separate times
+  %%   are kept here, so each can expire when it is old enough.

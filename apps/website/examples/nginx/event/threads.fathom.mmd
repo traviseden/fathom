@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant R as Request
+  participant L as Event loop
+  participant Q as Pool queue
+  participant T as Pool thread
+
+  R->>Q: ngx_thread_read()
+  Q-->>R: NGX_AGAIN
+  R-->>L: return
+  Note over L: serves other connections
+  T->>Q: take the task
+  T->>T: pread(), may wait for the disk
+  T->>T: add to the done list
+  T->>L: ngx_notify()
+  L->>R: event handler
+  R->>R: call ngx_thread_read() again
+  Note over R: the bytes are ready this time
+
+  %% @title Reading a file in a thread
+  %% @note `ngx_notify()` wakes the loop through a file descriptor it is already
+  %%   watching. With epoll that is an `eventfd`.
+  %% @dive L ./
+  %% @info R A read from a socket can be made not to block, but an ordinary file read can stop the
+  %%   whole worker while the disk works. `aio threads` moves such reads to other threads. It
+  %%   is off by default, and needs nginx to be configured with `--with-threads`.
+  %% @info Q Each worker has its own pools. The one named `default` has 32 threads and room for
+  %%   65536 waiting tasks. When the queue is full, the task fails. See
+  %%   [ngx_thread_pool.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_thread_pool.c).
+  %% @info T Runs only the blocking call. The request itself is never touched by two threads at
+  %%   once, so the rest of nginx needs no locks for it.

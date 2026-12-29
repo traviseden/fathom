@@ -1,0 +1,38 @@
+flowchart LR
+  policy{"Pull policy"}
+  local{"Already here, and<br/>this pod may use it?"}
+  backoff{"Failed<br/>recently?"}
+  pull["Pull through<br/>the runtime"]
+  start["Create the container"]
+  ibo["ImagePullBackOff"]
+  err["ErrImageNeverPull"]
+
+  policy -- "IfNotPresent,<br/>Never" --> local
+  policy -- "Always" --> backoff
+  local -- "yes" --> start
+  local -- "no, Never" --> err
+  local -- "no" --> backoff
+  backoff -- "no" --> pull
+  backoff -- "yes" --> ibo
+  pull -- "done" --> start
+  pull -. "failed, retry later" .-> backoff
+
+  %% @title Getting the image
+  %% @note Images are only pulled when the pull policy and the images on the node
+  %%   call for it. A container that keeps crashing waits 10 seconds before a
+  %%   restart, doubling up to 5 minutes.
+  %% @info policy The default is `Always` for the tag `latest`, or with neither a tag nor a digest, and
+  %%   `IfNotPresent` otherwise. With
+  %%   `Always` the runtime still asks the registry, but layers that are on the disk are not
+  %%   downloaded again.
+  %% @info local An image pulled with one Pod's secret is not handed to a Pod without the same
+  %%   credentials. They may come from another secret. The kubelet
+  %%   records which credentials worked, and otherwise pulls again to test the second Pod's own.
+  %%   Images that were put on the node in advance are not checked by default.
+  %% @info pull One image at a time by default. `serializeImagePulls` changes that.
+  %% @info ibo Not a different error, only the wait between attempts. It starts at 10 seconds and doubles
+  %%   up to 5 minutes. See
+  %%   [image_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/images/image_manager.go).
+  %% @info start Unused images are removed when the disk is 85% full, least recently used first, until it is at
+  %%   80%. That is in
+  %%   [image_gc_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/images/image_gc_manager.go).

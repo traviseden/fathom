@@ -1,0 +1,34 @@
+flowchart LR
+  clients(["Clients"])
+  subgraph primary["Primary process"]
+    direction TB
+    listen["Holds the port,<br/>accepts connections"]
+    pending[("Waiting<br/>connections")]
+    free["Next free<br/>worker"]
+    listen --> pending --> free
+  end
+  subgraph workers["Worker processes"]
+    direction TB
+    w1["Worker 1<br/>your server"]
+    w2["Worker 2<br/>your server"]
+    fake["listen() only asks<br/>the primary"]
+    w1 & w2 --- fake
+  end
+
+  clients --> listen
+  free -- "socket over IPC" --> w1 & w2
+  w1 & w2 -- "accepted" --> free
+
+  %% @title Cluster
+  %% @note A worker gets its next connection after it has confirmed the last one. The
+  %%   free ones take turns. One that confirms faster can get more connections.
+  %%   .
+  %%   On Windows, and with `cluster.schedulingPolicy` set to `SCHED_NONE`,
+  %%   workers share the listening socket itself and the operating system
+  %%   decides.
+  %% @dive free ./ipc.fathom.mmd
+  %% @dive fake ../net/listen.fathom.mmd
+  %% @info listen The reason several processes can use one port. Only this one has it open. The code is in
+  %%   [round_robin_handle.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/cluster/round_robin_handle.js).
+  %% @info w1 A normal process started with `fork()`. Workers share no memory, so sessions kept in a
+  %%   variable are not visible to the other workers.

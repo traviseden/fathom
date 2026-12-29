@@ -1,0 +1,26 @@
+flowchart LR
+  c5["C5<br/>main"]
+  c4["C4"]
+  c3["C3<br/>not here"]
+  c2["C2<br/>not here"]
+  file[(".git/shallow<br/>C4")]
+  read["Reading C4:<br/>treat it as having<br/>no parents"]
+
+  c5 -- "parent" --> c4
+  c4 -. "parent, hidden" .-> c3
+  c3 -.-> c2
+  file --> read --> c4
+
+  %% @title Shallow clone
+  %% @note The missing parents are hidden when a commit is parsed, so walks end there
+  %%   as they do at a first commit. A later `git fetch --unshallow` from a
+  %%   complete repository brings the rest and removes the file `.git/shallow`.
+  %% @dive read ../objects
+  %% @info c5 The result of `git clone --depth 2`. The depth counts commits from each
+  %%   tip.
+  %% @info c4 The commit object is complete and still names C3 as its parent. Changing it would
+  %%   change its id.
+  %% @info c3 C3 and the commits before it were not sent. All trees and files of C4 and C5 are here.
+  %% @info file The server sends a line `shallow C4` for each place where it cut the history, and the
+  %%   client keeps them here. See
+  %%   [shallow.c](https://github.com/git/git/blob/b8df996a24/shallow.c).

@@ -1,0 +1,38 @@
+stateDiagram-v2
+  Finalize: Finalize request
+  Error: Error page
+  Writing: Writing the rest
+  Free: Log and free the request
+  Keepalive: Keepalive
+  Lingering: Lingering close
+  Next: Next request
+
+  [*] --> Finalize: handler returned
+  Finalize --> Error: status 300 or above
+  Error --> Finalize
+  Finalize --> Writing: output still buffered
+  Writing --> Finalize: all sent
+  Finalize --> Free: done
+  Free --> Keepalive: connection can be reused
+  Keepalive --> Next: more bytes arrive
+  Keepalive --> [*]: timeout, 75 s
+  Finalize --> Lingering: closing with input unread
+  Lingering --> Free: client closed, or time is up
+  Free --> [*]: close
+
+  %% @title Finishing a request
+  %% @note The access log line is written when the request is freed. Then the
+  %%   request's memory pool is destroyed.
+  %% @dive Error ./errors.fathom.mmd
+  %% @dive Free ./log.fathom.mmd
+  %% @dive Next ./read.fathom.mmd
+  %% @dive Writing ../filters/write.fathom.mmd
+  %% @info Finalize `ngx_http_finalize_request()` is called with whatever a handler returned, and
+  %%   decides what happens next. A counter in the request keeps it alive while a subrequest
+  %%   or another operation still needs it. See
+  %%   [ngx_http_request.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_request.c).
+  %% @info Keepalive Only a small amount of memory is kept for an idle connection. By default it can
+  %%   carry 1000 requests, for up to an hour.
+  %% @info Lingering Closing a socket with unread data makes the kernel send a reset, which can
+  %%   destroy a response the client has not read yet. So nginx reads and throws away input for up
+  %%   to 30 seconds, or until 5 seconds pass without any.

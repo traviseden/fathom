@@ -1,0 +1,38 @@
+flowchart LR
+  request["requestUpdateLane()"]
+  sync["SyncLane"]
+  cont["InputContinuousLane"]
+  def["DefaultLane"]
+  trans["Transition lanes<br/>14 of them"]
+  suspense(["Suspended promise<br/>resolved"])
+  retry["Retry lanes<br/>4 of them"]
+  hidden(["Hidden tree"])
+  off["OffscreenLane"]
+  block["Rendered in one go"]
+  slice["Rendered in slices"]
+
+  request -- "click, key press" --> sync
+  request -- "scroll, mouse move" --> cont
+  request -- "timer, network" --> def
+  request -- "startTransition" --> trans
+  suspense --> retry
+  hidden --> off
+  sync & cont & def --> block
+  trans & retry & off --> slice
+
+  %% @title Lanes
+  %% @note Several lanes let unrelated transitions finish separately. All updates in
+  %%   one event share a lane. Four of the lanes are set aside for
+  %%   `useDeferredValue`.
+  %% @dive trans ../transitions
+  %% @dive retry ../suspense
+  %% @info request A lane is one bit in a 31 bit number, and a lower bit is more urgent. A set of
+  %%   lanes is a number too, so checking whether a tree has relevant work is one `&`. See
+  %%   [ReactFiberLane.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberLane.js).
+  %% @info sync Work that waits too long expires and is then rendered in one go. The limit is
+  %%   250 ms for this lane and the next, and 5 seconds for default and transition lanes. Retry
+  %%   lanes do not expire.
+  %% @info def Used when the update does not come from a user event React knows about.
+  %% @info off For content that is rendered but not shown, such as a hidden `<Activity>`.
+  %% @info block A new default update does not interrupt a transition that is already
+  %%   rendering. Clicks and continuous input do.

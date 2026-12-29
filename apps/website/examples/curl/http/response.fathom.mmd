@@ -1,0 +1,42 @@
+flowchart LR
+  line["Status line"]
+  headers["Header lines"]
+  notes["Act on some<br/>of them"]
+  blank["Blank line"]
+  code{"Status?"}
+  info["1xx<br/>go on reading"]
+  switched(["Switch to the<br/>new protocol"])
+  fail(["Stop with<br/>an error"])
+  auth["401 or 407<br/>try to log in"]
+  size["How long is<br/>the body?"]
+  body(["Read the body"])
+
+  line --> headers --> notes --> headers
+  headers --> blank --> code
+  code -- "1xx" --> info --> line
+  code -- "101" --> switched
+  code -- "error, with --fail" --> fail
+  code -- "other" --> auth --> size --> body
+
+  %% @title Reading a response
+  %% @note The answer from HTTP/2 or HTTP/3 is turned into HTTP/1 style header lines
+  %%   first, so the same code reads it.
+  %%   .
+  %%   Only a few headers matter to curl: those about the size and encoding of
+  %%   the body, the connection, redirects, logins, cookies, HSTS and Alt-Svc.
+  %%   All of them are passed on to the application.
+  %%   .
+  %%   See `http_header()` in
+  %%   [http.c](https://github.com/curl/curl/blob/460c958455/lib/http.c).
+  %% @dive notes ./memory.fathom.mmd
+  %% @dive auth ./auth.fathom.mmd
+  %% @dive body ../transfer/receive.fathom.mmd
+  %% @info info `100 Continue` releases an upload that was waiting. 
+  %% @info switched `101` means that the connection now speaks another protocol, such as WebSocket.
+  %% @info size From `Content-Length`, or chunk by chunk. An HTTP/1.1 response that can have a body but
+  %%   has neither ends when the server closes the connection, so that connection
+  %%   cannot be reused. Two different lengths are an error, because that is a
+  %%   known way to attack.
+  %% @info fail By default a 404 is a success for curl: the server answered. With
+  %%   `--fail`, a status of 400 or more is an error, but not a 401 or 407 while curl can still try to
+  %%   log in, and not a 416 when resuming a download that is already complete.

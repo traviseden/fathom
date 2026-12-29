@@ -1,0 +1,34 @@
+flowchart LR
+  start(["move_and_slide()"])
+  platform["Move along with the<br/>platform underfoot"]
+  motion["Motion left<br/>velocity × time"]
+  test["Ask the server: how far<br/>can the shape go?"]
+  move["Move that far"]
+  hit{"Hit something?"}
+  kind["Floor, wall<br/>or ceiling?"]
+  slide["Turn the rest of the<br/>motion along the surface"]
+  snap["Snap down<br/>to the floor"]
+  done(["is_on_floor(),<br/>new velocity"])
+
+  start --> platform --> motion --> test --> move --> hit
+  hit -- yes --> kind --> slide
+  slide -- "up to max_slides,<br/>6 by default" --> test
+  hit -- no --> snap --> done
+
+  %% @title Moving a character
+  %% @note A `CharacterBody3D` is not simulated. The script says how far to move, the
+  %%   server says what is in the way, and the node slides along it. See
+  %%   [character_body_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/physics/character_body_3d.cpp).
+  %% @info start One call does all of this, in
+  %%   [character_body_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/physics/character_body_3d.cpp).
+  %%   There is a second mode, for games seen from above, that has no floor.
+  %% @info platform Uses the platform's speed at the point where the character stands, so a turning platform
+  %%   carries it round.
+  %% @info test Pushes the shape out if it is stuck, then finds how far it can move before it touches
+  %%   something. Nothing in the server is changed by the question.
+  %% @info kind Decided by the angle between the surface and `up_direction`. Up to 45 degrees is a floor by
+  %%   default. `is_on_floor()` returns what was found in the last call.
+  %% @info slide The velocity is changed as well, so a character that runs into a wall does not keep its
+  %%   speed into it. If no motion is left, it goes straight on to the snap.
+  %% @info snap Only if it stood on the floor before and is not moving up. It keeps the character on
+  %%   the ground when it runs down a slope or over a small bump.

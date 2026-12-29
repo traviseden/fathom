@@ -1,0 +1,35 @@
+stateDiagram-v2
+  direction LR
+  state "Setting up" as setup
+  state "In use" as inuse
+  state "Idle in the pool" as idle
+  state "Shutting down" as shutdown
+  [*] --> setup
+  setup --> inuse: filters connected
+  inuse --> idle: last transfer done
+  idle --> inuse: reused
+  setup --> closed: failed
+  inuse --> closed: broken
+  inuse --> shutdown: cannot be reused
+  idle --> shutdown: dead, old, too many
+  shutdown --> closed: done, or 2 s passed
+
+  %% @title Life of a connection
+  %% @note Unless `CURLMOPT_MAXCONNECTS` sets a limit, the pool keeps about twice as
+  %%   many connections as there are transfers. With `curl_easy_perform()` the
+  %%   limit is `CURLOPT_MAXCONNECTS`, 5 by default. The one that has been idle
+  %%   longest goes first.
+  %%   .
+  %%   See
+  %%   [conncache.c](https://github.com/curl/curl/blob/460c958455/lib/conncache.c).
+  %% @dive setup ../filters/setup.fathom.mmd
+  %% @dive idle ./reuse.fathom.mmd
+  %% @info inuse Several transfers can be attached at the same time when the
+  %%   connection can multiplex. The last one to leave decides what happens.
+  %%   Some reasons not to keep it are a `Connection: close` header,
+  %%   `CURLOPT_FORBID_REUSE`, or a transfer that stopped halfway.
+  %% @info shutdown TLS and other layers want to say goodbye properly. This mostly
+  %%   happens in the background, so the finished transfer does not wait for it.
+  %%   A goodbye in the protocol itself, such as `QUIT` for SMTP, is waited for.
+  %%   .
+  %%   See [cshutdn.c](https://github.com/curl/curl/blob/460c958455/lib/cshutdn.c).

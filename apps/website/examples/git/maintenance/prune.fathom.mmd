@@ -1,0 +1,29 @@
+flowchart LR
+  roots["Refs, reflogs,<br/>index entries, HEAD"]
+  walk["Walk everything<br/>they reach"]
+  reach{"Object<br/>reached?"}
+  main["Main pack"]
+  age{"Changed in the<br/>last 2 weeks?"}
+  cruft["Cruft pack<br/>with .mtimes"]
+  gone(["Deleted"])
+
+  roots --> walk --> reach
+  reach -- yes --> main
+  reach -- no --> age
+  age -- yes --> cruft
+  age -- no --> gone
+
+  %% @title What git gc deletes
+  %% @note Unreachable objects used to be written out as loose files, one for each. A
+  %%   single pack takes less room, and `.mtimes` keeps the age of each object.
+  %%   See
+  %%   [repack-cruft.c](https://github.com/git/git/blob/b8df996a24/repack-cruft.c).
+  %% @dive walk ../walk/walk.fathom.mmd
+  %% @dive main ../pack
+  %% @dive cruft ../pack
+  %% @info roots The reflogs are why a commit lost by `git reset` or a rebase can still be found
+  %%   for weeks.
+  %% @info age `gc.pruneExpire` sets the two weeks. The delay protects commands that are running now,
+  %%   which may have written objects that no ref names yet.
+  %%   .
+  %%   An old object is also kept if a recent unreachable one needs it.

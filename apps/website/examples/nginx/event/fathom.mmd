@@ -1,0 +1,42 @@
+flowchart LR
+  timer["Find the<br/>nearest timer"]
+  wait["Wait for events<br/>epoll, kqueue, ..."]
+  accept["Accept<br/>connections"]
+  handlers["Run event<br/>handlers"]
+  expire["Run expired<br/>timers"]
+  posted["Run posted<br/>events"]
+  connection["Connection"]
+  threads["Thread pool"]
+
+  timer -- "longest wait" --> wait
+  wait --> accept --> expire
+  wait --> handlers --> expire
+  expire --> posted --> timer
+  accept --> connection
+  handlers --> connection
+  handlers -. "slow file reads" .-> threads
+  threads -. "wakes" .-> wait
+
+  %% @title The event loop
+  %% @note Each worker is a single process that serves many connections by never
+  %%   waiting on any one of them. It runs `ngx_process_events_and_timers()` over
+  %%   and over, and looks at its flags after each pass.
+  %%   .
+  %%   The master sends its commands through a socket pair, and uses a real
+  %%   signal if writing to that fails.
+  %% @dive accept ./accept.fathom.mmd
+  %% @dive connection ./connection.fathom.mmd
+  %% @dive threads ./threads.fathom.mmd
+  %% @info timer Timers sit in a red-black tree ordered by expiry time. The leftmost one says
+  %%   how long the worker may sleep.
+  %% @info wait The method is chosen at startup, or with `use`. Each is a module in
+  %%   [event/modules](https://github.com/nginx/nginx/tree/410864a114/src/event/modules) that fills in the same table of
+  %%   functions. epoll is used on Linux, kqueue on the BSDs and macOS.
+  %% @info handlers Every event has a `handler` pointer, which is changed as the connection moves
+  %%   on. A handler does what it can, sets a timer, and returns. If one took a long time,
+  %%   every other connection in the worker would wait.
+  %% @info expire A timer calls the same handler as its event, with `timedout` set. The handler
+  %%   checks for that.
+  %% @info posted A handler can put an event on this queue to run later in the same pass, so
+  %%   other work can go first. See
+  %%   `ngx_process_events_and_timers()` in [ngx_event.c](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event.c).

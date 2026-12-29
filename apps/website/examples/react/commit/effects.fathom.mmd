@@ -1,0 +1,45 @@
+sequenceDiagram
+  participant commit as Commit phase
+  participant dom as DOM
+  participant insertion as useInsertionEffect
+  participant layout as useLayoutEffect
+  participant passive as useEffect
+
+  commit->>dom: change nodes
+  commit->>insertion: cleanup, then run
+  commit->>layout: cleanup
+  Note over dom: The new tree becomes current
+  commit->>layout: run
+  dom->>dom: browser paints
+  Note over dom,passive: Usually a later task. Before paint after a click
+  commit->>passive: every cleanup
+  commit->>passive: then every effect
+  Note over commit,passive: Effects of children run before those of their parents
+
+  %% @title When effects run
+  %% @note Layout effects run when the DOM is up to date but not painted. A state
+  %%   update made here is rendered before the browser gets a turn. That suits
+  %%   measuring, and is slow if overused.
+  %%   .
+  %%   Passive effects run in a Scheduler task of their own. If the render
+  %%   included `SyncLane`, they run at the end of the commit instead. They also
+  %%   run early if React has to start another render first, for example after a
+  %%   state update in a layout effect. For a click, they also run before the
+  %%   commit returns.
+  %% @info commit All of this happens after rendering is done. An effect runs when its component first
+  %%   appears. After that it runs if a dependency changed, compared with `Object.is`, or if it has no
+  %%   dependency array.
+  %%   .
+  %%   The first three steps are one walk through the tree, done component by component. When an
+  %%   insertion effect runs, other parts of the DOM may not have changed yet.
+  %% @info insertion Meant for CSS libraries that add style rules. Refs are not attached yet at
+  %%   this point.
+  %% @info layout Runs before the browser can paint, so a measurement followed by an update does not
+  %%   flicker. See `commitLayoutEffects` in
+  %%   [ReactFiberCommitWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCommitWork.js).
+  %% @info passive Every cleanup in the tree runs before any new effect does, so an effect does not
+  %%   see leftovers from a component that was removed in the same update.
+  %%   .
+  %%   Pending effects are always finished before React starts another render. See
+  %%   `flushPassiveEffects` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).

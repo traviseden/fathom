@@ -1,0 +1,37 @@
+flowchart LR
+  props{"Same<br/>props?"}
+  work{"Own update<br/>or context<br/>change?"}
+  run["Call the<br/>component"]
+  new(["Match the<br/>new elements"])
+  below{"Work<br/>further<br/>down?"}
+  clone(["Skip this one,<br/>visit its children"])
+  stop(["Skip the<br/>whole subtree"])
+
+  props -- yes --> work
+  props -- no --> run
+  work -- yes --> run
+  work -- no --> below
+  run -- "new props, state<br/>or context" --> new
+  run -- "nothing new" --> below
+  below -- yes --> clone
+  below -- no --> stop
+
+  %% @title When React skips a component
+  %% @note React starts at the root and walks down, but skips everything that has no
+  %%   work until it reaches your component. Updates are found by comparing
+  %%   `fiber.lanes` with the lanes of this render. See
+  %%   `checkScheduledUpdateOrContext` in
+  %%   [ReactFiberBeginWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberBeginWork.js).
+  %%   `beginWork()` is a large `switch` on the kind of fiber.
+  %% @dive new ./keys.fathom.mmd
+  %% @dive work ./context.fathom.mmd
+  %% @info props The props objects are compared with `===`. A parent that renders creates new elements with new
+  %%   props objects, so its children fail this check even if every value is equal. That is
+  %%   why a render spreads downward.
+  %%   .
+  %%   `memo()` compares each prop instead. An element that is the same object as last time passes
+  %%   without it, as with `children` handed through by a component that updated its own state.
+  %% @info below `childLanes` combines the lanes of everything underneath, so one check covers the
+  %%   subtree.
+  %% @info run An update can be queued and still lead to the same state. The component has run by then, but its
+  %%   children do not have to.

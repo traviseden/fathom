@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant c as Failed master
+  participant m as Other masters
+  participant r as Its replica
+
+  m--xc: PING, no answer for 15 s
+  m->>m: mark it PFAIL, tell others by gossip
+  m->>m: most masters agree, mark it FAIL
+  m->>r: FAIL
+  r->>r: wait 0.5 to 1 s, longer if behind
+  r->>m: new epoch, please vote for me
+  m-->>r: vote, one per epoch
+  r->>r: majority reached, become master
+  r->>m: PONG, I own these slots now
+  c->>m: back online with an old epoch
+  m-->>c: UPDATE, the slots have moved
+  c->>r: become its replica
+
+  %% @title When a master fails
+  %% @note Replicas with more data get to ask first: each place further back in the
+  %%   ranking adds one second. A replica that was cut off from its master for
+  %%   too long does not try.
+  %% @dive r ../replication
+  %% @info m PFAIL is one node's opinion. FAIL needs reports from a majority of the masters
+  %%   that serve slots, so one node with a bad connection cannot start a failover.
+  %%   .
+  %%   A master votes once per epoch. Two replicas can therefore not both win the same
+  %%   election. See
+  %%   [cluster_legacy.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_legacy.c).
+  %% @info c If a network split left it running, it stops accepting queries once it cannot
+  %%   reach most masters for the node timeout. Writes it accepted before that and did not
+  %%   replicate are lost.

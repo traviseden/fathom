@@ -1,0 +1,37 @@
+flowchart LR
+  states["Transfer's state<br/>send or receive?"]
+  filters["Its filters<br/>which sockets?"]
+  timers[("Timers of<br/>all transfers")]
+  other["curl_multi_wakeup()<br/>from another thread"]
+  set["Set of<br/>sockets"]
+  shorter["Shortest<br/>waiting time"]
+  limit["Caller's timeout"]
+  poll["poll()"]
+  dirty["A transfer marked<br/>dirty"]
+  run(["curl_multi_perform()"])
+
+  states --> filters --> set --> poll
+  other --> poll
+  timers -- "next one" --> shorter
+  limit --> shorter --> poll
+  poll --> run
+  dirty -- "do not wait" --> shorter
+
+  %% @title Waiting
+  %% @note `adjust_pollset()` goes through the connection's filters. TLS may need to
+  %%   read when the transfer wants to write. While addresses are raced there are
+  %%   several sockets for one transfer.
+  %% @dive filters ../filters
+  %% @dive run ./states.fathom.mmd
+  %% @info timers Each transfer can have several, one for each purpose: the whole
+  %%   timeout, the next address to try, the rate limit, a lost QUIC packet. They
+  %%   are kept in a splay tree, sorted by the first one that is due. See
+  %%   [splay.c](https://github.com/curl/curl/blob/460c958455/lib/splay.c).
+  %% @info dirty It has work to do that no socket would report, such as data that is
+  %%   already in a buffer.
+  %% @info poll This is where nearly all waiting happens. An application with its own event
+  %%   loop does this part itself.
+  %%   .
+  %%   See `multi_wait()` in [multi.c](https://github.com/curl/curl/blob/460c958455/lib/multi.c).
+  %% @info other Safe to call from any thread. It makes a waiting `curl_multi_poll()`
+  %%   return.

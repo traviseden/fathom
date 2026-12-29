@@ -1,0 +1,38 @@
+flowchart LR
+  empty(["Event loop<br/>is empty"])
+  before["'beforeExit' event"]
+  more{"New work<br/>started?"}
+  loop["Event loop"]
+  tla{"Unfinished<br/>top-level await?"}
+  exit["'exit' event<br/>synchronous only"]
+  cleanup["Clean up"]
+  code(["Exit code"])
+  start(["process.exit()"])
+  error(["Uncaught error"])
+
+  empty --> before --> more
+  more -- yes --> loop
+  more -- no --> tla
+  tla -- "no: 0" --> exit
+  tla -- "yes: 13" --> exit
+  exit --> cleanup --> code
+  start --> exit
+  error -- "1" --> exit
+
+  %% @title How a process ends
+  %% @dive loop ../loop
+  %% @dive error ./errors.fathom.mmd
+  %% @info before Only comes when the loop ran empty. A listener may start something new, and then the
+  %%   program continues. The loop around this is `SpinEventLoopInternal()` in
+  %%   [embed_helpers.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/api/embed_helpers.cc).
+  %% @info exit The event loop will not run again, so a timer or a file read started here never
+  %%   finishes. `process.exitCode` can still be changed.
+  %% @info tla A module is waiting for a promise, but nothing is left that could settle it. Without this
+  %%   check the program would stop halfway and report success. It only applies if the exit code would
+  %%   be 0.
+  %% @info cleanup After a natural end, Node closes every handle and frees the environment.
+  %%   `process.exit()` is quicker: it runs the exit hooks of C++ code, stops the workers and leaves the
+  %%   rest to the operating system.
+  %% @info start Skips the event loop, even with requests in progress. Output that is still waiting to
+  %%   be written can be lost. Setting `process.exitCode` and letting the loop run empty is safer. See
+  %%   [per_thread.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/per_thread.js).

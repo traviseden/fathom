@@ -1,0 +1,28 @@
+flowchart LR
+  emit(["emit('name', value)"])
+  error{"Is it<br/>'error'?"}
+  listeners{"Any<br/>listeners?"}
+  throw["Throw the error"]
+  callEach["Call each in turn,<br/>in order of adding"]
+  yes1(["Returns true"])
+  no1(["Returns false"])
+  uncaught["Uncaught exception"]
+
+  emit --> listeners
+  listeners -- no --> error
+  listeners -- yes --> callEach --> yes1
+  error -- yes --> throw -- "nobody<br/>catches it" --> uncaught
+  error -- no --> no1
+
+  %% @title EventEmitter
+  %% @dive uncaught ../exit/errors.fathom.mmd
+  %% @info emit A normal function call. It has nothing to do with the event loop: when `emit()` returns,
+  %%   every listener has run.
+  %% @info throw This is why a socket error without an `error` listener ends the program. An error that
+  %%   nobody looks at should not pass unnoticed.
+  %% @info callEach A listener that throws stops the ones after it. Promises returned by `async`
+  %%   listeners are ignored, unless `captureRejections` is on.
+  %%   .
+  %%   With more than 10 listeners for one event, Node prints a warning, because that is often a leak.
+  %%   The code is in
+  %%   [events.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/events.js).

@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph decide["Header filter"]
+    on["gzip on, and status<br/>200, 403 or 404"]
+    type["Type listed, and<br/>long enough"]
+    client["Client accepts gzip"]
+    on --> type --> client
+  end
+  change["Content-Encoding: gzip<br/>no length, no ranges,<br/>weak ETag"]
+  plain(["Leave it alone"])
+  deflate["deflate() into<br/>output buffers"]
+  out(["Next filter"])
+
+  decide -- "all true" --> change --> deflate --> out
+  decide -- "any false" --> plain
+  deflate -- "buffers in use,<br/>wait" --> deflate
+
+  %% @title Compressing a response
+  %% @dive out ./write.fathom.mmd
+  %% @info type `text/html` unless `gzip_types` adds more. `gzip_min_length` is 20 bytes by default
+  %%   and is compared with `Content-Length`, when there is one. A response that already has a
+  %%   `Content-Encoding` is left alone.
+  %% @info client Also checks the HTTP version and `gzip_proxied`, which covers requests that came
+  %%   through another proxy.
+  %% @info change The compressed bytes are not the ones the ETag was made for, so the tag is marked
+  %%   as weak.
+  %% @info deflate Memory for zlib is allocated in one piece for each response, and less of it when the
+  %%   content is known to be short.
+  %%   See [ngx_http_gzip_filter_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_gzip_filter_module.c).

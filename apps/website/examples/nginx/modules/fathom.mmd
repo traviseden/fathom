@@ -1,0 +1,61 @@
+classDiagram
+  direction LR
+  class ngx_module_t {
+    type
+    index
+    init_module()
+    init_process()
+    exit_process()
+  }
+  class ngx_command_t {
+    name
+    where it is allowed
+    set()
+    offset
+  }
+  class ngx_http_module_t {
+    create_loc_conf()
+    merge_loc_conf()
+    postconfiguration()
+  }
+  class phase["Phase handler"] {
+    limit_req, access
+  }
+  class content["Content handler"] {
+    proxy_pass
+  }
+  class filter["Output filter"] {
+    gzip
+  }
+  class variable["Variable"] {
+    $request_time
+  }
+
+  ngx_module_t --> "*" ngx_command_t : commands
+  ngx_module_t --> ngx_http_module_t : ctx
+  ngx_command_t ..> content : set() installs
+  ngx_http_module_t ..> phase : adds
+  ngx_http_module_t ..> filter : adds
+  ngx_http_module_t ..> variable : adds
+
+  %% @title What a module is
+  %% @note Most of nginx is modules, including the `http` block itself. The struct is
+  %%   the same for all, and `type` says what `ctx` points to. The one shown is
+  %%   an HTTP module.
+  %%   .
+  %%   The functions in the HTTP part are called while the `http` block is read.
+  %%   Most modules hook themselves into the request in `postconfiguration()`.
+  %%   See
+  %%   [ngx_http_config.h](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_config.h).
+  %%   .
+  %%   A directive is an `ngx_command_t`. `offset` is a position in the module's
+  %%   own configuration struct, so that a shared `set()` function knows where to
+  %%   store the value.
+  %% @dive phase ../http/phases.fathom.mmd
+  %% @dive filter ../filters
+  %% @dive variable ../http/variables.fathom.mmd
+  %% @dive ngx_command_t ../startup/parse.fathom.mmd
+  %% @dive ngx_http_module_t ../startup/merge.fathom.mmd
+  %% @dive ngx_module_t ./load.fathom.mmd
+  %% @info content Set on the location when the directive is read, so only locations with
+  %%   that directive use it.

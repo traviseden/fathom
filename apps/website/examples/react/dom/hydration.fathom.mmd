@@ -1,0 +1,37 @@
+flowchart TD
+  html["Server HTML"]
+  walk["Walk fibers and<br/>DOM nodes together"]
+  adopt["Use the<br/>existing node"]
+  client["Render that boundary<br/>on the client"]
+  boundary["Suspense boundary<br/>skipped for now"]
+  later["Hydrate it later,<br/>at low priority"]
+  first["Hydrate it first"]
+
+  html --> walk
+  walk -- "they match" --> adopt
+  walk -- "they differ" --> client
+  walk -- "boundary" --> boundary
+  boundary --> later
+  boundary -- "clicked" --> first
+  later --> walk
+  first --> walk
+
+  %% @title Hydration
+  %% @note If a boundary is still pending when React gets to it, React leaves
+  %%   `_reactRetry` on the marker. If the content came first, React finds a
+  %%   complete boundary and hydrates it.
+  %% @dive html ../server
+  %% @dive first ./selective.fathom.mmd
+  %% @info walk The same render phase as always, except that an element looks for the next DOM node and does
+  %%   not create one. See
+  %%   [ReactFiberHydrationContext.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHydrationContext.js).
+  %% @info client The nearest Suspense boundary around the difference drops its HTML and is rendered
+  %%   again. With no
+  %%   boundary, the whole root is. `onRecoverableError` is told about it.
+  %%   .
+  %%   A different attribute normally only causes a warning in development, and is not corrected. The
+  %%   value of a form input has rules of its own.
+  %% @info boundary The first pass covers what is outside. The boundaries are left for `OffscreenLane`, which is
+  %%   rendered in slices, so a large page does not block the browser for long. If the server has not
+  %%   sent the content yet, React waits for that. A boundary that failed on the server is rendered
+  %%   on the client instead.

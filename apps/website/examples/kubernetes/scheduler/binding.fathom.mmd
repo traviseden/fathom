@@ -1,0 +1,38 @@
+sequenceDiagram
+  participant s as Scheduling cycle
+  participant b as Binding cycle
+  participant p as Plugins
+  participant api as API server
+
+  s->>s: assume the pod in the cache
+  s->>p: Reserve
+  s->>p: Permit: yes, no or wait
+  s->>b: start a goroutine
+  Note over s: next pod
+  b->>b: wait until permitted
+  b->>p: PreBind: volumes, devices
+  b->>p: Bind
+  p->>api: create a Binding for the pod
+  api->>api: set spec.nodeName, if unset
+  Note over b,api: on failure: Unreserve, forget, retry
+
+  %% @title Binding a pod to its node
+  %% @note Placement is decided one Pod at a time, but writes to the API server take
+  %%   long. Binding in the background keeps slow writes out of the main loop.
+  %%   .
+  %%   Binding sets the Pod's `spec.nodeName`. That field is what makes the Pod
+  %%   appear in the watch of one kubelet. The API server refuses if the Pod
+  %%   already has a node or is being deleted. Even two schedulers cannot place
+  %%   one Pod twice. The check is in
+  %%   [storage.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/registry/core/pod/storage/storage.go).
+  %%   .
+  %%   PreBind is where a PersistentVolumeClaim gets its volume. The wait for a
+  %%   volume to be provisioned happens here.
+  %%   .
+  %%   See
+  %%   [default_binder.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/framework/plugins/defaultbinder/default_binder.go).
+  %% @dive s ./pick.fathom.mmd
+  %% @dive p ../storage/provision.fathom.mmd
+  %% @dive api ../apiserver/write.fathom.mmd
+  %% @info b Many of these can run at once. Undoing one gives back room on the node, so it is
+  %%   treated like a deleted Pod and can wake others in the queue.

@@ -1,0 +1,37 @@
+flowchart LR
+  start(["git add PATH"])
+  lock["Create<br/>index.lock"]
+  scan["Find changed and<br/>untracked files"]
+  same{"stat data matches,<br/>and can be trusted?"}
+  skip["Nothing to do"]
+  convert["Convert line endings,<br/>run clean filters"]
+  blob["Write a blob"]
+  entry["Put id, mode and<br/>stat data in the entry"]
+  rename["Write the index,<br/>rename index.lock"]
+
+  start --> lock --> scan --> same
+  same -- yes --> skip --> rename
+  same -- no --> convert --> blob --> entry --> rename
+
+  %% @title git add
+  %% @note The content is stored now, and not at commit time. Editing the file
+  %%   afterwards does not change what was added. The index only gets the path
+  %%   with the id of its blob.
+  %%   .
+  %%   An entry's stage is 0 except during a conflict. Then the path has up to
+  %%   three entries: 1 for the common ancestor, 2 for our side and 3 for theirs.
+  %%   .
+  %%   A file over 512 MB that needs no conversion is streamed into a pack
+  %%   instead. `core.bigFileThreshold` changes the limit.
+  %% @dive scan ./ignore.fathom.mmd
+  %% @dive convert ./convert.fathom.mmd
+  %% @dive same ./changed.fathom.mmd
+  %% @dive blob ../odb/write.fathom.mmd
+  %% @info lock Creating the file fails if it exists, so one process at a time can change
+  %%   the index. Readers are not blocked: they see the old index until the rename.
+  %% @info entry This also removes any conflict entries for the path, which is how `git add`
+  %%   marks a conflict as resolved. See `add_to_index()` in
+  %%   [read-cache.c](https://github.com/git/git/blob/b8df996a24/read-cache.c).
+  %% @info rename All new objects are moved into the object database first, as one
+  %%   transaction. The index never names an object that is not there yet. See
+  %%   [builtin/add.c](https://github.com/git/git/blob/b8df996a24/builtin/add.c).

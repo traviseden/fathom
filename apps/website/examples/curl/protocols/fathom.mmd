@@ -1,0 +1,49 @@
+classDiagram
+  direction LR
+  class Curl_scheme {
+    name
+    run
+    protocol
+    flags
+    defport
+  }
+  class Curl_protocol {
+    setup_connection()
+    connect_it()
+    do_it()
+    do_more()
+    done()
+    disconnect()
+  }
+  class http["HTTP<br/>http, https"]
+  class ws["WebSocket<br/>ws, wss"]
+  class ftp["FTP<br/>ftp, ftps"]
+  class smtp["SMTP<br/>smtp, smtps"]
+  class ssh["SSH<br/>sftp, scp"]
+  class file["File<br/>file"]
+
+  Curl_scheme --> Curl_protocol : run
+  Curl_protocol <|.. http
+  Curl_protocol <|.. ws
+  Curl_protocol <|.. ftp
+  Curl_protocol <|.. smtp
+  Curl_protocol <|.. ssh
+  Curl_protocol <|.. file
+
+  %% @title Protocol handlers
+  %% @note The state machine calls these functions, each in its own state. A protocol
+  %%   leaves out what it does not need. The picture shows a selection of the
+  %%   functions and of the protocols.
+  %% @dive http ../http
+  %% @dive ws ./websocket.fathom.mmd
+  %% @dive ftp ./ftp.fathom.mmd
+  %% @dive smtp ./smtp.fathom.mmd
+  %% @dive ssh ./ssh.fathom.mmd
+  %% @dive Curl_protocol ../transfer/states.fathom.mmd
+  %% @info Curl_scheme One entry for each URL scheme curl knows. The flags say, for
+  %%   example, that the scheme needs TLS or that connections can be reused. A
+  %%   scheme that was left out of the build has no `run`.
+  %%   .
+  %%   See [protocol.c](https://github.com/curl/curl/blob/460c958455/lib/protocol.c).
+  %% @info file Has no network connection. The transfer still goes through the same
+  %%   steps.

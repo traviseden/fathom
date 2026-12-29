@@ -1,0 +1,29 @@
+flowchart LR
+  code(["Shader code<br/>from the project"])
+  compiler["ShaderCompiler<br/>checks it, writes GLSL"]
+  template[("Renderer's own GLSL<br/>lighting, shadows")]
+  variants["Variants<br/>depth, colour, motion"]
+  cache{"In the shader<br/>cache?"}
+  spirv["Compile to SPIR-V<br/>on worker threads"]
+  native["Convert for the driver"]
+  ready(["Shader ready"])
+
+  code --> compiler --> variants
+  template --> variants --> cache
+  cache -- no --> spirv --> native --> ready
+  cache -- yes --> ready
+  native -. "save" .-> cache
+
+  %% @title Compiling a shader
+  %% @dive ready ./pipeline.fathom.mmd
+  %% @info compiler The language is Godot's own and close to GLSL. A material made in the inspector also
+  %%   becomes such code. See
+  %%   [shader_compiler.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/shader_compiler.cpp).
+  %% @info template Your `fragment()` only says what the surface is like. It is put into a much larger
+  %%   shader that does the lighting.
+  %% @info variants One material is drawn in several ways: only its depth for a shadow, and with full
+  %%   lighting for the picture. Each way is a shader of its own.
+  %% @info cache The key is a hash of the code, so a changed shader is compiled again. It looks in the
+  %%   user's folder first and then in the exported project. See
+  %%   [shader_rd.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/shader_rd.cpp).
+  %% @info native Vulkan takes SPIR-V. For Direct3D 12 and Metal it is translated.

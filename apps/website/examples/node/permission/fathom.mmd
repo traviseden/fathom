@@ -1,0 +1,43 @@
+flowchart LR
+  start(["fs.readFile('/etc/hosts', cb)"])
+  on{"--permission or<br/>--permission-audit?"}
+  scope{"Which<br/>scope?"}
+  fs["Files<br/>tree of allowed paths"]
+  net["Network, child processes,<br/>workers, addons"]
+  env["Environment variables<br/>removed at startup"]
+  audit{"Only<br/>auditing?"}
+  go(["Do it"])
+  deny["ERR_ACCESS_DENIED"]
+
+  start --> on
+  on -- no --> go
+  on -- yes --> scope
+  scope --> fs & net
+  scope -.- env
+  fs & net -- allowed --> go
+  fs & net -- "not allowed" --> audit
+  audit -- yes --> go
+  audit -- no --> deny
+
+  %% @title Permission model
+  %% @info on Everything is allowed until you ask for restrictions. With `--permission`, everything is
+  %%   denied except what you list. The file you start and those loaded with `--require` can always be
+  %%   read. `process.permission.has()` asks from JavaScript.
+  %%   .
+  %%   The check is a macro at the start of the C++ functions, in
+  %%   [permission.h](https://github.com/nodejs/node/blob/56d3b8863d/src/permission/permission.h).
+  %% @info fs `--allow-fs-read=/app/*`. The paths go into a radix tree, so a check does not get slower
+  %%   with a long list. See
+  %%   [fs_permission.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/permission/fs_permission.cc).
+  %% @info net One switch for each: `--allow-net`, `--allow-child-process`, `--allow-worker`,
+  %%   `--allow-addons` and a few more. There is no list of allowed hosts.
+  %%   .
+  %%   A child that is another `node` gets the same restrictions, through `NODE_OPTIONS`. Any other
+  %%   program, and any addon, can do whatever the user can, so allowing them gives up most of the
+  %%   protection.
+  %% @info env Variables you did not allow with `--allow-env` are taken out before your code starts.
+  %%   Some that Node and the system need, such as `PATH` and `HOME`, are kept. In audit mode they stay.
+  %% @info audit With `--permission-audit` alone nothing is blocked. What would have been denied is
+  %%   published on a diagnostics channel, which helps to find out what a program needs.
+  %% @info deny This protects against mistakes in code you trust. The documentation says that it does
+  %%   not stop malicious code.

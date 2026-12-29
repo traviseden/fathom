@@ -1,0 +1,36 @@
+flowchart LR
+  load(["load('res://hero.png')"])
+  cache{"In the cache?"}
+  task["Load task<br/>one per path"]
+  remap["Remap the path<br/>translation, .remap"]
+  loader["Ask each loader<br/>do you know this file?"]
+  scene["Scenes, resources<br/>.tscn, .tres, .scn, .res"]
+  imported["Imported files<br/>.png, .glb, .wav"]
+  script["Scripts<br/>.gd"]
+  res(["Shared Resource"])
+
+  load --> cache
+  cache -- yes --> res
+  cache -- no --> task --> remap --> loader
+  loader --> scene & imported & script
+  scene & imported & script --> res
+
+  %% @title Loading a resource
+  %% @note `load()` runs the load task on the calling thread, or as a new task if the
+  %%   caller is itself a task of the worker pool. Either way the caller waits.
+  %%   If another thread is already loading this path, the caller joins that task
+  %%   and does not start a second one. See
+  %%   [resource_loader.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/io/resource_loader.cpp).
+  %% @dive scene ./instantiate.fathom.mmd
+  %% @dive imported ./import.fathom.mmd
+  %% @dive script ../scripting/gdscript.fathom.mmd
+  %% @info cache Two calls with the same path give the same object, so changing it changes it for
+  %%   everyone who uses it. `duplicate()` makes a copy.
+  %%   .
+  %%   The cache does not keep anything alive. When the last user lets go, the resource is freed.
+  %% @dive task ./threaded.fathom.mmd
+  %% @info load A `uid://` reference is first turned into the current path, with a table of ids. So it
+  %%   still works after a file has moved, and shares the cache entry with the path.
+  %% @info loader Each one is a `ResourceFormatLoader`. Scripts and extensions can add their own.
+  %%   If none can load the file, `load()` prints an error and gives null.
+  %% @info res Resources that this one refers to are loaded along the way.

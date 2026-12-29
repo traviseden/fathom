@@ -1,0 +1,43 @@
+flowchart LR
+  access["A command<br/>looks up the key"]
+  lazy{"Past its time?"}
+  role{"Master or<br/>replica?"}
+  timer["serverCron()<br/>slow cycle"]
+  sleep["beforeSleep()<br/>fast cycle"]
+  sample["Scan about 20 keys<br/>that have a TTL"]
+  many{"Over 10%<br/>expired?"}
+  del["Delete the key,<br/>propagate a DEL"]
+  hide["Say it is missing,<br/>wait for the DEL"]
+  use(["Use the value"])
+  stop(["Next database"])
+
+  access --> lazy
+  lazy -- no --> use
+  lazy -- yes --> role
+  role -- master --> del
+  role -- replica --> hide
+  timer --> sample
+  sleep --> sample
+  sample -- "expired ones" --> del
+  sample --> many
+  many -- "yes, time left" --> sample
+  many -- no --> stop
+
+  %% @title How keys expire
+  %% @note Whole keys are found by sampling. Fields of a hash and members of a set
+  %%   can expire too, and those are found through an ordered structure instead.
+  %% @dive del ./delete.fathom.mmd
+  %% @dive sample ./subexpire.fathom.mmd
+  %% @info access A key can be past its time and still in memory. This check
+  %%   makes sure that no client sees it. See `expireIfNeeded()` in
+  %%   [db.c](https://github.com/redis/redis/blob/3e14ddad96/src/db.c).
+  %% @info timer Finds keys that nobody asks for any more. It uses at most about a
+  %%   quarter of the time between two calls. `active-expire-effort` raises that. See
+  %%   [expire.c](https://github.com/redis/redis/blob/3e14ddad96/src/expire.c).
+  %% @info sleep Takes at most 1 ms by default, and runs only when the last cycle ran
+  %%   out of time or many expired keys are thought to remain.
+  %% @info many A high share of expired keys in the sample suggests that many more are
+  %%   waiting, so continuing is worth the time.
+  %% @info hide A replica does not decide by its own clock to remove data. Deletions come
+  %%   from the master, so both hold the same keys. Commands from the
+  %%   master treat the key as still valid.

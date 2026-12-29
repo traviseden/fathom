@@ -1,0 +1,42 @@
+flowchart LR
+  tick(["Main loop"])
+  subgraph idle["SceneTree::process(), each frame"]
+    signal["Network packets,<br/>process_frame signal"]
+    nodes["_process()<br/>in priority order"]
+    change["Change scene,<br/>if asked to"]
+    timers["Timers,<br/>then tweens"]
+    del["Free the nodes<br/>in the delete queue"]
+    signal --> nodes --> change --> timers --> del
+  end
+  subgraph phys["SceneTree::physics_process(), each tick"]
+    psignal["physics_frame<br/>signal"]
+    pick["Object picking<br/>under the mouse"]
+    pnodes["_physics_process()"]
+    ptimers["Timers,<br/>then tweens"]
+    pdel["Free the nodes<br/>in the delete queue"]
+    psignal --> pick --> pnodes --> ptimers --> pdel
+  end
+  tick --> signal
+  tick --> psignal
+
+  %% @title The scene tree
+  %% @note Only nodes that asked for `_process()` are called. Overriding `_process()`
+  %%   in a script is enough to ask. They are sorted by `process_priority`, and
+  %%   by tree order when that is equal, so a parent comes before its children.
+  %%   .
+  %%   A node's own engine code, such as an `AnimationPlayer` advancing, runs
+  %%   before its script. Nodes in a process thread group can run on worker
+  %%   threads. See
+  %%   [scene_tree.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/scene_tree.cpp).
+  %%   .
+  %%   `change_scene_to_file()` takes the old scene out right away. The new one
+  %%   is added in a step of its own, when no node is in the middle of its work.
+  %% @dive signal ../network
+  %% @dive nodes ./kinds.fathom.mmd
+  %% @dive pnodes ./kinds.fathom.mmd
+  %% @dive change ./ready.fathom.mmd
+  %% @dive del ./life.fathom.mmd
+  %% @dive pdel ./life.fathom.mmd
+  %% @dive pick ../input
+  %% @info timers `SceneTreeTimer` and `Tween` belong to the tree. The `Timer` node does not: it
+  %%   counts in its own internal process step.

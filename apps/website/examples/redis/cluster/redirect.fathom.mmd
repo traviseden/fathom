@@ -1,0 +1,32 @@
+flowchart LR
+  keys["Slot of every key<br/>in the command"]
+  same{"All in one slot?"}
+  owner{"Who owns it?"}
+  moving{"Is a key-by-key<br/>move under way?"}
+  here["Run it here"]
+  cross["-CROSSSLOT"]
+  moved["-MOVED slot address<br/>update your map"]
+  ask["-ASK slot address<br/>this time only"]
+  again["-TRYAGAIN"]
+
+  keys --> same
+  same -- no --> cross
+  same -- yes --> owner
+  owner -- "another node" --> moved
+  owner -- "this node" --> moving
+  moving -- "no, or keys are here" --> here
+  moving -- "no key is here" --> ask
+  moving -- "some are here" --> again
+
+  %% @title Is this the right node?
+  %% @info keys Decided by `getNodeByQuery()` in
+  %%   [cluster.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster.c)
+  %%   before the command runs. `EXEC` is judged by the keys of all its queued commands.
+  %% @info owner A replica also answers `MOVED`, unless the client sent `READONLY` and the
+  %%   command only reads a slot of its master. If no node serves the slot
+  %%   the answer is `CLUSTERDOWN`.
+  %% @info moving This is the older way to move a slot, with `CLUSTER SETSLOT` and
+  %%   `MIGRATE`, where both nodes hold part of the keys for a while. Atomic slot
+  %%   migration does not have this stage.
+  %% @info ask The client sends `ASKING` and then the command to the other node. It does not
+  %%   change its map, because the slot has not changed owner yet.

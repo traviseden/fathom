@@ -1,0 +1,34 @@
+flowchart LR
+  app(["TLSSocket<br/>plain text"])
+  subgraph wrap["TLSWrap, in C++"]
+    direction TB
+    write["SSL_write()<br/>encrypt"]
+    outgoing[("Outgoing<br/>encrypted bytes")]
+    incoming[("Incoming<br/>encrypted bytes")]
+    read["SSL_read()<br/>decrypt"]
+    write --> outgoing
+    incoming --> read
+  end
+  tcp["TCP handle"]
+  check{"Certificate<br/>valid?"}
+  secure(["'secureConnect'"])
+
+  app -- "write()" --> write
+  outgoing --> tcp
+  tcp --> incoming
+  read -- "'data'" --> app
+  read -- "handshake done" --> check
+  check -- yes --> secure
+  check -- "no: destroy" --> app
+
+  %% @title TLS
+  %% @dive tcp ../io/socket.fathom.mmd
+  %% @info app A `net.Socket` whose handle is a `TLSWrap` instead of a TCP handle. Everything above it, such as HTTP, works the same.
+  %% @info write OpenSSL never touches the network here. It reads from and writes to two buffers in memory, and Node moves the bytes. That fits an event
+  %%   loop, where nothing may block.
+  %%   .
+  %%   Encryption runs on the main thread, not in the thread pool. See
+  %%   [crypto_tls.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/crypto/crypto_tls.cc).
+  %% @info outgoing The handshake uses these buffers too. That is why `Cycle()` tries every direction after each piece of input: reading can produce something to send.
+  %% @info check For a client. OpenSSL checks the chain of signatures, and Node checks that the host name matches. With `rejectUnauthorized: false` the
+  %%   connection continues, and `authorized` is `false`.

@@ -1,0 +1,34 @@
+flowchart LR
+  id(["Object id<br/>ab12..."])
+  midx{"In the<br/>multi-pack-index?"}
+  next["Next pack it<br/>does not cover"]
+  fanout["Fan-out table<br/>ids starting with ab"]
+  search["Binary search<br/>the sorted ids"]
+  hit{"Found?"}
+  offset(["Pack and offset"])
+  none(["Not in any pack"])
+
+  id --> midx
+  midx -- yes --> offset
+  midx -- no --> next
+  next --> fanout --> search --> hit
+  hit -- yes --> offset
+  hit -- no --> next
+  next -- "none left" --> none
+
+  %% @title Finding an object in a pack
+  %% @note A multi-pack-index is one sorted list that covers many packs, so a lookup
+  %%   does not have to try each pack's own index.
+  %% @dive offset ./chain.fathom.mmd
+  %% @info midx It has a fan-out table and sorted ids too, and each id comes with a
+  %%   pack number and an offset. If several packs hold an object, it lists one copy.
+  %% @info next The pack that had the last hit is moved to the front of the list,
+  %%   because the next object is often in the same one.
+  %%   See `find_pack_entry()` in
+  %%   [source-packed.c](https://github.com/git/git/blob/b8df996a24/odb/source-packed.c).
+  %% @info fanout 256 numbers. Entry N says how many ids have a first byte of N or
+  %%   less, so two neighbouring entries bound the range to search.
+  %% @info search The ids are stored together, without the offsets between them, so that the
+  %%   search touches less memory. The position found is then used in a separate
+  %%   table of offsets. See `bsearch_pack()` in
+  %%   [packfile.c](https://github.com/git/git/blob/b8df996a24/packfile.c).

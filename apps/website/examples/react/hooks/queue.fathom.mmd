@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph queue["Waiting updates, oldest first"]
+    direction TB
+    a["A: +1<br/>transition"]
+    b["B: x2<br/>click"]
+    a --> b
+  end
+  start(["State is 1"])
+  first["Render for the click<br/>skip A, apply B"]
+  shown(["Shows 2"])
+  keep["Kept for later<br/>base state 1, A then B"]
+  second["Render for the transition<br/>apply A, then B again"]
+  final(["Shows 4"])
+
+  start --> first
+  queue --> first
+  first --> shown
+  first --> keep --> second --> final
+
+  %% @title Update queue
+  %% @note `dispatchSetState` first picks a lane, which is the update's priority. A
+  %%   click gets the highest one for updates.
+  %%   .
+  %%   If the component has no other updates waiting, React computes the new
+  %%   state right away. When `Object.is` says it equals the old state, no render
+  %%   is scheduled.
+  %% @info queue Each hook has a circular linked list of updates. Each update has an action, which
+  %%   is a value or a function, and a lane. See `updateReducerImpl` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %% @info a `startTransition(() => setX(x => x + 1))`
+  %% @info b `setX(x => x * 2)` in a click handler, called after A.
+  %% @info first An update is skipped when its lane is not part of this render. The click does
+  %%   not have to wait for the transition.
+  %% @info keep From the first skipped update onward, everything stays in the queue, including
+  %%   updates that were already applied. The base state is the state before that point.
+  %% @info second B is applied a second time, on top of A. The end result is (1 + 1) x 2, the same
+  %%   as if there had been no priorities.
+  %%   .
+  %%   This is one reason why updater functions have to be pure: React may call them more
+  %%   than once.

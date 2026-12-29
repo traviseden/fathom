@@ -1,0 +1,36 @@
+flowchart LR
+  request(["require(name)"])
+  builtin["'fs' or 'node:fs'<br/>built in"]
+  imports["'#name'<br/>imports in package.json"]
+  self["Own package name<br/>its own exports"]
+  bare["'name'<br/>node_modules, folder<br/>by folder upward"]
+  path["'./name' or '/name'<br/>one place to look"]
+  exports{"Has exports in<br/>package.json?"}
+  mapped["The mapped file"]
+  exact["Exact file, then<br/>.js .json .node"]
+  folder["Folder: main,<br/>then index"]
+  done(["Found"])
+
+  request --> builtin & imports & self & bare & path
+  builtin --> done
+  imports & self --> mapped
+  bare --> exports
+  exports -- yes --> mapped --> done
+  exports -- no --> exact
+  path --> exact
+  exact -- "not found" --> folder --> done
+  exact --> done
+
+  %% @title From a name to a file
+  %% @info builtin `fs` and `node:fs` both name the built-in module. Some newer ones, such as
+  %%   `node:test`, need the `node:` prefix.
+  %% @info self A package can require itself by name, but only if its `package.json` has `exports`.
+  %% @info bare Starts in the `node_modules` next to the requiring file and moves up to the root of the
+  %%   disk. After that come `NODE_PATH`, two folders in the home directory and one beside the Node installation.
+  %% @info exports When a package has `exports`, only what it lists can be reached. Conditions such as
+  %%   `require` and `import` can send the two loaders to different files.
+  %% @info exact `import` does not do this. An ES module has to write the file name in full,
+  %%   extension included. The search is `Module._findPath()` in
+  %%   [cjs/loader.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/cjs/loader.js),
+  %%   and the ESM rules are in
+  %%   [esm/resolve.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/esm/resolve.js).

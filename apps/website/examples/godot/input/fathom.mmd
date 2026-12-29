@@ -1,0 +1,32 @@
+flowchart TD
+  subgraph arrive["Arriving"]
+    direction LR
+    single["Input<br/>remembers keys and buttons"] --> window["Window<br/>push_input()"] --> sub["Embedded windows"]
+  end
+  subgraph first["Offered first"]
+    direction LR
+    inputcb["_input()"] --> gui["Controls<br/>_gui_input()"]
+  end
+  subgraph rest["Offered if nobody handled it"]
+    direction LR
+    short["_shortcut_input()<br/>keys, joypad buttons"] --> key["_unhandled_key_input()<br/>keys"] --> unh["_unhandled_input()"] --> pick["Physics picking<br/>mouse and touch"]
+  end
+  arrive --> first --> rest
+
+  %% @title The path of an input event
+  %% @note The `Input` singleton remembers which keys and buttons are down, and
+  %%   answers `Input.is_action_pressed()`. It also merges the mouse movements of
+  %%   a frame into one event, unless `use_accumulated_input` is turned off. See
+  %%   [input.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/input/input.cpp).
+  %% @dive single ./actions.fathom.mmd
+  %% @dive gui ./click.fathom.mmd
+  %% @info window From here the event visits each stop until something handles it. A script does
+  %%   that with `set_input_as_handled()`. See `Viewport::push_input()` in
+  %%   [viewport.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/viewport.cpp).
+  %% @info sub Popups and dialogs that are drawn inside the main window.
+  %% @info inputcb Nodes are called in reverse tree order, so the last node comes first. Changing
+  %%   `z_index` does not change this order. The same goes for the unhandled callbacks.
+  %% @info key Key events only.
+  %% @info pick Calls `_input_event()` on `Area2D`, `Area3D` and other collision objects. The event
+  %%   waits in a list
+  %%   until the next physics tick, when the space under the mouse can be searched.

@@ -1,0 +1,29 @@
+flowchart TD
+  subgraph node["When something changes"]
+    direction LR
+    redraw(["queue_redraw()"]) --> cb["_draw(), deferred<br/>once at most"] --> item["Canvas item<br/>stored draw commands"]
+  end
+  subgraph frame["Every frame, in the server"]
+    direction LR
+    walk["Walk the items,<br/>skip what is not visible"] --> z["Lists by z_index,<br/>y-sort if asked"] --> batch["Join commands with the<br/>same texture and material"] --> gpu["One instanced draw<br/>per batch"]
+  end
+  target(["Render target"])
+  node --> frame --> target
+
+  %% @title Drawing 2D
+  %% @note 2D is drawn after the 3D scene, so the interface ends up on top. An
+  %%   environment can ask for the reverse and use the 2D picture as its
+  %%   background.
+  %% @dive gpu ./graph.fathom.mmd
+  %% @info cb Runs when something calls `queue_redraw()`, not every frame. Calling it many times
+  %%   before the redraw still gives one `_draw()`. See
+  %%   [canvas_item.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/canvas_item.cpp).
+  %% @info item The commands stay on the server until the next `_draw()`. Moving or tinting a node
+  %%   only changes a transform or a colour there, so it needs no redraw.
+  %% @info walk A child is drawn after its parent, and so over it, unless `show_behind_parent` is
+  %%   set. Each canvas layer has its own list of items. See
+  %%   [renderer_canvas_cull.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_canvas_cull.cpp).
+  %% @info z There is one list for each possible `z_index`, and they are drawn from the lowest up.
+  %%   Within a list, tree order counts.
+  %% @info batch A change of texture, material, clip rectangle or blend mode starts a new batch.
+  %%   So sprites that share one atlas texture are cheaper than sprites with a texture each.

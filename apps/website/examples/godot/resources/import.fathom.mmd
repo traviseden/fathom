@@ -1,0 +1,31 @@
+flowchart LR
+  scan(["Editor scans<br/>the project"])
+  changed{"New or changed?"}
+  importer["Pick an importer<br/>texture, scene, sound"]
+  source[("hero.png")]
+  settings[("hero.png.import<br/>settings and target path")]
+  result[("Converted file<br/>in .godot/imported")]
+  load["Game loads<br/>hero.png"]
+  res(["Texture"])
+
+  scan --> changed
+  changed -- yes --> importer
+  source --> importer
+  settings -- "options" --> importer
+  importer --> result
+  importer -- "writes" --> settings
+  load -- "looks up" --> settings
+  settings -- "path" --> result --> res
+
+  %% @title Importing assets
+  %% @info changed Compares modification times first, and checksums where the time differs. See
+  %%   `EditorFileSystem` in
+  %%   [editor_file_system.cpp](https://github.com/godotengine/godot/blob/b729a56c89/editor/file_system/editor_file_system.cpp).
+  %% @info settings A small text file beside the source. `[remap]` says where the result is,
+  %%   `[params]` holds the options from the Import dock. It belongs in version control. The
+  %%   converted files do not, because they can be made again.
+  %% @info result In a form the engine loads quickly. A texture may be stored in several GPU
+  %%   formats, one for each family of devices.
+  %% @info load The code says `hero.png`, but the source image is never opened by the game. An
+  %%   exported game does not contain it. See
+  %%   [resource_importer.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/io/resource_importer.cpp).

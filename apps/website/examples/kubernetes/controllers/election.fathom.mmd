@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant a as Manager A
+  participant lease as Lease object
+  participant b as Manager B
+
+  a->>lease: write itself as holder
+  Note over a: starts its controllers
+  loop every 2 seconds
+    a->>lease: renew
+    b->>lease: read: is it still changing?
+  end
+  Note over a: loses its connection
+  Note over a: after 10 s without renewing, exits
+  Note over b: sees no change for 15 s
+  b->>lease: write itself as holder
+  Note over b: starts its controllers
+
+  %% @title Leader election
+  %% @info a Several copies of the controller manager can run, and only the holder of the lease acts.
+  %%   A holder that cannot renew stops by exiting the whole process. It gives up before
+  %%   anyone else may take over.
+  %% @info lease An ordinary `Lease` object in the `kube-system` namespace. Two copies cannot both
+  %%   win a write, because the API server accepts only the one based on the current version.
+  %% @info b Measures the 15 seconds on its own clock, from when it last saw the lease change. It
+  %%   does not compare timestamps written by another machine.
+  %%   .
+  %%   See
+  %%   [leaderelection.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/client-go/tools/leaderelection/leaderelection.go).
+  %%   The scheduler uses the same code.

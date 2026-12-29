@@ -1,0 +1,32 @@
+flowchart LR
+  use(["A key is used"])
+  policy{"Policy"}
+  subgraph field ["The 24-bit lru field"]
+    direction TB
+    clock["lru: time of last use<br/>in seconds"]
+    write["lrm: time of last<br/>change"]
+    freq["lfu: 16 bits of time,<br/>8 bits of count"]
+  end
+  idle["Longest unused<br/>goes first"]
+  rare["Lowest count<br/>goes first"]
+
+  use --> policy
+  policy --> clock & write & freq
+  clock & write --> idle
+  freq --> rare
+
+  %% @title Which key is worth keeping
+  %% @info clock Reading or writing the key sets it. The number wraps around after about
+  %%   194 days. A key that is not touched for that long looks younger than it is.
+  %%   .
+  %%   While a child process is saving, reads do not update the field, since
+  %%   every update would make the kernel copy a page.
+  %% @info write Only changes count. That suits a cache where old data should leave even if it is
+  %%   still being read.
+  %% @info freq One byte has to stand for millions of uses, so it is increased by chance, and
+  %%   the higher it is the smaller the chance. New keys start at 5 so that they are not
+  %%   evicted at once.
+  %%   .
+  %%   The count goes down by one for each minute that has passed, by default, so
+  %%   keys that used to be popular lose their place. See
+  %%   [evict.c](https://github.com/redis/redis/blob/3e14ddad96/src/evict.c).

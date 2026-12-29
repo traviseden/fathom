@@ -1,0 +1,35 @@
+flowchart LR
+  datagram(["UDP datagram"])
+  lookup{"Connection ID<br/>known?"}
+  new["Create a QUIC<br/>connection"]
+  decrypt["Decrypt each<br/>packet in it"]
+  crypto["CRYPTO<br/>feed to OpenSSL"]
+  ack["ACK<br/>delivered, or lost?"]
+  data["STREAM<br/>put in order"]
+  streams["HTTP/3 streams"]
+  out["Send queued<br/>frames"]
+
+  datagram --> lookup
+  lookup -- yes --> decrypt
+  lookup -- "no, first packet" --> new --> decrypt
+  decrypt --> crypto & ack & data
+  data --> streams --> out
+  crypto --> out
+  ack -- "resend what was lost" --> out
+
+  %% @title QUIC, the transport under HTTP/3
+  %% @dive streams ./streams.fathom.mmd
+  %% @info lookup TCP does this in the kernel. UDP has no connections, so nginx finds its own by an
+  %%   ID in the packet, not by the client's address. That way a phone can change
+  %%   networks and keep its connection.
+  %% @info decrypt A datagram can hold several packets. One that cannot be decrypted, for example
+  %%   because it came too early, is ignored and the client sends it again. See
+  %%   [ngx_event_quic.c](https://github.com/nginx/nginx/blob/410864a114/src/event/quic/ngx_event_quic.c).
+  %% @info new With `quic_retry on`, nginx first answers with a Retry packet and keeps nothing yet.
+  %%   That makes the client prove that it owns its address before a QUIC connection is created.
+  %%   It is off by default.
+  %% @info ack Packets sent before the newest acknowledged one count as lost after some time, or
+  %%   when enough later packets have arrived. Loss also makes nginx send less at a time. See
+  %%   [ngx_event_quic_ack.c](https://github.com/nginx/nginx/blob/410864a114/src/event/quic/ngx_event_quic_ack.c).
+  %% @info data Pieces can arrive in any order. A stream only becomes readable when the next piece in
+  %%   line is there.

@@ -1,0 +1,26 @@
+flowchart LR
+  write["A write"]
+  aof["AOF<br/>every write"]
+  rdb["RDB<br/>a snapshot<br/>now and then"]
+  crash(["Crash,<br/>restart"])
+  loadaof["Load the base,<br/>replay the rest"]
+  loadrdb["Load<br/>dump.rdb"]
+  data(["Data is back"])
+
+  write -- "if enabled" --> aof --> crash
+  write -- "enough changes" --> rdb --> crash
+  crash -- "AOF enabled" --> loadaof -- "about 1 s lost" --> data
+  crash -- "the default" --> loadrdb -- "lost since snapshot" --> data
+
+  %% @title What survives a crash
+  %% @note If the AOF is enabled, `dump.rdb` is not read, even when it is there. The
+  %%   setting `preload-file` overrides both. See `loadDataFromDisk()` in
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c).
+  %%   .
+  %%   With neither file the server starts empty. A clean shutdown is different
+  %%   from a crash: it saves a snapshot first, if save points are configured.
+  %% @dive aof ./aof.fathom.mmd
+  %% @dive rdb ./rdb.fathom.mmd
+  %% @dive crash ./startup.fathom.mmd
+  %% @dive loadaof ./rewrite.fathom.mmd
+  %% @dive loadrdb ./file.fathom.mmd

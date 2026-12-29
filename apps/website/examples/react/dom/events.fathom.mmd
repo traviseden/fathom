@@ -1,0 +1,31 @@
+flowchart TD
+  native(["Browser event"])
+  root["Listener on the<br/>root container"]
+  sync["Discrete<br/>click, input, keydown"]
+  cont["Continuous<br/>scroll, pointermove"]
+  other["Default<br/>load, and others"]
+  find["Find the fiber<br/>from event.target"]
+  collect["Walk up the fibers,<br/>collect onClick props"]
+  run["Call the handlers with<br/>a SyntheticEvent"]
+
+  native --> root
+  root --> sync & cont & other
+  sync & cont & other --> find --> collect --> run
+
+  %% @title Events
+  %% @note Each DOM node React creates has a hidden property that points to its
+  %%   fiber, and another for its current props.
+  %% @dive find ./selective.fathom.mmd
+  %% @info root React adds listeners for every event it supports when the root is created, for the capture phase
+  %%   and for bubbling. The function in an `onClick` prop is not added to the element.
+  %%   .
+  %%   Events that do not bubble, such as `load` on an image, are the exception. Those bubbling
+  %%   listeners are added to the element. See
+  %%   [DOMPluginEventSystem.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/DOMPluginEventSystem.js).
+  %% @info sync The kind of event decides the lane of the updates made in the handler, except for
+  %%   those in a transition. See
+  %%   `getEventPriority` in
+  %%   [ReactDOMEventListener.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/ReactDOMEventListener.js).
+  %% @info collect The path follows the React tree and not the DOM. That is why a click inside a portal
+  %%   reaches the component that rendered the portal.
+  %% @info run `stopPropagation()` stops this loop from going on to the next element, and also stops the native event.

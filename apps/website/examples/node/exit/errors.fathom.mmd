@@ -1,0 +1,31 @@
+flowchart LR
+  throw(["An exception<br/>nobody caught"])
+  reject(["A rejection with<br/>no handler"])
+  unhandled{"'unhandledRejection'<br/>listener?"}
+  monitor["'uncaughtException<br/>Monitor' event"]
+  uncaught{"'uncaughtException'<br/>listener?"}
+  handled(["Carries on"])
+  exit["'exit' event"]
+  print["Print the stack"]
+  code(["Exit code 1"])
+
+  reject --> unhandled
+  unhandled -- yes --> handled
+  unhandled -- no --> monitor
+  throw --> monitor --> uncaught
+  uncaught -- yes --> handled
+  uncaught -- no --> exit --> print --> code
+
+  %% @title Errors nobody caught
+  %% @note A rejection is judged after the microtask queue is empty, not when the
+  %%   promise is rejected. If a `catch()` is added later, `rejectionHandled` is
+  %%   emitted, but by default the process has already ended.
+  %%   .
+  %%   `--unhandled-rejections` changes this to `strict`, `warn`, `none` or
+  %%   `warn-with-error-code`. See
+  %%   [process/promises.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/promises.js).
+  %% @dive reject ../loop/ticks.fathom.mmd
+  %% @info monitor For logging. It does not change what happens next.
+  %% @info handled The function that threw did not finish, and may have left things half done. Log the error, then restart the process.
+  %% @info exit The order is set by `createOnGlobalUncaughtException()` in
+  %%   [process/execution.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/execution.js).

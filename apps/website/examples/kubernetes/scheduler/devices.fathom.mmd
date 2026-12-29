@@ -1,0 +1,38 @@
+sequenceDiagram
+  participant drv as Device driver
+  participant api as API server
+  participant s as Scheduler
+  participant k as Kubelet
+
+  drv->>api: ResourceSlice: devices on this node
+  Note over api: a Pod names a ResourceClaim
+  api-->>s: pod, claim, slices
+  s->>s: Filter: do free devices match?
+  s->>s: Reserve: hold them in memory
+  s->>api: PreBind: write them into the claim
+  s->>api: Bind the pod
+  api-->>k: pod on my node
+  opt unless the driver needs no preparing
+    k->>drv: NodePrepareResources
+    drv-->>k: CDI device names
+  end
+  k->>k: start containers with the devices
+
+  %% @title Devices: dynamic resource allocation
+  %% @note The scheduler picks the particular devices, because only it sees all
+  %%   nodes. A claim selects devices with CEL expressions over their attributes.
+  %%   See the [dynamicresources
+  %%   plugin](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/scheduler/framework/plugins/dynamicresources).
+  %%   .
+  %%   The kubelet starts no container before the driver has prepared the
+  %%   devices, if they need it. The Container Device Interface names tell the
+  %%   runtime what to add to the container. See
+  %%   [dra/manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/cm/dra/manager.go).
+  %% @dive s ./pick.fathom.mmd
+  %% @dive k ../kubelet/syncpod.fathom.mmd
+  %% @info drv Runs on each node and knows the hardware. It describes devices by attributes, such as
+  %%   memory or model.
+  %%   Drivers are not part of this repository.
+  %% @info api The claim's status holds the result: which devices, and which Pods they are reserved for.
+  %%   Several Pods
+  %%   can share one claim.

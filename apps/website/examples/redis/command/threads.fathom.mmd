@@ -1,0 +1,34 @@
+flowchart LR
+  clients(["Clients"])
+  io["I/O threads, optional<br/>read, parse, write"]
+  main["Main thread<br/>runs every command"]
+  data[("The data")]
+  subgraph bio ["Background threads"]
+    close["Close files"]
+    fsync["fsync the AOF"]
+    free["Free large values"]
+  end
+  child["Forked child<br/>saves a snapshot"]
+
+  clients <--> io
+  io <-- "hand over<br/>the client" --> main
+  main <--> data
+  main --> close & fsync & free
+  main -- "fork()" --> child
+
+  %% @title Which thread does what
+  %% @note I/O threads are off by default, so the main thread does their work as
+  %%   well. Set `io-threads` above 1 to turn them on. The number includes the
+  %%   main thread. Some clients stay on the main thread: those that are blocked,
+  %%   subscribed to channels, running `MONITOR`, or using client side caching.
+  %%   .
+  %%   Module threads can touch the data too, but only while holding a global
+  %%   lock that the main thread gives up when it goes to sleep.
+  %% @dive io ./handoff.fathom.mmd
+  %% @dive main ./loop.fathom.mmd
+  %% @dive fsync ../persistence/aof.fathom.mmd
+  %% @dive free ../keyspace/delete.fathom.mmd
+  %% @dive child ../persistence/rdb.fathom.mmd
+  %% @dive data ../keyspace
+  %% @info close These three threads always run. They are in
+  %%   [bio.c](https://github.com/redis/redis/blob/3e14ddad96/src/bio.c).

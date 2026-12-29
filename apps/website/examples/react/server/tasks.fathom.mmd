@@ -1,0 +1,47 @@
+classDiagram
+  direction LR
+  class Request {
+    pingedTasks
+    pendingRootTasks
+    allPendingTasks
+    completedBoundaries
+  }
+  class Task {
+    node
+    context
+    keyPath
+    thenableState
+  }
+  class Segment {
+    status
+    chunks
+    children
+  }
+  class SuspenseBoundary {
+    status
+    pendingTasks
+    completedSegments
+    byteSize
+  }
+  Request --> "many" Task : runs
+  Request --> "many" SuspenseBoundary : sends
+  Task --> Segment : writes to
+  Task --> SuspenseBoundary : blocks
+  Segment --> "many" Segment : children
+  SuspenseBoundary --> "many" Segment : content
+
+  %% @title Tasks, segments and boundaries
+  %% @note A boundary is complete when no task is left that writes into it.
+  %%   `byteSize` decides whether the content is sent in place or separately.
+  %% @dive SuspenseBoundary ./reveal.fathom.mmd
+  %% @info Request One per call to `renderToPipeableStream`. When `pendingRootTasks` reaches zero the shell is
+  %%   done. When `allPendingTasks` does, the whole page is. See
+  %%   [ReactFizzServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFizzServer.js).
+  %% @info Task A place in the tree where rendering can start: the node, plus the context around it. That is
+  %%   all that is needed to go on from there later.
+  %%   .
+  %%   When a component suspends, a new task is made for it and the current one carries on with its siblings. The
+  %%   promise puts the new task into `pingedTasks`.
+  %% @info Segment Strings of HTML that belong together. A task that suspended leaves an empty child
+  %%   segment behind, with its position. Segments can finish in any order and still
+  %%   end up in the right place.

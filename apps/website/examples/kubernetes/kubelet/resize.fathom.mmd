@@ -1,0 +1,37 @@
+flowchart LR
+  want[("Desired<br/>spec, changed<br/>through resize")]
+  fits{"Can this<br/>node do it?"}
+  defer["Deferred<br/>try again later"]
+    room["Scheduler may remove<br/>pods of lower priority"]
+  never["Infeasible<br/>not supported here"]
+  alloc[("Allocated<br/>saved on the node")]
+  policy{"Resize policy"}
+  update["UpdateContainerResources<br/>changes the cgroup"]
+  restart["Restart the<br/>container"]
+  actual[("Actual<br/>status")]
+
+  want --> fits
+  fits -- "not now" --> defer
+  fits -- "never" --> never
+  fits -- "yes" --> alloc --> policy
+  policy -- "NotRequired" --> update --> actual
+  policy -- "RestartContainer" --> restart --> actual
+  defer -.-> fits
+  defer --> room -.-> fits
+
+  %% @title Resizing a running pod
+    %% @dive room ../scheduler/preemption.fathom.mmd
+  %% @dive update ./resources.fathom.mmd
+  %% @info want Only CPU, memory and the size limit of memory-backed volumes can be changed, and the QoS
+  %%   class has to stay the same.
+  %% @info defer Shown in the condition `PodResizePending`. The scheduler already counts the larger
+  %%   request, so the
+  %%   room is not given to another Pod. A request larger than the whole node is deferred too.
+  %% @info never This Pod cannot be resized on this node, for example a Guaranteed Pod that has CPUs of
+  %%   its own. It is
+  %%   also the answer on Windows nodes, which cannot resize a Pod in place at all.
+  %% @info alloc What the kubelet has agreed to. It is written to a file, so a restarted kubelet does not
+  %%   change its mind. See
+  %%   [allocation_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/allocation/allocation_manager.go).
+  %% @info policy Set for each resource of each container. Many programs read their memory limit once when they
+  %%   start, and need the restart to use more.

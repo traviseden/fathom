@@ -1,0 +1,34 @@
+flowchart LR
+  conn(["TCP connection<br/>or UDP session"])
+  accept["Checks<br/>limit_conn, access"]
+  ssl["TLS handshake<br/>if listen has ssl"]
+  preread["Preread<br/>peek at first bytes"]
+  content{"Content"}
+  proxy["proxy_pass"]
+  pass["pass<br/>to another listener"]
+  ret["return<br/>send text, close"]
+  log["Log"]
+  mail["Mail proxy<br/>its own module type"]
+
+  conn --> accept --> ssl --> preread --> content
+  content --> proxy & pass & ret
+  proxy & ret --> log
+  conn -. "in a mail block" .-> mail
+
+  %% @title Stream and mail
+  %% @note The same workers and event loop can also carry plain TCP and UDP, or act
+  %%   as a mail proxy.
+  %%   .
+  %%   `pass` hands the connection to another listening port of the same nginx,
+  %%   for example one in the `http` block. No second connection is made. See
+  %%   [ngx_stream_pass_module.c](https://github.com/nginx/nginx/blob/410864a114/src/stream/ngx_stream_pass_module.c).
+  %% @dive proxy ./proxy.fathom.mmd
+  %% @dive mail ./mail.fathom.mmd
+  %% @dive pass ../event/accept.fathom.mmd
+  %% @info conn The `stream` block works like `http`, with phases, variables and upstream blocks, but
+  %%   for connections whose protocol nginx does not read. It is built only on request, as is
+  %%   `mail`.
+  %% @info preread `ssl_preread` reads the server name from a TLS client's first message without
+  %%   decrypting anything. A `map` can then choose the upstream server by name.
+  %% @info accept Phases run in a fixed order, as they do for HTTP. See
+  %%   [ngx_stream.h](https://github.com/nginx/nginx/blob/410864a114/src/stream/ngx_stream.h).

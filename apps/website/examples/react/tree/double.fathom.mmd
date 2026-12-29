@@ -1,0 +1,36 @@
+flowchart LR
+  root["FiberRoot"]
+  subgraph current["Current tree"]
+    c1["Root fiber"]
+    c2["Header"]
+    c3["Counter<br/>count: 0"]
+    c1 --> c2
+    c1 --> c3
+  end
+  subgraph wip["Work in progress"]
+    w1["Root fiber"]
+    w2["Header"]
+    w3["Counter<br/>count: 1"]
+    w1 --> w2
+    w1 --> w3
+  end
+  kids["Everything<br/>in Header"]
+
+  root -- "current" --> c1
+  root -. "after the commit" .-> w1
+  c2 --> kids
+  w2 -- "shared" --> kids
+
+  %% @title Current and work in progress
+  %% @info root `root.current` says which tree is on the screen. The commit phase swaps it with
+  %%   one assignment.
+  %% @info c1 The current tree is not used for drafts. If a render is thrown away because
+  %%   something more urgent arrived, the screen still matches this tree.
+  %% @info w1 `createWorkInProgress` makes the second copy, or reuses the fiber left over from
+  %%   an earlier render. A fiber has at most two versions. They point to
+  %%   each other with `alternate`, which is not drawn here. See
+  %%   [ReactFiber.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiber.js).
+  %% @info w3 The component is called with this copy, and its new state is stored here.
+  %% @info kids Header has no work, but Counter next to it does. React clones all the children of a
+  %%   fiber together, so Header is cloned too. What is below it is not visited, and both copies
+  %%   of Header point to the same children.

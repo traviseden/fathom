@@ -1,0 +1,66 @@
+classDiagram
+  class Object {
+    ObjectID _instance_id
+    ScriptInstance script_instance
+    signal_map
+    callp(method, args)
+    emit_signalp(name, args)
+  }
+  class RefCounted {
+    SafeRefCount refcount
+    reference()
+    unreference()
+  }
+  class Resource {
+    String path_cache
+  }
+  class Node {
+    queue_free()
+  }
+  class ScriptInstance {
+    get(), set()
+    callp(method, args)
+  }
+  class ClassDB {
+    instantiate(class)
+    bind_method()
+  }
+  class MethodBind {
+    call()
+    validated_call()
+    ptrcall()
+  }
+  class Variant {
+    Type type
+    _data
+  }
+
+  Object <|-- RefCounted
+  RefCounted <|-- Resource
+  Object <|-- Node
+  Object --> ScriptInstance : has one if scripted
+  ClassDB --> Object : creates by name
+  ClassDB --> MethodBind : holds by name
+  MethodBind ..> Variant : takes and returns
+
+  %% @title Objects and values
+  %% @note `Object` is the base of everything with a class name, methods, properties
+  %%   and signals. An `Object` is not freed for you.
+  %%   .
+  %%   The instance id is not a pointer. It is a slot in a table plus a check
+  %%   value, so looking up the id of a freed object gives null and not a crash.
+  %%   .
+  %%   A `Variant` is one value of any type a script can hold. It takes 24 bytes
+  %%   in a normal build. Larger values, such as a `Transform3D`, are stored
+  %%   elsewhere and pointed to.
+  %% @dive ScriptInstance ../scripting
+  %% @dive Resource ../resources
+  %% @dive Node ../scene/life.fathom.mmd
+  %% @dive Object ./call.fathom.mmd
+  %% @dive RefCounted ./ids.fathom.mmd
+  %% @dive MethodBind ./call.fathom.mmd
+  %% @dive Variant ./variant.fathom.mmd
+  %% @info ClassDB Knows every class by name. Scripts, the editor, scene files and extensions
+  %%   all go through it, so a class registered here is available to all of them, unless it is marked as
+  %%   internal. See
+  %%   [class_db.h](https://github.com/godotengine/godot/blob/b729a56c89/core/object/class_db.h).

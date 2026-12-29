@@ -1,0 +1,44 @@
+flowchart TB
+  subgraph settle["Find the settings"]
+    direction LR
+    post["Post-read<br/>realip"] --> srewrite["Server rewrite<br/>rewrite, return, set"]
+    srewrite --> find["Find config<br/>choose the location"] --> rewrite["Rewrite<br/>in the location"]
+    rewrite -- "URI changed" --> find
+  end
+  subgraph check["Check it"]
+    direction LR
+    preaccess["Preaccess<br/>limit_req, limit_conn"] --> access["Access<br/>allow, auth_basic,<br/>auth_request"]
+    access --> precontent["Precontent<br/>try_files, mirror"]
+  end
+  subgraph answer["Answer it"]
+    direction LR
+    handler["Content: location's handler<br/>such as proxy_pass"] --> log["Log<br/>access_log"]
+    files["Or, if it has none:<br/>index, autoindex, static"] --> log
+  end
+  settle --> check --> answer
+
+  %% @title The request phases
+  %% @note HTTP/1, HTTP/2 and HTTP/3 all fill in the same `ngx_http_request_t` and
+  %%   end up here, in `ngx_http_process_request()`. See
+  %%   [ngx_http_request.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_request.c).
+  %%   .
+  %%   After the rewrite phase of a location, a step called post-rewrite sends
+  %%   the request back if the URI changed. Ten such jumps are allowed before
+  %%   nginx answers with a 500.
+  %%   .
+  %%   A location can have one handler, such as `proxy_pass`, that takes over the
+  %%   whole content phase.
+  %% @dive find ./location.fathom.mmd
+  %% @dive srewrite ./rewrite.fathom.mmd
+  %% @dive rewrite ./rewrite.fathom.mmd
+  %% @dive handler ../upstream
+  %% @dive files ./static.fathom.mmd
+  %% @dive log ./log.fathom.mmd
+  %% @dive access ./access.fathom.mmd
+  %% @dive preaccess ./limit.fathom.mmd
+  %% @info post A phase is a list of module functions. Their return value says whether to go on
+  %%   to the next function, skip to the next phase, wait for an event, or finish. All the
+  %%   lists are flattened into one array when the configuration loads. See
+  %%   [ngx_http.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http.c).
+  %% @info precontent `try_files` may point the request at another file, or jump to a different
+  %%   location.

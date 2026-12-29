@@ -1,0 +1,33 @@
+flowchart TD
+  obj["Object<br/>a node with a script"]
+  si["ScriptInstance<br/>the object's script side"]
+  gd["GDScript<br/>built in"]
+  cs["C#<br/>.NET builds"]
+  other["Languages added<br/>by extensions"]
+  gdvm["GDScript VM"]
+  dotnet["The .NET runtime"]
+  api["Engine classes<br/>through ClassDB"]
+  ext["GDExtension<br/>C++, Rust and others"]
+
+  obj -- "callp(), get(), set()" --> si
+  si --> gd & cs & other
+  gd --> gdvm
+  cs --> dotnet
+  gdvm & dotnet -- "call" --> api
+  ext -- "adds classes to" --> api
+  ext -.-> other
+
+  %% @title Scripting
+  %% @note GDExtension is not a script language. An extension adds real classes to
+  %%   the engine, which every language can then use.
+  %% @dive gd ./gdscript.fathom.mmd
+  %% @dive cs ./csharp.fathom.mmd
+  %% @dive gdvm ./vm.fathom.mmd
+  %% @dive ext ./extension.fathom.mmd
+  %% @dive api ../core
+  %% @dive obj ../core
+  %% @info si The interface each language implements. When the engine calls `_process()` on a
+  %%   node it does not know which language answers. See
+  %%   [script_instance.h](https://github.com/godotengine/godot/blob/b729a56c89/core/object/script_instance.h).
+  %% @info other `ScriptLanguageExtension` lets an extension register a language that the editor
+  %%   treats like GDScript.

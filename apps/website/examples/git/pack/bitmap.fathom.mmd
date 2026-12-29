@@ -1,0 +1,36 @@
+flowchart LR
+  request(["Wants and haves"])
+  has{"Commit has<br/>a bitmap?"}
+  read["Read its bits,<br/>one per object"]
+  walk["Walk back until a<br/>commit with a bitmap"]
+  combine["OR into one set for<br/>wants, one for haves"]
+  subtract["Wants<br/>AND NOT haves"]
+  copy["Copy ranges straight<br/>from the pack"]
+  rest["Pack the<br/>other objects"]
+
+  request --> has
+  has -- yes --> read --> combine
+  has -- no --> walk --> combine
+  combine --> subtract
+  subtract --> copy
+  subtract --> rest
+
+  %% @title Counting with bitmaps
+  %% @note For each selected commit, a bitmap has one bit for each object the commit
+  %%   can reach. A server can work out what a clone needs without walking
+  %%   through every tree.
+  %%   .
+  %%   Commits made since the bitmaps were written are the usual case. They are
+  %%   few, so the walk is short.
+  %% @dive walk ../walk/walk.fathom.mmd
+  %% @dive rest ./delta.fathom.mmd
+  %% @info read Bit N stands for object N of the pack or multi-pack-index. One bitmap covers all that the
+  %%   commit can reach, including trees and blobs.
+  %% @info has Only some commits have one. They are close together among recent
+  %%   commits and further apart in older history. See
+  %%   [pack-bitmap-write.c](https://github.com/git/git/blob/b8df996a24/pack-bitmap-write.c).
+  %% @info subtract The objects to send. Without bitmaps, the server has to open the trees
+  %%   of the wanted commits to find them. See
+  %%   [pack-bitmap.c](https://github.com/git/git/blob/b8df996a24/pack-bitmap.c).
+  %% @info copy Parts of the pack in which everything is wanted can be sent without looking at each
+  %%   object. A full clone benefits most.

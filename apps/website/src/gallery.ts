@@ -1,3 +1,12 @@
+import curl from "../examples/curl/example.ts"
+import git from "../examples/git/example.ts"
+import godot from "../examples/godot/example.ts"
+import kubernetes from "../examples/kubernetes/example.ts"
+import nginx from "../examples/nginx/example.ts"
+import node from "../examples/node/example.ts"
+import react from "../examples/react/example.ts"
+import redis from "../examples/redis/example.ts"
+import sqlite from "../examples/sqlite/example.ts"
 import { REPO } from "./names.ts"
 
 export interface Example {
@@ -20,23 +29,15 @@ export interface Example {
 
 /** The diagrams on /examples/. To add one, see "Add an example" in the README. */
 export const GALLERY = {
-  sqlite: {
-    name: "SQLite",
-    summary:
-      "How the database engine works, from the C API to the bytes in the file. Follow an SQL statement down through the compiler, the virtual machine, the b-tree and the pager. Notes link to the source they describe.",
-    tagline: "SQLite 3.56.0, from the C API to the bytes in the file.",
-    href: "examples/sqlite/",
-    root: "apps/website/examples/sqlite/fathom.mmd",
-    source: { label: "SQLite source", href: "https://github.com/sqlite/sqlite/tree/932afe8238" },
-    reviewed: false,
-    starts: [
-      { label: "How the query planner picks a plan", trail: "compiler/planner" },
-      { label: "The bytecode of a simple SELECT", trail: "vdbe/program" },
-      { label: "What happens at COMMIT", trail: "pager/journal" },
-      { label: "How WAL lets readers and a writer overlap", trail: "pager/wal" },
-      { label: "What is inside a database page", trail: "file/table" },
-    ],
-  },
+  sqlite,
+  git,
+  redis,
+  nginx,
+  curl,
+  node,
+  react,
+  kubernetes,
+  godot,
   fathom: {
     name: "Fathom",
     summary: "This project, described by the diagrams that sit beside its code.",

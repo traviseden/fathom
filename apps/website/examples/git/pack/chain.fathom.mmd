@@ -1,0 +1,32 @@
+flowchart LR
+  offset(["Pack and offset"])
+  cache{"In the delta<br/>base cache?"}
+  header["Read the<br/>entry header"]
+  isdelta{"Delta?"}
+  push["Remember this delta,<br/>go to its base"]
+  inflate["Decompress<br/>the base"]
+  apply["Apply the deltas,<br/>last remembered first"]
+  object(["Object content"])
+
+  offset --> cache
+  cache -- yes --> apply
+  cache -- no --> header --> isdelta
+  isdelta -- yes --> push --> cache
+  isdelta -- no --> inflate --> apply --> object
+
+  %% @title Rebuilding an object from deltas
+  %% @note The second pass of receiving a pack goes from a base to the deltas made
+  %%   from it, so a base shared by many is rebuilt once while it stays in the
+  %%   cache. Several threads do this together.
+  %% @info header A type and a size. There are two types of delta. One gives its base as a
+  %%   distance back in the same pack, and the other gives the base's id.
+  %% @info push A base can be a delta itself, so this repeats until it reaches a whole
+  %%   object. An explicit stack is used instead of recursion.
+  %% @info cache Objects near each other in history tend to share bases, so each base that is
+  %%   rebuilt is kept for a while.
+  %% @info apply A delta has two kinds of instruction: copy a range from the base, or insert
+  %%   new bytes. With no deltas remembered, the base is the answer.
+  %%   .
+  %%   See `unpack_entry()` in
+  %%   [packfile.c](https://github.com/git/git/blob/b8df996a24/packfile.c) and
+  %%   [patch-delta.c](https://github.com/git/git/blob/b8df996a24/patch-delta.c).

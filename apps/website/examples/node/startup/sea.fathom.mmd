@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph build["node --build-sea config.json"]
+    direction TB
+    script["Your script, bundled<br/>and other files"]
+    blob["Pack them<br/>into one blob"]
+    inject["Add it to a copy<br/>of the node binary"]
+    script --> blob --> inject
+  end
+  app[("One program<br/>node and your script")]
+  subgraph run["When it starts"]
+    direction TB
+    find["Find the blob in<br/>its own file"]
+    boot["Start as usual"]
+    embedding["main/embedding<br/>compile the script"]
+    code(["Your code runs"])
+    find --> boot --> embedding --> code
+  end
+
+  build --> app --> run
+
+  %% @title A program in one file
+  %% @dive boot ./snapshot.fathom.mmd
+  %% @info script By default `require()` in this script only finds built-in modules, so a bundler has to join your files into one first. With `useVfs`, the files you add
+  %%   appear as a read-only file system, and `require()` can load from it.
+  %% @info blob Can also hold V8's code cache, or a startup snapshot in place of the script. Both make starting faster, and both only work on the platform they were made on.
+  %% @info inject As a note in an ELF file, a segment in a Mach-O file or a resource in a Windows program. A marker in the binary is changed as well, which tells Node at startup that there
+  %%   is something to look for. See
+  %%   [node_sea_bin.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_sea_bin.cc).
+  %% @info app Contains all of Node, so it is large, but it runs where Node is not installed. On macOS it has to be signed again.
+  %% @info embedding It takes the place of the usual main script. Command line arguments go to your code and not to Node, unless you set `execArgvExtension` to `cli`. See
+  %%   [embedding.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/main/embedding.js).

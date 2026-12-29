@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant job as Ahead of time
+  participant fizz as Fizz
+  participant store as Storage
+  participant req as At request time
+  participant browser as Browser
+
+  job->>fizz: prerender(app, { signal })
+  fizz->>fizz: render what is ready in time
+  job->>fizz: abort the signal
+  fizz-->>job: prelude and postponed
+  job->>store: save both
+  browser->>req: request
+  req->>browser: prelude, the static HTML
+  req->>fizz: resume(app, postponed)
+  fizz->>fizz: go to the holes and render only those
+  fizz-->>browser: the rest of the HTML
+
+  %% @title Prerender and resume
+  %% @note On resume, components on the way to a hole are called again, but their
+  %%   HTML is not sent a second time. So the tree has to be the same as before.
+  %%   See `resumeRequest` in
+  %%   [ReactFizzServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFizzServer.js).
+  %% @dive fizz ./tasks.fathom.mmd
+  %% @info job `prerender` waits for all data by default, which gives a complete static page. Aborting
+  %%   it says that the
+  %%   rest should wait for a request. See
+  %%   [ReactDOMFizzStaticEdge.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom/src/server/ReactDOMFizzStaticEdge.js).
+  %% @info store `postponed` is a plain object that can be saved as JSON. It holds the paths, made of
+  %%   component names, keys and positions, to the places that are missing. If nothing is missing it is null.

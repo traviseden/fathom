@@ -1,0 +1,35 @@
+flowchart LR
+  hello(["A client comes back"])
+  has{"What does<br/>it bring?"}
+  ticket["Session ticket"]
+  id["Session ID"]
+  keys["Ticket keys"]
+  zone[("ssl_session_cache<br/>shared:...")]
+  resume(["Resume<br/>skip the certificate"])
+  full(["Full handshake"])
+
+  hello --> has
+  has -- "a ticket" --> ticket
+  has -- "an ID" --> id
+  has -- neither --> full
+  ticket -- "decrypt it" --> keys
+  id -- "look it up" --> zone
+  keys -- "key is known" --> resume
+  keys -- "key is not known" --> full
+  zone -- found --> resume
+  zone -- "not found" --> full
+  keys <-. "shared by workers" .-> zone
+
+  %% @title Resuming a TLS session
+  %% @note Sessions are stored in shared memory, so a client can come back to any
+  %%   worker. They last `ssl_session_timeout`, 5 minutes by default.
+  %% @dive zone ../memory/shared.fathom.mmd
+  %% @info ticket The session itself, encrypted by the server and kept by the client. nginx stores
+  %%   nothing for each client. `ssl_session_tickets` is on by default.
+  %% @info id The server keeps the session and the client holds only its number. Without a
+  %%   shared or built-in cache, nginx stores no sessions, so this path always ends in a full
+  %%   handshake. That is the default.
+  %% @info keys With a shared zone, the workers use the same keys and replace them as time passes. A
+  %%   previous key is kept until the tickets made with it have expired. Keys can
+  %%   also be read from files with `ssl_session_ticket_key`. See
+  %%   [ngx_event_openssl.c](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event_openssl.c).

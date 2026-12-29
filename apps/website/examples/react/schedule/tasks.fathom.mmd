@@ -1,0 +1,33 @@
+flowchart LR
+  start["scheduleCallback()"]
+  timers[("Timer queue<br/>by start time")]
+  tasks[("Task queue<br/>by expiration time")]
+  message["Message to itself<br/>through a<br/>MessageChannel"]
+  work["Run tasks for<br/>about 5 ms"]
+  browser(["Browser handles<br/>input and paints"])
+
+  start -- "with a delay" --> timers
+  start -- "no delay" --> tasks
+  timers -- "time has come" --> tasks
+  tasks --> message --> work
+  work -- "time is up" --> browser
+  browser -- "next message" --> work
+
+  %% @title Scheduler package
+  %% @note Once the current event handler has finished, a microtask picks the most
+  %%   urgent lanes for each root. It replaces a task that no longer has the
+  %%   right priority.
+  %% @info start A small package of its own that does not know about React components. All of it is
+  %%   in
+  %%   [Scheduler.js](https://github.com/react/react/blob/599f5cd016/packages/scheduler/src/forks/Scheduler.js).
+  %% @info tasks A min heap. Expiration time is the start time plus a timeout set by priority: 250 ms for
+  %%   user blocking, 5 seconds for normal and 10 seconds for low. Urgent tasks sort
+  %%   first, but new tasks cannot keep an old one waiting forever.
+  %% @info message A message event is a new browser task. `setTimeout` would work too, but browsers
+  %%   make nested timers wait at least 4 ms. In Node, `setImmediate` is used.
+  %% @info work A task can return a function to say it is not finished. The
+  %%   function takes the task's place in the queue, which is how a sliced render continues.
+  %%   .
+  %%   `shouldYieldToHost` says when the time is up. It is only asked between pieces of work, so a slow
+  %%   one runs over. React's work loop asks it between fibers too. A task
+  %%   past its expiration time is started even then.

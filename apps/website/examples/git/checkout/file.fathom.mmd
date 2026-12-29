@@ -1,0 +1,31 @@
+flowchart LR
+  entry(["Index entry"])
+  read["Read the blob"]
+  eol["Expand $Id$,<br/>then LF to CRLF"]
+  encode["To the working<br/>tree encoding"]
+  smudge["Smudge filter"]
+  remove["Remove the<br/>old file"]
+  write["Create the<br/>new file"]
+  stat["Store its stat data<br/>in the entry"]
+
+  entry --> remove --> read --> eol --> encode --> smudge
+  smudge --> write --> stat
+
+  %% @title Writing one file
+  %% @note A file that is the same in both commits is not rewritten. That keeps its
+  %%   timestamp, and any changes you have made to it come along to the new
+  %%   branch.
+  %%   .
+  %%   The `stat` data of the new file goes into the index. That is why `git
+  %%   status` right after a checkout can skip reading most files. Those written
+  %%   in the same second as the index may be read again.
+  %% @dive read ../odb/read.fathom.mmd
+  %% @dive stat ../index/changed.fathom.mmd
+  %% @dive eol ../index/convert.fathom.mmd
+  %% @info smudge A program named in the config, which turns stored content into what you
+  %%   want on disk. Git LFS is such a filter. See
+  %%   [convert.c](https://github.com/git/git/blob/b8df996a24/convert.c).
+  %% @info remove Creating a new file is the easy way to get the right permissions.
+  %% @info write Files are written one by one by default. `checkout.workers` spreads the
+  %%   work over several processes. See `write_entry()` in
+  %%   [entry.c](https://github.com/git/git/blob/b8df996a24/entry.c).

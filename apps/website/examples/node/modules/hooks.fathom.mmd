@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant loader as Loader
+  participant last as Hook B<br/>registered last
+  participant first as Hook A<br/>registered first
+  participant default as Default step
+
+  loader->>last: load(url, context, nextLoad)
+  last->>first: nextLoad(url)
+  first->>default: nextLoad(url)
+  default->>default: read the file
+  default-->>first: source and format
+  first-->>last: changed source
+  last-->>loader: changed again
+  Note over loader,default: Resolve hooks form a chain of their own, run before this one
+  loader->>last: another url
+  last-->>loader: source, shortCircuit: true
+
+  %% @title Module hooks
+  %% @info loader Both `require()` and `import` go through these chains, so one hook covers both. Hooks are
+  %%   synchronous and run on the thread that loads the module. The chain is built in
+  %%   [customization_hooks.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/customization_hooks.js).
+  %% @info last Added with `module.registerHooks({ resolve, load })`. The newest hook runs first and sees
+  %%   the result of the others last.
+  %%   .
+  %%   A hook has to call the next one or return `shortCircuit: true`. Forgetting both is an error, so
+  %%   that a chain is not cut off by accident.
+  %% @info default For `resolve`, the normal search for a file. For `load`, reading it from disk. Type stripping
+  %%   comes after this chain, so a hook sees the TypeScript source.

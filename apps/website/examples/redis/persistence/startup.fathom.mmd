@@ -1,0 +1,35 @@
+flowchart LR
+  config["Read the<br/>configuration"]
+  init["initServer()<br/>tables, event loop"]
+  modules["Load modules,<br/>then ACL users"]
+  listen["Open ports,<br/>start threads"]
+  aof{"appendonly?"}
+  replay["Load base file,<br/>replay the rest"]
+  rdb["Load dump.rdb"]
+  loop(["aeMain()<br/>serve clients"])
+
+  config --> init --> modules --> listen --> aof
+  aof -- yes --> replay --> loop
+  aof -- no --> rdb --> loop
+
+  %% @title Starting up
+  %% @note Modules are loaded before the data, since the files may hold values of
+  %%   types that a module defines. ACL rules may name commands from modules, so
+  %%   they come after.
+  %%   .
+  %%   A crash can cut the last command of the AOF short. By default the
+  %%   incomplete end of the last file is dropped and loading goes on. Damage in
+  %%   an earlier file stops the server.
+  %%   .
+  %%   Keys that have expired are dropped by a master while it loads a snapshot.
+  %%   A replica keeps them and waits for its master to delete them.
+  %% @dive replay ./rewrite.fathom.mmd
+  %% @dive rdb ./file.fathom.mmd
+  %% @dive loop ../command/loop.fathom.mmd
+  %% @dive modules ../modules
+  %% @info config The file first, then options from the command line, which win. Sentinel is
+  %%   started by the same program and takes a different way from here. See `main()` in
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c).
+  %% @info listen During loading, the server handles events now and then. A client can connect
+  %%   and call `INFO` to see the progress. Most commands get a `LOADING` error.
+  %% @info aof Unless `preload-file` names a file to load, which comes before both.

@@ -1,0 +1,30 @@
+flowchart LR
+  static["Name in proxy_pass<br/>or an upstream block"]
+  resolve["server ... resolve"]
+  variable["proxy_pass with<br/>a variable"]
+  system["Operating system's<br/>resolver"]
+  timer["Timer, set from<br/>the answer's TTL"]
+  resolver["nginx's own<br/>resolver"]
+  cached{"Answer<br/>still valid?"}
+  dns(["DNS server"])
+  peers["List of servers"]
+
+  static -- "once, at load" --> system --> peers
+  resolve --> timer --> resolver
+  variable -- "each request" --> resolver
+  resolver --> cached
+  cached -- yes --> peers
+  cached -- no --> dns --> peers
+
+  %% @title Turning names into addresses
+  %% @info static The common case, and a common surprise: if the address changes, nginx goes on using
+  %%   the old one until it is reloaded.
+  %% @info resolve Needs a `zone` for the upstream block and a `resolver`. The addresses are
+  %%   shared, and for each name one worker does the asking.
+  %% @info variable The name is only known when a request arrives. If it matches an upstream block,
+  %%   that is used. Otherwise it is looked up, and `resolver` must be set.
+  %% @info system Blocks the process while it waits, which does no harm before workers start serving with
+  %%   the new configuration.
+  %% @info resolver Sends DNS queries from the event loop, so a slow answer holds up only the requests
+  %%   that need it. Requests for the same name wait for one query. See
+  %%   [ngx_resolver.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_resolver.c).

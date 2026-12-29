@@ -1,0 +1,40 @@
+flowchart LR
+  record[("DNS HTTPS record")]
+  choose["Choose one or<br/>two attempts"]
+  first["First attempt<br/>HTTP/3 over QUIC"]
+  timer{"Failed, or no<br/>quick answer?"}
+  second["Second attempt<br/>TCP, then TLS"]
+  alpn{"Server picks<br/>by ALPN"}
+  h3(["HTTP/3"])
+  h2(["HTTP/2"])
+  h1(["HTTP/1.1"])
+
+  record -.-> choose
+  choose --> first
+  first -- "connects first" --> h3
+  first --> timer
+  timer -- yes --> second
+  second --> alpn
+  alpn --> h2 & h1
+
+  %% @title Racing HTTP versions
+  %% @note This happens only for `https:` URLs. The name lookup comes first, because
+  %%   it can also tell which versions the server offers. That needs a DNS HTTPS
+  %%   record, and builds with support for it, which is experimental and off by
+  %%   default.
+  %% @dive first ./eyeballs.fathom.mmd
+  %% @dive second ./setup.fathom.mmd
+  %% @dive record ../dns
+  %% @info choose What the server's DNS record offers counts first, then what an
+  %%   `Alt-Svc` header said earlier, then what the application asked for.
+  %%   .
+  %%   By default that is HTTP/1.1 and HTTP/2, and they share one attempt.
+  %%   HTTP/3 joins when it is asked for with `--http3`, or when the server is
+  %%   known to offer it. This picture shows that case.
+  %%   .
+  %%   See [cf-https-connect.c](https://github.com/curl/curl/blob/460c958455/lib/cf-https-connect.c).
+  %% @info timer The second attempt begins after 100 ms if nothing at all has come
+  %%   back, and otherwise after 200 ms. Some networks block UDP, and this keeps
+  %%   HTTP/3 from making them slow.
+  %% @info alpn During the TLS handshake curl lists the versions it can use and the
+  %%   server chooses one. This costs no extra round trip.

@@ -1,0 +1,29 @@
+flowchart LR
+  start(["git merge topic"])
+  base["Find the merge base<br/>of HEAD and topic"]
+  which{"Where is<br/>the base?"}
+  uptodate(["Already up to date"])
+  ff["Fast-forward<br/>move the branch"]
+  ort["Merge three trees<br/>ort strategy"]
+  clean{"Conflicts?"}
+  commit(["Merge commit<br/>with two parents"])
+  stop(["Stop, wait for<br/>git commit"])
+
+  start --> base --> which
+  which -- "at topic" --> uptodate
+  which -- "at HEAD" --> ff
+  which -- "older than both" --> ort --> clean
+  clean -- no --> commit
+  clean -- yes --> stop
+
+  %% @title git merge
+  %% @note The commits between the base and the tips are not replayed. Only three
+  %%   snapshots are compared: the base and the two tips.
+  %% @dive base ../walk/base.fathom.mmd
+  %% @dive ort ./ort.fathom.mmd
+  %% @dive commit ../objects
+  %% @dive stop ./conflict.fathom.mmd
+  %% @info which These cases need only the shape of the history. With no common commit at
+  %%   all, Git refuses unless `--allow-unrelated-histories` is given.
+  %% @info ff `HEAD` is an ancestor of `topic`, so there is nothing to combine. `--no-ff` makes a
+  %%   merge commit anyway.

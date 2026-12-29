@@ -1,0 +1,43 @@
+flowchart LR
+  branch(["refs/heads/main"])
+  tag["Annotated tag<br/>v1.0"]
+  commit["Commit<br/>author, message"]
+  parent["Parent commit"]
+  root["Tree<br/>top directory"]
+  sub["Tree<br/>src"]
+  readme["Blob<br/>README"]
+  main["Blob<br/>main.c"]
+  older["Tree<br/>older top directory"]
+
+  branch --> commit
+  tag -- "object" --> commit
+  commit -- "tree" --> root
+  commit -- "parent" --> parent
+  root -- "100644 README" --> readme
+  root -- "40000 src" --> sub
+  sub -- "100644 main.c" --> main
+  parent -- "tree" --> older
+  older -- "same id" --> sub
+
+  %% @title What a commit is made of
+  %% @note An id is a hash of the content. Here `src` did not change between the two
+  %%   commits, so both top directories hold the same id and the tree is stored
+  %%   once. Comparing them needs one comparison of ids, however large `src` is.
+  %%   .
+  %%   A blob is the bytes of a file and nothing else, with no name or mode.
+  %% @dive branch ../refs
+  %% @dive readme ../odb/write.fathom.mmd
+  %% @dive parent ../walk/walk.fathom.mmd
+  %% @dive sub ./submodule.fathom.mmd
+  %% @info commit Text with a `tree` line, a `parent` line for each parent, `author` and
+  %%   `committer` lines, and the message. A merge has two or more parents, and
+  %%   the first commit has none.
+  %%   .
+  %%   A commit records a whole snapshot. The changes shown by `git show` are worked
+  %%   out by comparing two trees. `parse_commit_buffer()` in
+  %%   [commit.c](https://github.com/git/git/blob/b8df996a24/commit.c) reads this format.
+  %% @info root One entry for each name in a directory: a mode, the name, and the id of a
+  %%   blob or another tree. File names are here and not in the blobs, so the
+  %%   same content under two names is one blob.
+  %% @info tag An object with its own message and an id for what it names. A lightweight tag
+  %%   has no such object: it is a ref that names the commit directly.

@@ -1,0 +1,39 @@
+flowchart LR
+  subgraph inputs["What is compared"]
+    trees["Two trees"]
+    staged["A tree and<br/>the index"]
+    unstaged["The index and<br/>the files"]
+  end
+  queue["Queue of file pairs<br/>changed paths only"]
+  renames["Match renames"]
+  pick["Keep pairs that<br/>match -S or -G"]
+  subgraph outputs["How it is printed"]
+    patch["Patch"]
+    stat["--stat"]
+    names["--name-status"]
+  end
+
+  trees & staged & unstaged --> queue
+  queue --> renames --> pick
+  pick --> patch & stat & names
+
+  %% @title git diff
+  %% @note Without options, `git diff` compares the index with the files. `git
+  %%   status` does the same to list changes not staged.
+  %%   .
+  %%   `git log -p` and `git show` use the same code. For each ordinary commit
+  %%   they compare it with its parent. For a merge, `git show` prints a combined
+  %%   diff and `git log -p` prints none by default.
+  %% @dive trees ./trees.fathom.mmd
+  %% @dive unstaged ../index/changed.fathom.mmd
+  %% @dive renames ../merge/renames.fathom.mmd
+  %% @dive patch ./lines.fathom.mmd
+  %% @info staged What `git diff --cached` does.
+  %% @info queue Every comparison produces the same kind of list, so the later steps do not
+  %%   depend on where the pairs came from. The steps are run by `diffcore_std()` in
+  %%   [diff.c](https://github.com/git/git/blob/b8df996a24/diff.c).
+  %% @info pick `-S` keeps files in which the number of occurrences of a text changed. `-G` keeps files
+  %%   with an added or removed line that matches a pattern. See
+  %%   [diffcore-pickaxe.c](https://github.com/git/git/blob/b8df996a24/diffcore-pickaxe.c).
+  %% @info names Needs only paths and ids. Between two trees, no file content has to be read unless inexact
+  %%   renames, `-S` or `-G` need it.

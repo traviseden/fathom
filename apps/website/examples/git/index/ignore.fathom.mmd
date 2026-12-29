@@ -1,0 +1,33 @@
+flowchart LR
+  path(["Untracked path<br/>src/out/a.o"])
+  parent{"Is a directory<br/>above it ignored?"}
+  dirs[".gitignore files,<br/>deepest first"]
+  other[".git/info/exclude, then<br/>core.excludesFile"]
+  kind{"Does the pattern<br/>start with !"}
+  ignored(["Ignored"])
+  shown(["Untracked"])
+
+  path --> parent
+  parent -- yes --> ignored
+  parent -- no --> dirs
+  dirs -- "no match" --> other
+  other -- "no match" --> shown
+  dirs & other -- "match" --> kind
+  kind -- no --> ignored
+  kind -- yes --> shown
+
+  %% @title Is this file ignored?
+  %% @note Git reads `.gitignore` files on its way down the directories. See
+  %%   [dir.c](https://github.com/git/git/blob/b8df996a24/dir.c).
+  %% @info path Tracked files are not checked. Adding a pattern does not affect a file that is in
+  %%   the index already.
+  %% @info parent Git does not look inside an ignored directory. A pattern such as `!src/out/keep`
+  %%   has no effect if `src/out` itself is ignored.
+  %% @info dirs The first file with a match decides, and within one file the last
+  %%   matching pattern. A later line can therefore make an exception to an earlier one. See
+  %%   `last_matching_pattern_from_lists()` in
+  %%   [dir.c](https://github.com/git/git/blob/b8df996a24/dir.c).
+  %%   .
+  %%   Patterns given on the command line, where a command accepts them, come before all these files.
+  %% @info other The first is for one repository and is not committed. The second holds your own patterns for
+  %%   every repository, and by default it is `~/.config/git/ignore`.

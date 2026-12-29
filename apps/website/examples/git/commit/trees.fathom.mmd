@@ -1,0 +1,31 @@
+flowchart TD
+  start(["Directory, from the top"])
+  valid{"Saved tree id<br/>still valid?"}
+  reuse(["Use that id"])
+  subs["Do the same for<br/>each subdirectory"]
+  build["List mode, name and id<br/>of every entry"]
+  write["Write a tree object"]
+  save["Save its id<br/>in the index"]
+  commit(["Commit object<br/>names the top tree"])
+
+  start --> valid
+  valid -- yes --> reuse
+  valid -- no --> subs --> build --> write --> save
+  save -- "top directory" --> commit
+  save -- "subdirectory" --> build
+
+  %% @title From index to trees
+  %% @note The index keeps the ids of trees that match a range of its entries.
+  %%   Changing an entry invalidates the directories above it and leaves the
+  %%   others.
+  %% @dive write ../odb/write.fathom.mmd
+  %% @dive commit ../objects
+  %% @info start The index is a flat list of paths. This step turns it into one tree for
+  %%   each directory. See `update_one()` in
+  %%   [cache-tree.c](https://github.com/git/git/blob/b8df996a24/cache-tree.c).
+  %% @info valid Adding a file invalidates only the directories above it. After changing
+  %%   `src/ui/button.c`, new trees are needed for `src/ui`, `src` and the
+  %%   top, however many other directories there are.
+  %% @info subs A tree contains the ids of its subtrees, so those have to be known first.
+  %% @info save The next commit starts from these ids, and `git status` uses them to skip
+  %%   directories that match `HEAD`.

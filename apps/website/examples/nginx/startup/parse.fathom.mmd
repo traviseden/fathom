@@ -1,0 +1,31 @@
+flowchart LR
+  token["Read words up to<br/>a semicolon or brace"]
+  find{"Does a module<br/>know this name?"}
+  context{"Legal here, and with<br/>these arguments?"}
+  set["Call the directive's<br/>set() function"]
+  simple["Store a value in the<br/>module's struct"]
+  block["Block handler<br/>such as http or server"]
+  merge["Merge the levels"]
+  error(["Report file and line,<br/>stop"])
+
+  token --> find -- yes --> context -- yes --> set
+  set --> simple -- "next directive" --> token
+  set --> block -- "parses its contents" --> token
+  block -- "after http" --> merge
+  find & context -- no --> error
+
+  %% @title Parsing the configuration
+  %% @note A module that has directives lists them in a table of `ngx_command_t`. The
+  %%   parser goes through the modules in order and compares names.
+  %% @dive merge ./merge.fathom.mmd
+  %% @dive find ../modules
+  %% @info token `ngx_conf_read_token()` handles quotes, escapes and comments. It knows nothing
+  %%   about what directives mean. See
+  %%   [ngx_conf_file.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_conf_file.c).
+  %% @info context Each entry has bits for the blocks it may appear in, and for the
+  %%   number of arguments it takes. The parser keeps the
+  %%   current block type and module type in `ngx_conf_t`.
+  %% @info set Many directives share ready-made functions, such as `ngx_conf_set_flag_slot()`
+  %%   for on and off, or `ngx_conf_set_size_slot()` for sizes.
+  %% @info block The handler creates the configuration structs for the new level, changes the
+  %%   context, and calls `ngx_conf_parse()` again to read up to the closing brace.

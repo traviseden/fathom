@@ -1,0 +1,30 @@
+flowchart LR
+  callback(["pbkdf2(..., callback)"])
+  subtle(["crypto.subtle<br/>.deriveBits()"])
+  sync(["pbkdf2Sync()"])
+  update(["hash.update(data)"])
+  job["Create a job<br/>copy the inputs"]
+  pool["Compute on<br/>the thread pool"]
+  main["Compute on<br/>the main thread"]
+  done["Call ondone()"]
+  settle["Settle the promise<br/>from C++"]
+  value(["Return the result"])
+
+  callback & subtle --> job --> pool
+  sync --> main
+  update --> main
+  pool --> done & settle
+  main --> value
+
+  %% @title Where crypto runs
+  %% @note Hashing a password is made to be slow. With four of these running, the
+  %%   default pool is full, and file reads wait too.
+  %% @dive pool ../loop/threadpool.fathom.mmd
+  %% @dive done ../loop/ticks.fathom.mmd
+  %% @info job One class template, `CryptoJob`, serves key derivation, key generation, signing and random bytes. A mode says how the result comes back:
+  %%   as a return value, a callback or a promise. See
+  %%   [crypto_util.h](https://github.com/nodejs/node/blob/56d3b8863d/src/crypto/crypto_util.h).
+  %%   .
+  %%   The inputs are copied because your code could change a buffer while another thread reads it.
+  %% @info main Nothing else in this thread runs until it is done. `createHash()`, `createCipheriv()` and calls such as `randomBytes(16)` without a callback
+  %%   always work this way. That is fine for small inputs.

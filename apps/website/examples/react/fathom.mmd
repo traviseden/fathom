@@ -1,0 +1,45 @@
+flowchart TD
+  compiler["React Compiler<br/>at build time"]
+  app(["Your components"])
+  elements["Elements and fibers<br/>the tree in memory"]
+  hooks["Hooks<br/>state and effects"]
+  schedule["Scheduling<br/>which update, and when"]
+  render["Render phase<br/>work out what changed"]
+  suspense["Suspense<br/>and errors"]
+  commit["Commit phase<br/>apply the changes"]
+  dom["React DOM"]
+  server["Server rendering<br/>HTML"]
+  flight["Server Components<br/>a stream of rows"]
+  packages["How the packages<br/>fit together"]
+
+  compiler -- "adds memoization" --> app
+  app -- "JSX" --> elements
+  app -- "useState, useEffect" --> hooks
+  hooks -- "an update" --> schedule
+  elements & schedule --> render
+  render <-- "something threw" --> suspense
+  render --> commit
+  commit --> dom
+  flight --> server
+  server -- "hydrated by" --> dom
+  packages ~~~ flight
+
+  %% @title React
+  %% @note React renders in memory first and touches the page afterwards. Rendering
+  %%   can be paused, repeated or thrown away. The commit that follows is applied
+  %%   as a whole.
+  %%   .
+  %%   React Compiler is a separate Babel plugin in the [compiler] directory.
+  %%   React works without it.
+  %% @dive app ./update
+  %% @dive compiler ./compiler
+  %% @dive elements ./tree
+  %% @dive hooks ./hooks
+  %% @dive schedule ./schedule
+  %% @dive render ./render
+  %% @dive suspense ./suspense
+  %% @dive commit ./commit
+  %% @dive dom ./dom
+  %% @dive server ./server
+  %% @dive flight ./flight
+  %% @dive packages ./packages

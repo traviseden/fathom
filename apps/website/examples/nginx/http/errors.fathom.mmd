@@ -1,0 +1,35 @@
+flowchart LR
+  status(["Status 300<br/>or above"])
+  page{"error_page set<br/>for it?"}
+  target{"What does it<br/>point to?"}
+  internal["Internal redirect<br/>as a GET"]
+  named["Jump to a<br/>named location"]
+  redirect["Redirect the client<br/>302 by default"]
+  builtin["Built-in page"]
+  filters["Output filters"]
+
+  status --> page
+  page -- yes --> target
+  page -- no --> builtin
+  target -- "/50x.html" --> internal
+  target -- "@fallback" --> named
+  target -- "a full URL" --> redirect
+  internal & named --> phases["Request phases"] --> filters
+  redirect & builtin --> filters
+
+  %% @title Answering with an error
+  %% @note nginx sends a built-in page, or follows `error_page` to a URI or named
+  %%   location.
+  %% @dive phases ./phases.fathom.mmd
+  %% @dive filters ../filters
+  %% @info status Any handler can return one instead of sending a response. Redirects made by nginx,
+  %%   such as 301, take the same path.
+  %% @info page Looked up only once for a request, so an error while serving an error page gets the
+  %%   built-in one. `recursive_error_pages on` changes that.
+    %% @info internal A `HEAD` request stays `HEAD`.
+  %%   .
+  %%   The status sent to the client is still the original one, unless `error_page`
+  %%   gives another with `=`.
+  %% @info named Keeps the method and the URI, which suits passing the request on to a different server.
+  %% @info builtin Short pages compiled into nginx. See
+  %%   [ngx_http_special_response.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_special_response.c).

@@ -1,0 +1,35 @@
+flowchart LR
+  tips(["New values<br/>for refs"])
+  walk["Walk back from them<br/>through commits, trees"]
+  known{"Reached by a ref<br/>we already have?"}
+  stop["Stop here,<br/>known to be complete"]
+  exists{"Is the<br/>object here?"}
+  ok(["Update the refs"])
+  fail(["Refuse<br/>the update"])
+
+  tips --> walk --> known
+  known -- yes --> stop --> ok
+  known -- no --> exists
+  exists -- "yes, go on" --> walk
+  exists -- no --> fail
+
+  %% @title Is everything here?
+  %% @note The walk is normally done by `git rev-list --objects TIPS --not --all` in
+  %%   a child process. It fails if an object is missing. See `check_connected()`
+  %%   in [connected.c](https://github.com/git/git/blob/b8df996a24/connected.c).
+  %% @dive walk ../walk/walk.fathom.mmd
+  %% @dive ok ../refs/transaction.fathom.mmd
+  %% @info tips Fetch and push both do this before any ref changes. A ref therefore leads only to
+  %%   complete history, and later commands can rely on it. Two gaps are allowed because they are on
+  %%   record: the edge of a shallow clone, and objects a partial clone can fetch later.
+  %% @info known The rule from the first note makes this shortcut safe. The cost does not grow with
+  %%   the length of the history. By default it does grow with the size of the trees where the new commits meet
+  %%   the old ones, because those are walked too.
+  %%   .
+  %%   With `transfer.connectivityCheck=incremental`, each new commit's tree is compared with the trees of its
+  %%   parents instead, and only what differs is checked.
+  %% @info fail A fetch stops and updates no ref at all. For a push, the server refuses only the refs
+  %%   that need the missing object.
+  %%   .
+  %%   The received objects may stay on disk after a failed fetch. Nothing refers to them, and
+  %%   maintenance removes them later.

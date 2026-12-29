@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant tool as curl command
+  participant multi as Multi handle
+  participant xfer as Transfers
+
+  tool->>multi: curl_multi_init()
+  loop until nothing is running or waiting
+    tool->>xfer: create handles, up to --parallel-max
+    tool->>multi: curl_multi_add_handle()
+    tool->>multi: curl_multi_poll(), 1 second at most
+    multi-->>tool: a socket or timer is ready
+    tool->>multi: curl_multi_perform()
+    multi->>xfer: move each one forward
+    multi-->>tool: notify, a transfer has finished
+    tool->>tool: remove the handle, check the result
+  end
+  tool->>multi: curl_multi_cleanup()
+
+  %% @title Parallel transfers
+  %% @note Each handle is told to prefer waiting for a connection it can share over
+  %%   opening another one (`CURLOPT_PIPEWAIT`). `--parallel-immediate` turns
+  %%   that off.
+  %% @dive multi ../api/multi.fathom.mmd
+  %% @dive xfer ../transfer/states.fathom.mmd
+  %% @info tool There is one thread doing this loop. A finished transfer makes room
+  %%   for a new one, so the number stays near the limit of 50 that
+  %%   `--parallel-max` can change.
+  %%   .
+  %%   See [tool_operate.c](https://github.com/curl/curl/blob/460c958455/src/tool_operate.c).

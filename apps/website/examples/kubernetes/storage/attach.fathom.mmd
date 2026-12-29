@@ -1,0 +1,38 @@
+sequenceDiagram
+  participant ad as Attach/detach controller
+  participant va as VolumeAttachment
+  participant csi as CSI driver
+  participant k as Kubelet
+
+  Note over ad: a pod was bound to node 1
+  ad->>va: create, for this disk and node 1
+  csi->>csi: attach the disk to the machine
+  csi->>va: status: attached
+  ad->>k: listed in the node's volumesAttached
+  k->>csi: NodeStageVolume
+  Note over csi: format if new, mount once for the node
+  k->>csi: NodePublishVolume
+  Note over csi: mount into the pod's directory
+  k->>k: start the containers
+
+  %% @title Attaching and mounting a disk
+  %% @note Network disks are attached to the machine by a controller, not by the
+  %%   kubelet, in the default setup. A disk can then be detached from a node
+  %%   that has died.
+  %%   .
+  %%   A `VolumeAttachment` says that a volume should be attached to a node. The
+  %%   controller writes it, and the storage driver acts on it and reports back
+  %%   in its status. The types are in
+  %%   [storage/v1/types.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/api/storage/v1/types.go).
+  %%   .
+  %%   The kubelet stages a disk once and publishes it for each Pod that uses it.
+  %%   Drivers that need no staging or no attaching skip that step. See
+  %%   [pkg/volume/csi](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/volume/csi).
+  %% @dive k ../kubelet/volumes.fathom.mmd
+  %% @info ad Compares where volumes should be with where they are, every 100 milliseconds. It detaches
+  %%   before it attaches. A volume that is still mounted is not detached, unless its node is unhealthy and
+  %%   6 minutes have passed, or the node has the `out-of-service` taint. See
+  %%   [reconciler.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/volume/attachdetach/reconciler/reconciler.go).
+  %% @info va Lets the controller work with a driver it knows nothing about. Both only read and write this object.
+  %% @info csi The Container Storage Interface is a gRPC protocol. The driver runs as ordinary Pods and is not part of
+  %%   this repository.

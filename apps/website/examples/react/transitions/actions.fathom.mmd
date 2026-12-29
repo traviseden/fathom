@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant user as Form
+  participant state as useActionState
+  participant action as Async action
+  participant guess as useOptimistic
+  participant screen as Screen
+
+  user->>state: submit
+  state->>state: queue isPending = true
+  state->>action: run it with the old state
+  action->>guess: setOptimistic(...)
+  guess->>screen: show the guess, isPending is true
+  user->>state: submit again
+  Note over state: Waits for the first to finish
+  action-->>state: returns the new state
+  state->>action: run the second
+  action-->>state: returns
+  state->>screen: real state, guess dropped
+
+  %% @title Actions and optimistic state
+  %% @dive user ../dom/forms.fathom.mmd
+  %% @info action An action is a function run in a transition, usually an async one. All async actions that
+  %%   overlap in time share one lane and finish together, because React cannot tell which updates
+  %%   after an `await` belong to which action. See
+  %%   [ReactFiberAsyncAction.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberAsyncAction.js).
+  %% @info state Runs one action at a time, in order, because each needs the state returned by the one
+  %%   before. If one throws, those waiting are not run. See `dispatchActionState` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %% @info guess The update is in `SyncLane`, so it shows at once. It also remembers the lane of the
+  %%   transition. When that lane is rendered, the update is left out and the value goes back to the
+  %%   one passed to the hook. Nothing has to be undone by hand if the action fails.

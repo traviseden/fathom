@@ -1,0 +1,33 @@
+flowchart LR
+  packet(["First packet to<br/>10.96.0.10:80"])
+  services["KUBE-SERVICES<br/>match IP and port"]
+  svc["KUBE-SVC-...<br/>one per Service port"]
+  a["KUBE-SEP-...<br/>pod A"]
+  b["KUBE-SEP-...<br/>pod B"]
+  c["KUBE-SEP-...<br/>pod C"]
+  dnat["DNAT: destination<br/>becomes the pod"]
+  conntrack[("conntrack<br/>remembers it")]
+
+  packet --> services --> svc
+  svc -- "chance 1/3" --> a
+  svc -- "else 1/2" --> b
+  svc -- "else" --> c
+  a --> dnat
+  b --> dnat
+  c --> dnat
+  dnat --> conntrack
+
+  %% @title One packet through the iptables rules
+  %% @info services Reached from the kernel's `PREROUTING` chain for traffic from Pods and other
+  %%   machines, and from `OUTPUT` for processes on the node itself.
+  %% @info svc The choice is random. The rules are tried in order, so their probabilities
+  %%   rise to give each Pod the same share. With `sessionAffinity: ClientIP`, rules before these
+  %%   send a returning client to the same Pod.
+  %% @info dnat Some packets are also marked, and their source address is rewritten on the way out, so
+  %%   that replies come back through this node. A Pod that reaches itself through its Service is
+  %%   one such case.
+  %% @info conntrack Only the first packet of a connection goes through these rules. The kernel applies
+  %%   the same rewrite to the rest, and undoes it on replies. A long connection therefore
+  %%   stays with one Pod.
+  %%   .
+  %%   See [iptables/proxier.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/proxy/iptables/proxier.go).

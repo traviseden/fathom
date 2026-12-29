@@ -1,0 +1,27 @@
+flowchart LR
+  commit(["Commit and<br/>its first parent"])
+  bloom{"Bloom filter:<br/>path changed?"}
+  trees["Compare the trees<br/>under that path"]
+  same{"Same as<br/>any parent?"}
+  only["Follow only that parent,<br/>do not show the commit"]
+  all["Follow every parent,<br/>show the commit"]
+
+  commit --> bloom
+  bloom -- "certainly not" --> only
+  bloom -- "maybe, or no filter" --> trees --> same
+  same -- yes --> only
+  same -- no --> all
+
+  %% @title git log -- path
+  %% @note Directories with the same id are skipped, so this reads only the trees on
+  %%   the way to the path.
+  %% @dive trees ../objects
+  %% @info bloom Stored in the commit-graph when it is written with `--changed-paths`. It can
+  %%   answer "maybe" for a path that did not change, but never "no" for one that did. See
+  %%   [bloom.c](https://github.com/git/git/blob/b8df996a24/bloom.c).
+  %% @info same A merge is compared with its parents one by one. Later parents have no
+  %%   Bloom filter, so their trees are compared.
+  %% @info only If one side of a merge gives the same content, that side explains it and the other
+  %%   is dropped. So `git log -- path` can leave out commits that changed
+  %%   the path. `--full-history` keeps them. See `try_to_simplify_commit()` in
+  %%   [revision.c](https://github.com/git/git/blob/b8df996a24/revision.c).

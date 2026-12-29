@@ -1,0 +1,30 @@
+flowchart LR
+  spec(["Requests<br/>and limits"])
+  qos{"QoS class"}
+  subgraph tree["cgroups under kubepods"]
+    g["Guaranteed pods"]
+    b["burstable<br/>its pods"]
+    e["besteffort<br/>its pods"]
+  end
+  cpureq["CPU request<br/>a share under contention"]
+  cpulim["CPU limit<br/>quota per 100 ms"]
+  memlim["Memory limit<br/>OOM kill above it"]
+  oom["OOM score<br/>who the kernel kills first"]
+
+  spec --> qos
+  qos -- "limits = requests" --> g
+  qos -- "in between" --> b
+  qos -- "none set" --> e
+  g & b & e --> cpureq & cpulim & memlim & oom
+
+  %% @title What requests and limits become
+  %% @dive spec ./resize.fathom.mmd
+  %% @dive oom ./eviction.fathom.mmd
+  %% @info qos Computed from CPU and memory only. For Guaranteed, every container must set both, with
+  %%   limits equal to requests. The class can also come from resources set on the Pod as a
+  %%   whole.
+  %% @info cpureq The scheduler uses the request to choose a node. On the node it is only a weight: idle CPU time can be
+  %%   used by anyone. A Pod with no request gets the minimum of 2 shares, where a full CPU is 1024.
+  %% @info cpulim A container that has used up its quota waits for the next period, even if the CPU is idle. It is
+  %%   slowed down and not killed.
+  %% @info memlim Memory cannot be taken back the way CPU time can. Going over the limit ends a process.

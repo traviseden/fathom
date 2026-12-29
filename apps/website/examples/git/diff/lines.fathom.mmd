@@ -1,0 +1,32 @@
+flowchart LR
+  files(["Two versions<br/>of a file"])
+  binary{"Binary?"}
+  differ(["Binary files differ"])
+  number["Give equal lines<br/>equal numbers"]
+  trim["Drop common ends and<br/>lines in one file only"]
+  myers["Find a short edit<br/>script, Myers"]
+  slide["Slide changes to<br/>natural boundaries"]
+  hunks(["Hunks with 3 lines<br/>of context"])
+
+  files --> binary
+  binary -- yes --> differ
+  binary -- no --> number --> trim --> myers --> slide --> hunks
+
+  %% @title Comparing two files line by line
+  %% @note Merges compare lines with the histogram algorithm by default, while `git
+  %%   diff` uses Myers.
+  %% @info binary A file counts as binary if there is a zero byte near its start. `.gitattributes` can
+  %%   override that, or select a driver whose `textconv` program turns the file into text for
+  %%   display.
+  %% @info number The search then compares numbers and not text. Options such as `-w` work here, by
+  %%   treating lines that differ only in white space as equal.
+  %% @info trim A line that the other file does not have must be an addition or a deletion, so it is
+  %%   marked and left out of the search.
+  %% @info myers Limits on the effort keep very different files from taking too long, and
+  %%   `--minimal` removes them. `--patience` and `--histogram` select other algorithms, which
+  %%   line the files up on rare lines first. See
+  %%   [xdiff](https://github.com/git/git/tree/b8df996a24/xdiff).
+  %% @info slide When a block is added next to a similar one, several positions give a correct
+  %%   diff. Git prefers one that starts where the indentation suggests a new block.
+  %%   See `xdl_change_compact()` in
+  %%   [xdiffi.c](https://github.com/git/git/blob/b8df996a24/xdiff/xdiffi.c).

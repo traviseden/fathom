@@ -1,0 +1,35 @@
+flowchart TD
+  need(["Parents and date<br/>of a commit"])
+  has{"In the<br/>commit-graph?"}
+  object["Read and parse<br/>the commit object"]
+  subgraph file["commit-graph file"]
+    fanout["OIDF, OIDL<br/>sorted commit ids"]
+    data["CDAT<br/>tree, parents, date"]
+    gen["GDA2<br/>generation number"]
+    blooms["BIDX, BDAT<br/>changed paths"]
+  end
+  stop["Stop walks early"]
+
+  need --> has
+  has -- no --> object
+  has -- yes --> fanout
+  fanout -- "position" --> data
+  data --- gen
+  data --- blooms
+  gen --> stop
+
+  %% @title Commit-graph
+  %% @note The commit-graph is a table that repeats the parents and dates of commits
+  %%   in a form that is quick to read.
+  %% @dive has ./chain.fathom.mmd
+  %% @dive stop ./base.fathom.mmd
+  %% @dive blooms ./paths.fathom.mmd
+  %% @info object The object has to be found, decompressed and parsed, which is slow when a walk
+  %%   visits a million commits.
+  %% @info data Parents are stored as positions in this same table, so following one is an array
+  %%   lookup. See
+  %%   [commit-graph.c](https://github.com/git/git/blob/b8df996a24/commit-graph.c).
+  %% @info gen A number larger than that of every ancestor. It is the committer date,
+  %%   raised where needed to be at least one more than the parents' numbers. If A's number is
+  %%   not larger than B's, A cannot reach B. The design is in
+  %%   [commit-graph.adoc](https://github.com/git/git/blob/b8df996a24/Documentation/technical/commit-graph.adoc).

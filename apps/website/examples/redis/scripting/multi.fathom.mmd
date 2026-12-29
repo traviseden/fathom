@@ -1,0 +1,33 @@
+stateDiagram-v2
+  direction LR
+  normal: Normal
+  watching: Watching keys
+  queueing: Queueing commands
+  failing: Will abort
+  running: Running the queue
+
+  [*] --> normal
+  normal --> watching: WATCH key
+  watching --> queueing: MULTI
+  normal --> queueing: MULTI
+  queueing --> queueing: any command, reply QUEUED
+  queueing --> failing: a watched key changed
+  queueing --> failing: a command was refused
+  failing --> normal: EXEC, nothing runs
+  queueing --> running: EXEC
+  running --> normal: one array of replies
+
+  %% @title MULTI and EXEC
+  %% @info watching Each database keeps a table from watched keys to the clients that
+  %%   watch them. Changing a key marks those clients, so `EXEC` tests a
+  %%   flag. It also aborts if a watched key has expired since. A change made before `MULTI` counts too.
+  %%   .
+  %%   See [multi.c](https://github.com/redis/redis/blob/3e14ddad96/src/multi.c).
+  %% @info queueing Commands are checked and stored, not run. `DISCARD` drops the queue.
+  %% @info failing The two causes get different replies. A changed key gives a null
+  %%   reply, and the client is expected to try again. A refused command, such as one
+  %%   that does not exist, gives an `EXECABORT` error.
+  %% @info running A command that fails here, for example because the key holds another
+  %%   type, puts an error in its place in the array. The rest still run.
+  %%   .
+  %%   Blocking commands do not block inside a transaction.

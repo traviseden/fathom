@@ -1,0 +1,31 @@
+flowchart LR
+  start(["git clone URL"])
+  init["Create repository,<br/>record the URL"]
+  ask["Ask for refs<br/>and hash format"]
+  fetch["Fetch everything<br/>they reach"]
+  check["Check that nothing<br/>is missing"]
+  refs["Write tags and<br/>refs/remotes/origin/*"]
+  head["Create the branch<br/>that the server's<br/>HEAD names"]
+  files["Write index<br/>and files"]
+
+  start --> init --> ask
+  ask --> fetch --> check --> refs
+  refs --> head --> files
+
+  %% @title Clone
+  %% @note The refs cannot be set up before the server answers, because the new
+  %%   repository has to use the same hash as the server.
+  %%   .
+  %%   If the URL is a path on the same machine, the files in `objects` are hard
+  %%   linked or copied instead. With `file://` it goes through the usual
+  %%   protocol.
+  %% @dive ask ./connect.fathom.mmd
+  %% @dive fetch ./fetch.fathom.mmd
+  %% @dive check ./connected.fathom.mmd
+  %% @dive files ../checkout/file.fathom.mmd
+  %% @info init If the clone fails or is interrupted before the last step, everything created so far is deleted. If only
+  %%   writing the files fails, the repository is kept. See
+  %%   `cmd_clone()` in
+  %%   [builtin/clone.c](https://github.com/git/git/blob/b8df996a24/builtin/clone.c).
+  %% @info head The server's branches become `origin/main`, `origin/topic` and so on. Only one becomes a local
+  %%   branch, set up to follow its counterpart on the server.

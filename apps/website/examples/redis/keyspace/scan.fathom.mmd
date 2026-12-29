@@ -1,0 +1,29 @@
+flowchart LR
+  subgraph small ["Table with 4 buckets"]
+    direction TB
+    a0["1st: 00"] --> a2["2nd: 10"] --> a1["3rd: 01"] --> a3["4th: 11"]
+  end
+  subgraph big ["Grown to 8 buckets"]
+    direction TB
+    b0["000, then 100"] --> b2["010, then 110"] --> b1["001, then 101"] --> b3["011, then 111"]
+  end
+
+  small == "resize" ==> big
+
+  %% @title SCAN and the backwards cursor
+  %% @dive big ./rehash.fathom.mmd
+  %% @info a0 `SCAN` returns a few keys and a number, the cursor, to continue from. The server
+  %%   remembers nothing between calls. The cursor is the next bucket, but it
+  %%   counts from the highest bit down.
+  %% @info b0 When a table doubles, bucket 00 splits into 000 and 100. In this order
+  %%   those two are neighbors. A scan that had finished 00 before the resize continues at
+  %%   010 and misses nothing.
+  %%   .
+  %%   So a key that is there from start to finish is always returned. It may be returned more
+  %%   than once. The proof is written out in
+  %%   [dict.c](https://github.com/redis/redis/blob/3e14ddad96/src/dict.c).
+  %% @info b3 During a resize there are two tables. The scan visits a bucket of the
+  %%   smaller one and then every bucket of the larger one that it splits into.
+  %%   .
+  %%   In cluster mode the cursor also contains the slot number, so the scan goes through one
+  %%   table after another.

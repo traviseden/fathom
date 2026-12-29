@@ -1,0 +1,22 @@
+flowchart TD
+  kind(["A fiber whose<br/>children are done"])
+  create["createElement()"]
+  append["Append the finished<br/>children, then set<br/>the attributes"]
+  flag["Set the Update flag"]
+  bubble["Merge the children's flags<br/>and lanes into this fiber"]
+
+  kind -- "new DOM element" --> create --> append --> bubble
+  kind -- "new props object" --> flag --> bubble
+  kind -- "same props, or<br/>a component" --> bubble
+
+  %% @title Finishing a fiber
+  %% @note The page is not touched yet. For an element that is already on it, React
+  %%   only marks that something may have changed. The commit phase compares the
+  %%   props one by one.
+  %% @dive flag ../commit/mutation.fathom.mmd
+  %% @info create The node is not on the page yet, so this part of the work can still be thrown away.
+  %% @info append Children are finished before their parents. A new subtree is put together from the
+  %%   inside out, and the commit phase inserts all of it with one call. See `completeWork` in
+  %%   [ReactFiberCompleteWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCompleteWork.js).
+  %% @info bubble `subtreeFlags` and `childLanes` let later steps decide from the top whether a
+  %%   subtree needs a visit at all. See `bubbleProperties` in the same file.

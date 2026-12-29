@@ -1,0 +1,35 @@
+flowchart LR
+  shadows["Shadow maps"]
+  ask{"Glow, scaling, or a shader that<br/>reads screen or depth?"}
+  subgraph one["One render pass"]
+    direction TB
+    opaque["Opaque"] --> sky["Sky"] --> trans["Transparent"] --> tone["Tonemap"]
+  end
+  subgraph several["Several render passes"]
+    direction TB
+    opaque2["Opaque, sky"] --> copy["Copy the screen or depth<br/>if a shader reads it"] --> trans2["Transparent"] --> post["Effects, tonemap"]
+  end
+  out(["Render target"])
+
+  shadows --> ask
+  ask -- no --> one --> out
+  ask -- yes --> several --> out
+
+  %% @title The passes of a Mobile frame
+  %% @note Each object carries a list of up to 8 omni lights, 8 spot lights, 8 area
+  %%   lights, 8 probes and 8 decals that touch it. There is no depth pass, and
+  %%   opaque objects, sky and transparent objects share one render pass where
+  %%   possible, which suits phone GPUs. See
+  %%   [forward_mobile](https://github.com/godotengine/godot/tree/b729a56c89/servers/rendering/renderer_rd/forward_mobile).
+  %% @dive shadows ./shadow.fathom.mmd
+  %% @dive opaque ./pipeline.fathom.mmd
+  %% @dive out ./canvas.fathom.mmd
+  %% @info ask The renderer decides this for each viewport, before it draws. Depth of field, auto
+  %%   exposure, FXAA and SMAA also need several passes. Transparent objects stay in the
+  %%   first pass if only effects are in the way. See
+  %%   [render_forward_mobile.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp).
+  %% @info one A phone GPU works on one small tile of the picture at a time, in fast memory on the chip.
+  %%   In a single pass the tile stays there until it is finished. Every extra pass writes it to main
+  %%   memory and reads it back.
+  %% @info copy A shader cannot read the picture it is drawing to. So water that bends the light behind it
+  %%   costs more here than in the other renderers.

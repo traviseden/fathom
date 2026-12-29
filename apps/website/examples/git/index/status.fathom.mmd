@@ -1,0 +1,28 @@
+flowchart LR
+  read["Read the index"]
+  refresh["Refresh it<br/>stat every file"]
+  unstaged["Index against files<br/>changes not staged"]
+  staged["HEAD against index<br/>changes to be committed"]
+  untracked["Walk directories<br/>untracked files"]
+  save["Save the refreshed<br/>index, if possible"]
+  print(["Print"])
+
+  read --> refresh --> unstaged --> staged --> untracked --> save --> print
+
+  %% @title git status
+  %% @note Staged changes are the same comparison as `git diff --cached`. If a
+  %%   directory's saved tree id in the index equals the one in `HEAD`,
+  %%   everything below it is the same and is skipped.
+  %%   .
+  %%   Unstaged changes are the same comparison as `git diff`.
+  %% @dive read ./sparse.fathom.mmd
+  %% @dive refresh ./monitor.fathom.mmd
+  %% @dive unstaged ./changed.fathom.mmd
+  %% @dive staged ../diff
+  %% @dive untracked ./ignore.fathom.mmd
+  %% @info save So `git status` can write to the repository, to spare the next command from
+  %%   repeating the work. If another process holds the lock, it carries on without saving.
+  %%   .
+  %%   See `cmd_status()` in
+  %%   [builtin/commit.c](https://github.com/git/git/blob/b8df996a24/builtin/commit.c) and
+  %%   [wt-status.c](https://github.com/git/git/blob/b8df996a24/wt-status.c).

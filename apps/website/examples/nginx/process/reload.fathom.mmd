@@ -1,0 +1,32 @@
+sequenceDiagram
+  actor A as Admin
+  participant M as Master
+  participant C as New cycle
+  participant O as Old workers
+  participant N as New workers
+
+  A->>M: HUP
+  M->>C: ngx_init_cycle()
+  alt configuration is bad
+    C-->>M: NULL, error in the log
+    Note over M,O: old workers carry on
+  else configuration is good
+    C-->>M: ready
+    M->>N: start
+    Note over M: wait 100 ms
+    M->>O: quit
+    O->>O: stop accepting, finish requests
+    O-->>M: exit
+  end
+
+  %% @title What a reload does
+  %% @note A long download or a WebSocket can keep an old worker, with its old
+  %%   configuration, alive long after the reload.
+  %% @dive C ../startup/cycle.fathom.mmd
+  %% @dive O ./worker.fathom.mmd
+  %% @info A `nginx -s reload` ends up as the same signal.
+  %% @info M The master process stays the same through a reload. The workers are replaced, and so are
+  %%   the cache manager and loader if there is a cache. See `ngx_master_process_cycle()` in
+  %%   [ngx_process_cycle.c](https://github.com/nginx/nginx/blob/410864a114/src/os/unix/ngx_process_cycle.c).
+  %% @info N They are started before the old ones are told to stop, and share the same
+  %%   listening sockets, so there is always someone to accept a connection.

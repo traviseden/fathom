@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph make["When node is compiled"]
+    direction TB
+    realm["bootstrap/realm<br/>internal loaders"]
+    node["bootstrap/node<br/>process, timers, globals"]
+    web["bootstrap/web/*<br/>web platform globals"]
+    switches["bootstrap/switches/*<br/>main thread or worker"]
+    realm --> node --> web --> switches
+  end
+  blob[("Snapshot<br/>the finished heap")]
+  subgraph start["When node starts"]
+    direction TB
+    isolate["Isolate<br/>a V8 heap"]
+    context["Context<br/>the global object"]
+    env["Environment<br/>Node's own state"]
+    isolate --> env --> context
+  end
+
+  make -- "serialize" --> blob
+  blob -- "deserialize" --> start
+
+  %% @title The startup snapshot
+  %% @dive realm ../bindings
+  %% @info node Builds the `process` object and installs the `nextTick` queue, timers and other
+  %%   globals. See [node.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/bootstrap/node.js).
+  %% @info blob Running these scripts at every start would take time and always give the same
+  %%   result. So they are run while Node is being compiled, and the heap they leave behind is
+  %%   put into the binary.
+  %%   .
+  %%   `--no-node-snapshot` turns this off and runs the scripts instead. `--build-snapshot`
+  %%   makes a snapshot that includes your own code.
+  %% @info env The C++ class that holds what one Node instance owns: its event loop, options,
+  %%   permissions and open handles. Without a snapshot the context is made first. Each worker thread
+  %%   has its own.

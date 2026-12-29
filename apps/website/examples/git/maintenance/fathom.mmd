@@ -1,0 +1,38 @@
+flowchart LR
+  after(["After commit, merge,<br/>fetch..."])
+  auto["git maintenance run<br/>--auto --detach"]
+  need{"For each task:<br/>is it needed?"}
+  subgraph fg["Before detaching"]
+    packrefs["pack-refs"]
+    reflog["reflog-expire"]
+  end
+  subgraph bg["In the background"]
+    geometric["geometric-repack"]
+    graph1["commit-graph"]
+    others["worktree-prune,<br/>rerere-gc"]
+  end
+  gc["git gc"]
+
+  after --> auto --> need
+  need --> fg --> bg
+  gc -. "full repack instead" .-> geometric
+
+  %% @title Maintenance
+  %% @note `git gc` is a command of its own, which repacks everything it can. Setting
+  %%   `maintenance.strategy` to `gc` makes automatic maintenance use it. The
+  %%   default is `geometric`. See
+  %%   [builtin/gc.c](https://github.com/git/git/blob/b8df996a24/builtin/gc.c).
+  %%   .
+  %%   Many commands, `git commit` among them, start automatic maintenance when
+  %%   they finish.
+  %% @dive geometric ./geometric.fathom.mmd
+  %% @dive graph1 ../walk/graph.fathom.mmd
+  %% @dive packrefs ../refs
+  %% @dive gc ./prune.fathom.mmd
+  %% @info need Each task has its own test. `commit-graph` wants 100 commits that are not in the file, and
+  %%   `reflog-expire` wants 100 expired entries for `HEAD`. If
+  %%   no test passes, nothing is changed.
+  %% @info auto `--detach` lets your command return while this goes on. `maintenance.auto` turns
+  %%   it off. A lock file keeps two of them from running at once.
+  %% @info reflog Entries expire after 90 days, or after 30 if the branch can no longer reach the
+  %%   commit. Commits that only the reflog kept alive can then be pruned.

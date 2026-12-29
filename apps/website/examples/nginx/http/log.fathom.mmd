@@ -1,0 +1,33 @@
+flowchart LR
+  freed(["Request is<br/>being freed"])
+  cond{"if= condition"}
+  format["Format the line<br/>from variables"]
+  dest{"Where to?"}
+  buffer["Buffer in<br/>the worker"]
+  file[("Log file")]
+  syslog["syslog"]
+  rotate["USR1<br/>reopen files"]
+
+  freed --> cond
+  cond -- true --> format --> dest
+  dest -- "buffer= set" --> buffer
+  buffer -- "full, or flush time" --> file
+  dest -- "no buffer" --> file
+  dest --> syslog
+  rotate -.-> file
+
+  %% @title Writing the access log
+  %% @note The log phase is not run by the phase engine. It is called when the
+  %%   request is freed, so requests that ended early are logged too.
+  %%   .
+  %%   A log rotation tool renames the file, but the workers still have it open.
+  %%   The signal `USR1` makes them open the original name again.
+  %% @dive format ./variables.fathom.mmd
+  %% @dive rotate ../process
+  %% @info freed One line for each request, when it is over. That is why times and byte counts in it
+  %%   are final. See
+  %%   [ngx_http_log_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_log_module.c).
+  %% @info buffer Each worker has its own, so lines from different workers are not in strict time
+  %%   order. With `gzip` the buffer is compressed before it is written.
+  %% @info file Opened for appending when the configuration loads. If the disk is full, nginx skips
+  %%   writing for the rest of that second.

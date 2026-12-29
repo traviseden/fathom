@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant dns as DNS filter
+  participant res as Resolver
+  participant he as HAPPY-EYEBALLS
+
+  dns->>res: AAAA and A for curl.se
+  Note over dns: other transfers run meanwhile
+  res-->>dns: A, 151.101.1.91
+  Note over dns: one address is enough, but wait up to 25 ms for IPv6
+  alt AAAA arrives within 25 ms
+    res-->>dns: AAAA
+    dns->>he: connect, IPv6 goes first
+  else it does not
+    dns->>he: connect with IPv4
+    res-->>dns: AAAA, later
+    he->>he: IPv6 joins the race
+  end
+  he-->>dns: connected
+
+  %% @title Waiting for answers
+  %% @note When an answer is ready, the transfer is run again.
+  %% @dive res ./backends.fathom.mmd
+  %% @dive he ../filters/eyeballs.fathom.mmd
+  %% @info dns The lookup is a filter in the connection's chain, like TCP or TLS. The
+  %%   filter below it asks for addresses as they come in.
+  %%   .
+  %%   If IPv6 is answered first there is no wait for IPv4. Builds with HTTPS record support, which is
+  %%   experimental, still wait for that answer within the same 25 ms. See
+  %%   [cf-dns.c](https://github.com/curl/curl/blob/460c958455/lib/vdns/cf-dns.c).

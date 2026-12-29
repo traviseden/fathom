@@ -1,0 +1,37 @@
+sequenceDiagram
+  participant a as Client A
+  participant b as Client B
+  participant api as API server
+  participant etcd
+
+  a->>api: get
+  api-->>a: object, version 7
+  b->>api: get
+  api-->>b: object, version 7
+  a->>api: update, based on 7
+  api->>etcd: write if still at 7
+  etcd-->>api: written, now 8
+  b->>api: update, based on 7
+  api-->>b: 409 Conflict
+  b->>api: get again, version 8
+  b->>api: update, based on 8
+
+  %% @title Two clients update one object
+  %% @note Every object has a `resourceVersion`, which is an etcd revision. A write
+  %%   states the revision it was based on, and etcd refuses it if the key has
+  %%   moved on. Nothing is locked while a client thinks. See
+  %%   [etcd3/store.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/storage/etcd3/store.go).
+  %%   .
+  %%   The check and the write are one transaction. If another write gets in
+  %%   between, the server receives the newer object and runs its own checks
+  %%   again. See `Update()` in
+  %%   [store.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/registry/generic/registry/store.go).
+  %% @dive etcd ./storage.fathom.mmd
+  %% @info a Changes are made to a copy. The `resourceVersion` in the copy says which state the
+  %%   client had seen when it decided.
+  %% @info b Repeats the whole step: read, decide, write. The second read matters, because the
+  %%   decision may be different now. client-go has a helper for it,
+  %%   [RetryOnConflict](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/client-go/util/retry/util.go).
+  %% @info api Compares the version in the request with the stored one. Some types also accept an
+  %%   update with no version at all, and then the last writer wins. A patch states no version unless the
+  %%   client adds one, so the server retries it against the newer object.

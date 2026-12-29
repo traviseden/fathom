@@ -1,0 +1,36 @@
+flowchart LR
+  api["API server"]
+  reflector["Reflector<br/>one watch"]
+  fifo["Queue of changes<br/>RealFIFO"]
+  indexer[("Local store<br/>and indexes")]
+  subgraph listeners["One per handler"]
+    buffer["Buffer"]
+    handler["Handler<br/>add, update, delete"]
+    buffer --> handler
+  end
+  lister["Lister<br/>reads by the controller"]
+  queue["Work queue"]
+
+  api -- "events" --> reflector
+  reflector --> fifo
+  fifo -- "1. update" --> indexer
+  fifo -- "2. notify" --> buffer
+  handler -- "object's key" --> queue
+  indexer --> lister
+
+  %% @title How a controller notices a change
+  %% @dive api ../apiserver/storage.fathom.mmd
+  %% @dive queue ./workqueue.fathom.mmd
+  %% @info reflector Starts with a watch that first streams every existing object. A bookmark marks
+  %%   the point where the copy is complete. If the server cannot do that, it lists and then
+  %%   watches. See
+  %%   [reflector.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/client-go/tools/cache/reflector.go).
+  %% @info fifo Delivers changes in the order the server sent them, across all objects of the type.
+  %% @info indexer Updated before the handlers run, so a handler that wakes a worker can rely on the
+  %%   store being at least that new. Objects in it are shared and must not be modified.
+  %% @info buffer Grows without a limit, so one slow handler does not hold up the others.
+  %% @info lister Reads cost no request. The price is that they can be slightly behind the server,
+  %%   and controllers have to be written with that in mind.
+  %%   .
+  %%   All of this is in
+  %%   [shared_informer.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/client-go/tools/cache/shared_informer.go).

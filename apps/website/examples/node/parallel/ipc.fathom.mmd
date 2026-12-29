@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant parent as Parent
+  participant pipe as Pipe or<br/>Unix socket
+  participant child as Child
+
+  Note over parent,child: fork() passes the descriptor as NODE_CHANNEL_FD
+  parent->>pipe: child.send({ hello: 1 })
+  Note over pipe: one line of JSON for each message
+  pipe->>child: process 'message' event
+  parent->>pipe: send(message, socket)
+  Note over pipe: the descriptor travels with the bytes
+  pipe->>child: the message and the descriptor
+  child->>pipe: NODE_HANDLE_ACK
+  child->>child: 'message' event with the socket
+  pipe->>parent: received
+  parent->>parent: close its copy, send what waited
+  Note over parent,child: the channel closes: 'disconnect' on both sides
+
+  %% @title Messages between processes
+  %% @info parent While it waits for the acknowledgement of a handle, later messages are queued to keep
+  %%   them in order.
+  %% @info pipe With `serialization: 'advanced'`, V8's structured clone format is used in place of JSON,
+  %%   so maps, dates and typed arrays survive. There is no shared memory between processes.
+  %%   Both sides use `setupChannel()` in
+  %%   [child_process.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/child_process.js).
+  %% @info child The channel is set up before your code runs. It keeps the child running only while you
+  %%   listen for `message` or `disconnect`.

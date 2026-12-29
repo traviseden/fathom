@@ -1,0 +1,33 @@
+flowchart LR
+  runner["call()"]
+  proc["c->cmd->proc(c)<br/>the command itself"]
+  dirty{"server.dirty<br/>went up?"}
+  queue["alsoPropagate()<br/>queue the command"]
+  unit{"Outermost<br/>command?"}
+  aof["AOF buffer"]
+  repl["Replication<br/>buffer"]
+  hold["Keep the queue<br/>for later"]
+
+  runner --> proc --> dirty
+  dirty -- yes --> queue --> unit
+  unit -- yes --> aof & repl
+  unit -- "no, inside EXEC<br/>or a script" --> hold
+
+  %% @title Running and propagating
+  %% @note What is passed on to replicas and the AOF is commands, in the same format
+  %%   that clients send.
+  %% @dive proc ../keyspace/change.fathom.mmd
+  %% @dive aof ../persistence/aof.fathom.mmd
+  %% @dive repl ../replication/backlog.fathom.mmd
+  %% @info runner Also measures the time. A command slower than
+  %%   `slowlog-log-slower-than` is recorded, with only its running time counted and
+  %%   not the time spent waiting on the network.
+  %% @info queue What is queued may differ from what the client sent. `SET key value EX 10`
+  %%   is passed on with an absolute time, `PXAT`, so that a later replay does not start
+  %%   the ten seconds again. `BLPOP` is passed on as `LPOP`.
+  %% @info dirty Commands add to `server.dirty` when they change data. A `DEL` of a
+  %%   key that does not exist changes nothing, so it is not propagated.
+  %% @info unit If a script or a transaction queued several commands, they are wrapped in
+  %%   `MULTI` and `EXEC`, so they reach replicas and the file as one unit. See
+  %%   `propagatePendingCommands()` in
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c).

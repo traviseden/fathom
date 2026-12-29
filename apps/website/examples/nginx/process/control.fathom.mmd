@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant C as Client
+  participant M as Master
+  participant N as New cycle
+
+  C->>M: connect to the control socket
+  Note over M: SIGIO wakes it, poll() finds the socket
+  C->>M: PATCH /1/control/config
+  M->>N: ngx_init_cycle()
+  alt configuration is bad
+    N-->>M: NULL
+    M-->>C: 422 with the log messages
+  else configuration is good
+    N-->>M: ready
+    M-->>C: 200
+    M->>M: replace the workers
+  end
+
+  %% @title Control API
+  %% @note The master has no event loop. Its control sockets send it `SIGIO`, which
+  %%   ends its sleep like any other signal. See
+  %%   [ngx_control.c](https://github.com/nginx/nginx/blob/410864a114/src/os/unix/ngx_control.c).
+  %%   .
+  %%   Other paths:
+  %%   - `GET /1/control/config`: the loaded configuration
+  %%   - `GET /1/control/processes`: the child processes
+  %%   - `GET /1/nginx`: the version
+  %% @dive N ../startup/cycle.fathom.mmd
+  %% @dive M ./reload.fathom.mmd
+  %% @info C Needs nginx configured with `--with-control-api`, and `-l` on the command line to
+  %%   say where to listen. The answers are JSON. Unlike a signal, the client learns
+  %%   whether the reload worked and why not.

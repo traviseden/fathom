@@ -1,0 +1,39 @@
+flowchart LR
+  text(["A name such as<br/>main~2 or 1a2b3c"])
+  suffix{"Ends in ~N, ^N<br/>or ^{type}?"}
+  step["Resolve the rest,<br/>then follow parents<br/>or peel"]
+  full{"A full id?"}
+  ref{"Matches a ref?"}
+  describe{"Looks like<br/>v1.0-5-g1a2b3c?"}
+  short["Search objects<br/>for the prefix"]
+  id(["Object id"])
+
+  text --> suffix
+  suffix -- yes --> step --> id
+  suffix -- no --> full
+  full -- yes --> id
+  full -- no --> ref
+  ref -- yes --> id
+  ref -- no --> describe
+  describe -- yes --> id
+  describe -- no --> short --> id
+
+  %% @title From a name to an object
+  %% @note For a name `x`, these are tried in order: `x`, `refs/x`, `refs/tags/x`,
+  %%   `refs/heads/x`, `refs/remotes/x` and `refs/remotes/x/HEAD`.
+  %%   .
+  %%   The first match is used, so a tag wins over a branch of the same name. Git
+  %%   prints a warning if there is more than one.
+  %%   .
+  %%   `main@{yesterday}` finds the ref in the same way and then reads its
+  %%   reflog.
+  %% @dive ref ./files.fathom.mmd
+  %% @dive step ../walk/walk.fathom.mmd
+  %% @info suffix `~2` means the first parent of the first parent. `^2` means the second parent, which
+  %%   only a merge has. `^{tree}` means the tree of a commit.
+  %%   .
+  %%   The steps are in `get_oid_1()` in
+  %%   [object-name.c](https://github.com/git/git/blob/b8df996a24/object-name.c).
+  %% @info short If several objects share the prefix, Git keeps those of a type that makes sense for the command. If
+  %%   there is still more than one, it reports an error and lists them.
+  %% @info full A ref with a name like this is ignored, with a warning.

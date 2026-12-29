@@ -1,0 +1,28 @@
+flowchart LR
+  move(["position = ..."])
+  dirty["Mark the global transform<br/>out of date, here and below"]
+  list["List of nodes that<br/>want to know"]
+  flush["Flush the list, several<br/>times per frame"]
+  notify["TRANSFORM_CHANGED<br/>notification"]
+  read(["A script reads<br/>global_position"])
+  calc["get_global_transform()"]
+  parent["Parent's global transform,<br/>worked out first"]
+  server["Tell the server<br/>the new transform"]
+
+  move --> dirty --> list --> flush --> notify --> server
+  notify --> calc
+  read --> calc
+  calc -- "if out of date" --> parent
+
+  %% @title Moving a node in 3D
+  %% @dive server ../servers
+  %% @info dirty Nothing is calculated yet. A node that moves three times in a frame, with a
+  %%   hundred children, costs one calculation for each and not three. Children with `top_level` set
+  %%   are left out. See
+  %%   [node_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/node_3d.cpp).
+  %% @info list Meshes, lights and bodies are on it, because a server has to hear about their new
+  %%   place. A plain `Node3D` is not.
+  %% @info calc The parent's global transform times the node's own. The result is kept until
+  %%   something above it moves.
+  %% @info flush For example before the nodes are processed and after. It has to happen before
+  %%   drawing, or the picture would show old positions.

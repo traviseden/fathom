@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant s1 as Sentinel 1
+  participant master as Master
+  participant s2 as Sentinel 2
+
+  s1->>master: SUBSCRIBE __sentinel__:hello
+  s2->>master: SUBSCRIBE __sentinel__:hello
+  s1->>master: INFO, every 10 s
+  master-->>s1: my replicas are R1 and R2
+  s1->>master: PUBLISH, every 2 s
+  Note over s1,master: who I am, where the master is
+  master->>s2: message from Sentinel 1
+  s2->>s2: add Sentinel 1 to my list
+  s2->>s1: connect and ping it
+
+  %% @title How Sentinels find each other
+  %% @note Sentinels are not told about each other. They meet on a channel of the
+  %%   servers they watch.
+  %% @info s1 Only the master's address is configured. Replicas are found with `INFO` and
+  %%   other Sentinels through the shared channel. Every Sentinel
+  %%   watches and publishes on the replicas in the same way.
+  %%   .
+  %%   What it learns is written into its own configuration file.
+  %% @info s2 The message holds the sender's address and ID, the master's address, and two
+  %%   epochs. If it carries a higher config epoch for the master, and another address,
+  %%   there was a failover. Sentinel 2 then switches to the new address without having taken
+  %%   part. See `sentinelProcessHelloMessage()` in
+  %%   [sentinel.c](https://github.com/redis/redis/blob/3e14ddad96/src/sentinel.c).

@@ -1,0 +1,34 @@
+flowchart TD
+  define(["You create a<br/>CustomResourceDefinition"])
+  names["Naming controller<br/>is the name free?"]
+  established["Established<br/>the API is served"]
+  request(["Request for<br/>a custom object"])
+  handler["crdHandler<br/>finds the definition"]
+  info["Serving info<br/>built on first use"]
+  prune["Prune and default<br/>by the schema"]
+  validate["Validate<br/>OpenAPI and CEL rules"]
+  convert["Convert versions<br/>none, or a webhook"]
+  store["Same store as<br/>built-in types"]
+
+  define --> names --> established
+  established -. "enables" .-> handler
+  request --> handler --> info
+  info --> prune --> validate --> store
+  info -.-> convert
+  convert -.-> store
+
+  %% @title Custom resources
+  %% @dive store ./storage.fathom.mmd
+  %% @info names Two definitions in the same group cannot claim the same plural, singular, short or
+  %%   kind name. The result is the `NamesAccepted` condition.
+  %% @info handler No code is generated or loaded. One handler looks up the definition for each
+  %%   request by resource and group. See
+  %%   [customresource_handler.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiextensions-apiserver/pkg/apiserver/customresource_handler.go).
+  %% @info info Holds the schema, validators, converters and storage for one definition. It is
+  %%   rebuilt when the definition changes.
+  %% @info prune Fields the schema does not mention are dropped, unless it sets
+  %%   `x-kubernetes-preserve-unknown-fields`. A typo in a field name is therefore not
+  %%   stored. By default the server only warns about it, but `kubectl` asks for strict checking, and then
+  %%   the request is refused.
+  %% @info convert Objects are stored in one version, whichever version the client used. Without a
+  %%   conversion webhook, only the `apiVersion` field changes between versions.

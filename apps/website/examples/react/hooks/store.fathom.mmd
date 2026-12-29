@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant store as Store
+  participant render as Render
+  participant hook as useSyncExternalStore
+  participant commit as Commit
+
+  render->>hook: component A calls it
+  hook->>store: getSnapshot() gives 1
+  Note over render: Yields to the browser
+  store->>store: an event sets it to 2
+  render->>hook: component B calls it
+  hook->>store: getSnapshot() gives 2
+  render->>store: before the commit, check again
+  Note over render: A has 1, the store has 2
+  render->>render: render again without yielding
+  render->>commit: both show 2
+  commit->>store: subscribe()
+
+  %% @title Reading from an outside store
+  %% @note Two parts of the screen showing different versions of the same data is
+  %%   called tearing. It can only happen in a render that yields, so only
+  %%   renders that are allowed to yield are checked. See
+  %%   `isRenderConsistentWithExternalStores` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %% @dive render ../render
+  %% @info store Any state kept outside React. React's own state does not have this problem,
+  %%   because updates wait in a queue while a render is going on.
+  %% @info hook `getSnapshot` has to return the same object while nothing has changed, since results
+  %%   are compared with `Object.is`. A new object each time leads to an endless loop of renders.
+  %% @info commit After subscribing, each change in the store compares snapshots. If they
+  %%   differ, it schedules a render in `SyncLane`. These updates cannot be made in the background, even inside
+  %%   `startTransition`.

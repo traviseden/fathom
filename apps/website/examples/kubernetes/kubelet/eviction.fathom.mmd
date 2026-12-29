@@ -1,0 +1,38 @@
+flowchart LR
+  measure["Measure memory,<br/>disk and PIDs"]
+  met{"Below a<br/>threshold?"}
+  condition["Report<br/>node pressure"]
+  reclaim["Disk: delete dead<br/>containers and<br/>unused images"]
+  enough{"Enough freed?"}
+  rank["Rank the pods"]
+  kill["Evict the first one<br/>phase Failed"]
+  wait["Wait, then<br/>measure again"]
+
+  measure --> met
+  met -- "no" --> wait
+  met -- "yes" --> condition --> reclaim --> enough
+  enough -- "yes" --> wait
+  enough -- "no" --> rank --> kill --> wait
+  wait --> measure
+
+  %% @title Eviction under node pressure
+  %% @note If memory runs out before the kubelet can act, the kernel picks a process
+  %%   to kill by its OOM score. Best effort Pods have the worst score. Burstable
+  %%   ones do better the more memory they request. Guaranteed Pods are nearly
+  %%   exempt. The numbers are in
+  %%   [policy.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/qos/policy.go),
+  %%   and the cgroup values in
+  %%   [helpers_linux.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/cm/helpers_linux.go).
+  %% @info measure Every 10 seconds. The default limits on Linux are 100Mi of free memory, 10% of the
+  %%   node's disk and 15% of the image disk, plus 5% of the inodes on each.
+  %% @info condition The control plane turns these conditions into taints, so that new Pods go
+  %%   elsewhere. The kubelet itself also refuses new Pods. Under memory pressure alone it
+  %%   refuses only best effort Pods. Critical Pods are always let in.
+  %% @info rank For memory: Pods that use more than they requested come first, then lower priority,
+  %%   then the largest use above the request. A Pod that stays within its requests is
+  %%   among the last.
+  %% @info kill One Pod at a time, then the kubelet looks again. Critical Pods, which include static
+  %%   Pods, are not evicted. This is separate from the kernel's out-of-memory killer, which can act
+  %%   first if memory runs out quickly.
+  %%   .
+  %%   See [eviction_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/eviction/eviction_manager.go).

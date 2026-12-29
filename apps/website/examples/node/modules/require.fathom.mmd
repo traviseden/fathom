@@ -1,0 +1,43 @@
+flowchart LR
+  start(["require('./b')"])
+  resolve["Resolve to<br/>a file name"]
+  builtin["Built-in<br/>module"]
+  cached{"In<br/>Module._cache?"}
+  subgraph new["Load it"]
+    direction TB
+    create["Create a Module,<br/>put it in the cache"]
+    read["Read the file"]
+    compile["Compile as<br/>a function"]
+    run["Call it with exports,<br/>require, module"]
+    create --> read --> compile --> run
+  end
+  result(["module.exports"])
+
+  start --> resolve
+  resolve -- "node:fs" --> builtin --> result
+  resolve --> cached
+  cached -- yes --> result
+  cached -- no --> new --> result
+
+  %% @title What require() does
+  %% @note V8 compiles the source as the body of a function with five parameters:
+  %%   `exports`, `require`, `module`, `__filename` and `__dirname`. That is why
+  %%   they look like globals, and why a top-level `const` stays private to the
+  %%   file.
+  %%   .
+  %%   If the source turns out to be ESM, it goes to the ESM loader instead.
+  %% @dive resolve ./resolve.fathom.mmd
+  %% @dive builtin ./builtins.fathom.mmd
+  %% @dive compile ./cache.fathom.mmd
+  %% @dive read ./hooks.fathom.mmd
+  %% @info start Every module gets its own `require`, which knows the folder to start from. All of this is
+  %%   synchronous and in
+  %%   [cjs/loader.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/cjs/loader.js).
+  %% @info cached The key is the full file name, so two paths to one file share one module. Deleting a
+  %%   key from `require.cache` makes the next `require()` load the file again.
+  %% @info create The module is cached **before** its code runs. If `a` requires `b` and `b` requires
+  %%   `a`, then `b` gets the exports `a` has set so far, and there is no endless loop.
+  %%   .
+  %%   If loading throws, the entry is removed again.
+  %% @info run `exports` and `module.exports` start as the same object. Assigning to `module.exports`
+  %%   replaces what the caller gets. Assigning to `exports` only changes a local variable.

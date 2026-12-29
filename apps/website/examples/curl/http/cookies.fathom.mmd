@@ -1,0 +1,28 @@
+flowchart TB
+  subgraph store["A response arrives"]
+    direction LR
+    header(["Set-Cookie"]) --> parse["Parse name,<br/>value, attributes"] --> checks{"Domain and prefix<br/>rules hold?"}
+    checks -- yes --> replace["Store, or replace<br/>the same cookie"]
+    checks -- no --> ignore(["Ignored"])
+  end
+  jar[("Cookie jar<br/>63 lists")]
+  subgraph use["A request is made"]
+    direction LR
+    match["Same domain and<br/>path, not expired"] --> secure["Secure ones<br/>only over HTTPS"] --> sort["Longest path<br/>first"] --> out(["Cookie header"])
+  end
+  store --> jar --> use
+
+  %% @title Cookies
+  %% @note Cookies are off until the application turns them on. They can be loaded
+  %%   from a file and saved to one.
+  %% @info checks A server can only set a cookie for its own domain. A cookie for a
+  %%   whole suffix such as `co.uk` is refused when curl is built with libpsl,
+  %%   which knows that list. `__Secure-` and `__Host-` in front of a name demand
+  %%   more.
+  %%   .
+  %%   See [cookie.c](https://github.com/curl/curl/blob/460c958455/lib/cookie.c).
+  %% @info jar A list is chosen by the last two parts of the host name, so a request does
+  %%   not look at all cookies.
+  %% @info secure A direct connection to `localhost`, `127.0.0.1` or `::1` counts as safe as well.
+  %% @info out At most 150 cookies and about 8 KB are sent. If there are more, the ones
+  %%   that a less trusted source could have set are left out first.

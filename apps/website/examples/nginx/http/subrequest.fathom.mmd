@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant M as Main request
+  participant A as Subrequest A
+  participant B as Subrequest B
+  participant C as Client
+
+  M->>C: start of the page
+  M->>A: ngx_http_subrequest()
+  M->>B: ngx_http_subrequest()
+  Note over A,B: each runs through the phases
+  B->>B: output ready first, so it is queued
+  A->>C: output, it is A's turn
+  A->>M: finished, wake the parent
+  M->>B: your turn
+  B->>C: queued output
+  B->>M: finished
+  M->>C: rest of the page
+
+  %% @title A page made of subrequests
+  %% @note A subrequest has an `ngx_http_request_t` of its own, but shares the main
+  %%   request's connection, memory pool and variables. Most start at the server
+  %%   rewrite phase, and all of them skip the access phase. They can nest about
+  %%   50 deep.
+  %% @dive A ./phases.fathom.mmd
+  %% @dive C ../filters/write.fathom.mmd
+  %% @info M A page with two server side includes. `auth_request`, `mirror` and the cache's background
+  %%   update are subrequests too, and their output is not sent.
+  %% @info B Subrequests can run at the same time and finish in any order. The connection's `data` field
+  %%   points at the one that may write now, and the postpone filter holds back the rest. See
+  %%   [ngx_http_postpone_filter_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_postpone_filter_module.c).

@@ -1,0 +1,37 @@
+flowchart TD
+  kubectl(["kubectl apply"])
+  api["API server<br/>checks and stores objects"]
+  etcd[("etcd")]
+  controllers["Controllers<br/>make the cluster match"]
+  scheduler["Scheduler<br/>picks a node for each pod"]
+  kubelet["Kubelet<br/>runs pods on one node"]
+  proxy["kube-proxy<br/>routes Service traffic"]
+  runtime["Container runtime"]
+
+  kubectl -- "objects" --> api
+  api <--> etcd
+  controllers <-- "watch, then write" --> api
+  scheduler <-- "watch pods, bind" --> api
+  kubelet <-- "watch pods, report status" --> api
+  api -- "Services and<br/>EndpointSlices" --> proxy
+  kubelet -- "CRI calls" --> runtime
+
+  %% @title Kubernetes
+  %% @note The API server is the one component here that talks to etcd. The
+  %%   scheduler, the controllers and the kubelets are all its clients. See the
+  %%   [cmd
+  %%   directory](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/cmd),
+  %%   which has an entry point for each program.
+  %%   .
+  %%   The container runtime is a separate program, such as containerd, that is
+  %%   not part of this repository. The kubelet talks to it over gRPC through the
+  %%   Container Runtime Interface, defined in
+  %%   [cri-api](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/staging/src/k8s.io/cri-api).
+  %% @dive kubectl ./apply
+  %% @dive api ./apiserver
+  %% @dive etcd ./apiserver/storage.fathom.mmd
+  %% @dive controllers ./controllers
+  %% @dive scheduler ./scheduler
+  %% @dive kubelet ./kubelet
+  %% @dive proxy ./network
+  %% @dive runtime ./kubelet/syncpod.fathom.mmd

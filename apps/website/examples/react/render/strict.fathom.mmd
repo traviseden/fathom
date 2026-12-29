@@ -1,0 +1,28 @@
+flowchart TD
+  strict["Inside StrictMode,<br/>development build"]
+  render["Component is<br/>called twice"]
+  memo["useMemo functions and<br/>initializers run twice"]
+  mount["New component<br/>is committed"]
+  run["Effects run"]
+  clean["Their cleanups run"]
+  again["Effects run again"]
+  impure(["Shows code that<br/>is not pure"])
+  leak(["Shows effects that<br/>do not clean up"])
+
+  strict --> render & memo
+  strict --> mount
+  render --> impure
+  memo --> impure
+  mount --> run --> clean --> again --> leak
+
+  %% @title What StrictMode does twice
+  %% @dive run ../commit/effects.fathom.mmd
+  %% @info strict Production builds do none of this.
+  %% @info render React uses the result of the second call. A real render can be thrown away and repeated in
+  %%   the same way, so a component that breaks here can also break without StrictMode. See
+  %%   `renderWithHooks` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %% @info mount Only when a component appears, not on every update.
+  %% @info clean State is kept in between. This happens for real when `<Activity>` hides its
+  %%   children and shows them again, so effects have to survive it. See `doubleInvokeEffectsOnFiber`
+  %%   in [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).

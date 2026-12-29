@@ -1,0 +1,36 @@
+flowchart LR
+  subgraph plain["http://"]
+    tcp1["TCP"]
+  end
+  subgraph https["https:// with HTTP/2"]
+    h2["HTTP/2"] --> ssl2["SSL"] --> tcp2["TCP"]
+  end
+  subgraph proxied["https:// through an HTTPS proxy"]
+    ssl3["SSL<br/>to the server"] --> h1p["H1-PROXY"] --> sslp["SSL-PROXY<br/>to the proxy"] --> tcp3["TCP"]
+  end
+  subgraph quic["https:// with HTTP/3"]
+    h3["HTTP/3"] --> udp["UDP"]
+  end
+  net(["Network"])
+
+  tcp1 --> net
+  tcp2 --> net
+  tcp3 --> net
+  udp --> net
+
+  %% @title Four finished chains
+  %% @note Everything above the TLS filter is plain text and everything below is
+  %%   encrypted. Filters that only helped to connect have been removed.
+  %% @dive h2 ../http/h2.fathom.mmd
+  %% @dive ssl2 ../tls
+  %% @dive h1p ./proxy.fathom.mmd
+  %% @info tcp1 The whole chain is one filter. HTTP/1.1 has no filter of its own: the
+  %%   HTTP code writes its text straight to the chain.
+  %% @info ssl3 Two layers of TLS. The outer one ends at the proxy. The inner one ends
+  %%   at the server, so the proxy cannot read what passes through.
+  %% @info h3 QUIC includes encryption, so there is no separate TLS filter. This one
+  %%   does the work of three layers, using ngtcp2 and nghttp3 or using quiche.
+  %%   .
+  %%   See [cf-ngtcp2.c](https://github.com/curl/curl/blob/460c958455/lib/vquic/cf-ngtcp2.c).
+  %% @info udp Sockets are at the bottom of every chain. See
+  %%   [cf-socket.c](https://github.com/curl/curl/blob/460c958455/lib/cf-socket.c).

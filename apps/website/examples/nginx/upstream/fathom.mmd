@@ -1,0 +1,32 @@
+flowchart LR
+  handler["proxy_pass handler<br/>read the body"]
+  cache{"In the cache?"}
+  request["Build the request"]
+  balance["Choose a server"]
+  connect["Connect, or reuse<br/>a connection"]
+  exchange["Send, then read<br/>the headers"]
+  next["Failed: next server"]
+  relay["Relay the body"]
+  filters["Output filters"]
+
+  handler --> cache
+  cache -- "yes, still fresh" --> filters
+  cache -- no --> request --> balance --> connect --> exchange
+  exchange --> relay --> filters
+  connect & exchange -- error --> next --> balance
+  relay -. "store a copy" .-> cache
+
+  %% @title Proxying to an upstream server
+  %% @note The same machinery serves `proxy_pass`, `fastcgi_pass`, `uwsgi_pass`,
+  %%   `scgi_pass`, `grpc_pass` and `memcached_pass`. Each module supplies
+  %%   functions to build a request and read a response. See
+  %%   [ngx_http_upstream.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_upstream.c).
+  %% @dive handler ../http/body.fathom.mmd
+  %% @dive exchange ./conversation.fathom.mmd
+  %% @dive cache ../cache
+  %% @dive balance ./balance.fathom.mmd
+  %% @dive connect ./keepalive.fathom.mmd
+  %% @dive next ./retry.fathom.mmd
+  %% @dive relay ./relay.fathom.mmd
+  %% @dive filters ../filters
+  %% @info request Built once. If the first server fails, the same bytes are sent to the next.

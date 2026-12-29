@@ -1,0 +1,43 @@
+classDiagram
+  direction LR
+  class ssl_filter["SSL filter"] {
+    peer
+    alpn
+    state
+    ssl_impl
+  }
+  class Curl_ssl {
+    info
+    supports
+    do_connect()
+    recv_plain()
+    send_plain()
+    shut_down()
+  }
+  class OpenSSL
+  class GnuTLS
+  class wolfSSL
+  class mbedTLS
+  class Rustls
+  class Schannel
+
+  ssl_filter --> Curl_ssl : calls
+  Curl_ssl <|.. OpenSSL
+  Curl_ssl <|.. GnuTLS
+  Curl_ssl <|.. wolfSSL
+  Curl_ssl <|.. mbedTLS
+  Curl_ssl <|.. Rustls
+  Curl_ssl <|.. Schannel
+
+  %% @title TLS backends
+  %% @info Curl_ssl A table of functions. Each TLS library has one file that fills it
+  %%   in, and the code for TLS over TCP does not need to know which
+  %%   library is used. HTTP/3 has its own code for some of them.
+  %%   .
+  %%   See [vtls_int.h](https://github.com/curl/curl/blob/460c958455/lib/vtls/vtls_int.h).
+  %% @info ssl_filter A build can contain several libraries. One is then chosen for the
+  %%   whole process before the first use, with `curl_global_sslset()` or the
+  %%   `CURL_SSL_BACKEND` environment variable.
+  %% @info OpenSSL This backend also serves the libraries that are derived from
+  %%   OpenSSL: BoringSSL, AWS-LC, LibreSSL and quictls.
+  %% @info Schannel The TLS library that is part of Windows.

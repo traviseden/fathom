@@ -1,0 +1,31 @@
+flowchart LR
+  msg["Message: I am B,<br/>I own slot 7, epoch 12"]
+  known{"Whose is slot 7<br/>in my table?"}
+  newer{"Is 12 higher than<br/>the owner's epoch?"}
+  take["Slot 7 belongs<br/>to B now"]
+  update["Send B an UPDATE<br/>with the owner"]
+  lost{"Was it my<br/>last slot?"}
+  follow["Become a<br/>replica of B"]
+  clean["Delete the keys<br/>I have in slot 7"]
+
+  msg --> known
+  known -- "nobody's" --> take
+  known -- "another node's" --> newer
+  newer -- yes --> take
+  newer -- "no, lower" --> update
+  take -- "it was mine" --> lost
+  lost -- yes --> follow
+  lost -- no --> clean
+
+  %% @title Who owns a slot
+  %% @info msg Every message contains a bitmap of the sender's slots and its config epoch, a number
+  %%   that is raised when slots change hands. A replica sends those of its master. There is no central
+  %%   table. All nodes apply
+  %%   the same rule and end up with the same answer.
+  %% @info newer Two masters can end up with the same epoch. The one with the smaller node ID
+  %%   then takes a new, higher epoch for itself. See `clusterHandleConfigEpochCollision()` in
+  %%   [cluster_legacy.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_legacy.c).
+  %% @info update This is how a master that was away learns that it has been replaced.
+  %% @info follow The default. With `cluster-allow-replica-migration no`, this happens only if B
+  %%   owns no slots besides the ones it took from this node.
+  %% @info clean After an atomic slot migration the keys are removed in the background instead.

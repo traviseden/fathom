@@ -1,0 +1,31 @@
+flowchart LR
+  writer(["Create, update,<br/>delete"])
+  txn["Transaction<br/>if revision unchanged"]
+  etcd[("etcd")]
+  reflector["Reflector<br/>one watch per type"]
+  subgraph cache["Watch cache, one per type"]
+    current[("Current objects")]
+    history[("Recent events<br/>ring buffer")]
+  end
+  readers(["Get and list"])
+  watchers(["Watchers<br/>controllers, kubelets"])
+
+  writer --> txn --> etcd
+  etcd -- "watch" --> reflector
+  reflector --> current
+  reflector --> history
+  current --> readers
+  history -- "each event, to<br/>each watcher" --> watchers
+
+  %% @title Storage and the watch cache
+  %% @note Quiet watches that ask for bookmarks get one about once a minute: an event
+  %%   with no object, only a newer version to resume from. The code is in
+  %%   [cacher].
+  %% @dive watchers ../controllers/informer.fathom.mmd
+  %% @dive history ./watch.fathom.mmd
+  %% @dive txn ./update.fathom.mmd
+  %% @dive writer ./delete.fathom.mmd
+  %% @info reflector One watch on etcd for each resource type serves any number of clients. Without
+  %%   it, every kubelet and controller would need its own.
+  %% @info current Most reads are answered from memory. For a read that must be up to date, the
+  %%   server asks etcd for its current revision, and waits until the cache has caught up.

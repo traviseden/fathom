@@ -1,0 +1,27 @@
+stateDiagram-v2
+  Init: Init
+  Running: Running
+  Exiting: Shutting down gracefully
+  Exit: Exit
+
+  [*] --> Init: forked by the master
+  Init --> Running: init_process() of every module
+  Running --> Running: handle events and timers
+  Running --> Exiting: QUIT
+  Running --> Exit: TERM
+  Exiting --> Exiting: finish open requests
+  Exiting --> Exit: no timers left
+  Exiting --> Exit: TERM
+  Exit --> [*]
+
+  %% @title The life of a worker
+  %% @dive Running ../event
+  %% @info Init Applies limits and CPU affinity. If started as root it changes to the
+  %%   configured group and user, so request handling runs without root rights.
+  %% @info Exiting The worker closes its listening sockets and idle connections. Requests in
+  %%   progress go on as normal. With `worker_shutdown_timeout` set, connections still open
+  %%   when it expires are closed.
+  %% @info Exit The worker leaves when the only timers left are ones marked `cancelable`. Waiting
+  %%   for a client or an upstream server sets an ordinary timer, so it keeps the worker alive. See
+  %%   `ngx_worker_process_cycle()` in
+  %%   [ngx_process_cycle.c](https://github.com/nginx/nginx/blob/410864a114/src/os/unix/ngx_process_cycle.c).

@@ -1,0 +1,44 @@
+flowchart LR
+  subgraph once["Once per process"]
+    direction TB
+    options["Parse options<br/>and NODE_OPTIONS"]
+    v8["Start V8 and<br/>its worker threads"]
+    options --> v8
+  end
+  subgraph instance["The main instance"]
+    direction TB
+    environment["Environment<br/>from a snapshot"]
+    choose["Choose a<br/>main script"]
+    prepare["Prepare<br/>for this run"]
+    preload["--require<br/>modules"]
+    entry["Load app.js"]
+    environment --> choose --> prepare --> preload --> entry
+  end
+  subgraph after["Then"]
+    direction TB
+    loop["Event loop"]
+    exit(["Exit"])
+    loop --> exit
+  end
+
+  once --> instance --> after
+
+  %% @title Startup
+  %% @dive environment ./snapshot.fathom.mmd
+  %% @dive choose ./main.fathom.mmd
+  %% @dive entry ../modules
+  %% @dive loop ../loop
+  %% @dive exit ../exit
+  %% @info options Done by `InitializeOncePerProcessInternal()` in
+  %%   [node.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node.cc). A bad option stops the process
+  %%   here, before there is any JavaScript to run.
+  %% @info v8 V8 gets a *platform* from Node: the threads it uses for background work such as
+  %%   garbage collection and compiling. They are separate from the libuv thread pool.
+  %% @info prepare `prepareMainThreadExecution()` does what cannot be stored in a snapshot,
+  %%   because it depends on this command line and this environment: `process.argv`, warnings,
+  %%   the permission model, source maps, the IPC channel to a parent, and the module loaders.
+  %%   .
+  %%   It is in
+  %%   [pre_execution.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/pre_execution.js).
+  %% @info preload `--require` modules load at the end of that preparation. `--import` modules
+  %%   load a little later, through the ESM loader, right before the entry point.

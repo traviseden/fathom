@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant tcp as TCP handle
+  participant parser as Parser<br/>C++, llhttp
+  participant server as http.Server<br/>JavaScript
+  participant js as Your handler
+
+  tcp->>parser: bytes, not through a stream
+  parser->>parser: collect request line and headers
+  parser->>server: parserOnHeadersComplete()
+  server->>server: create req and res
+  server->>js: 'request' event (req, res)
+  parser->>server: parserOnBody(chunk)
+  server->>js: req 'data' event
+  parser->>server: parserOnMessageComplete()
+  server->>js: req 'end' event
+  js->>server: res.end('hello')
+  server->>tcp: headers and body in one write
+  Note over tcp,server: Kept open for the next request
+
+  %% @title An HTTP request, in the server
+  %% @note Your handler starts as soon as the headers are in. The body may still be
+  %%   on its way, which is why you read `req` as a stream.
+  %%   .
+  %%   Ticks and promises from your handler wait until the parser hands over a
+  %%   piece of a body, or has gone through all the bytes of this read.
+  %%   .
+  %%   The parser takes the bytes from the socket's handle in C++. The socket
+  %%   itself emits no `data` events, which saves a trip through JavaScript for
+  %%   every read. If you add a `data` listener to the socket, it goes back to
+  %%   the normal path.
+  %% @dive tcp ../net/listen.fathom.mmd
+  %% @dive server ./connection.fathom.mmd
+  %% @dive js ../streams/backpressure.fathom.mmd
+  %% @info parser Called back by llhttp as it recognises each part. Pieces of a body in one read are joined, so JavaScript is called less often. See
+  %%   [node_http_parser.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_http_parser.cc).

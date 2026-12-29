@@ -1,0 +1,30 @@
+flowchart LR
+  subgraph tick["At each physics tick"]
+    direction TB
+    old["Previous transform =<br/>current transform"] --> new["Nodes and physics<br/>set a new current one"]
+  end
+  subgraph frame["At each frame"]
+    direction TB
+    fraction["How far between<br/>two ticks is it?"] --> mix["Mix previous<br/>and current"] --> server["Give the result<br/>to the renderer"]
+  end
+  screen(["Smooth motion,<br/>one tick late"])
+  jump["reset_physics_interpolation()"]
+
+  tick --> frame --> screen
+  jump -. "after a teleport" .-> old
+
+  %% @title Smooth motion between ticks
+  %% @note With physics interpolation turned on, objects are drawn between their last
+  %%   two positions, by how far the frame is between two ticks. Motion then
+  %%   looks smooth even when the screen is faster than the physics.
+  %% @dive fraction ../loop/timer.fathom.mmd
+  %% @dive new ../scene/transform.fathom.mmd
+  %% @info old Off by default. The setting is `physics/common/physics_interpolation`. At 60 ticks and 144
+  %%   frames per second, objects would otherwise stand still in some frames and jump in others.
+  %% @info mix In 3D the scene tree does it, in
+  %%   [scene_tree_fti.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/scene_tree_fti.cpp).
+  %%   In 2D the renderer does it. Only what is drawn is mixed. `global_position` in a script is still the
+  %%   real one.
+  %% @info screen The next tick is not known yet, so the picture shows the way from the last one to the
+  %%   current one.
+  %% @info jump Without it, an object that is put somewhere else would be seen flying there.

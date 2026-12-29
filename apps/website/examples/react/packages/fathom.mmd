@@ -1,0 +1,45 @@
+flowchart TD
+  app(["Your code"])
+  react["react<br/>elements and the hook API"]
+  shared[("Shared internals<br/>H, A, T, S")]
+  reactdom["react-dom<br/>createRoot()"]
+  reconciler["react-reconciler<br/>fibers, render, commit"]
+  scheduler["scheduler"]
+  config["Host config<br/>react-dom-bindings"]
+  server["react-server<br/>Fizz and Flight"]
+  native["React Native<br/>its own host config"]
+
+  app --> react
+  app --> reactdom
+  react -- "calls through" --> shared
+  reconciler -- "fills in while rendering" --> shared
+  server -- "fills in while rendering" --> shared
+  reactdom --> reconciler
+  native --> reconciler
+  reconciler --> scheduler
+  reconciler --> config
+
+  %% @title How the packages fit together
+  %% @note `react-reconciler` is bundled into each renderer, not loaded from npm by
+  %%   `react-dom`. It never calls the DOM by itself. The server renderers, Fizz
+  %%   and Flight, have their own way of calling components and do not use it.
+  %%   .
+  %%   The reconciler imports a file for its host that only throws an error,
+  %%   [ReactFiberConfig.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberConfig.js).
+  %%   The bundling script replaces it with the version for each renderer, so
+  %%   there is no lookup when React runs.
+  %%   .
+  %%   Feature flags are swapped the same way, in
+  %%   [forks.js](https://github.com/react/react/blob/599f5cd016/scripts/rollup/forks.js).
+  %%   The experimental builds and React Native get their own flags file.
+  %%   .
+  %%   `react` and the renderers share one internal object. The build of `react`
+  %%   for Server Components has a separate one.
+  %% @dive reconciler ../render
+  %% @dive scheduler ../schedule/tasks.fathom.mmd
+  %% @dive config ../dom
+  %% @dive server ../server
+  %% @dive shared ../hooks
+  %% @info react Small. It creates elements and exports hooks, but contains no code that renders. That way
+  %%   a component can import `react` without knowing where it will run. See
+  %%   [packages/react/src](https://github.com/react/react/tree/599f5cd016/packages/react/src).

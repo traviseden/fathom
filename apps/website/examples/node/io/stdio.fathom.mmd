@@ -1,0 +1,29 @@
+flowchart LR
+  log(["console.log(value)"])
+  format["Format<br/>like util.format()"]
+  stdout["process.stdout<br/>.write(text)"]
+  what{"What is it<br/>connected to?"}
+  tty["Terminal<br/>tty.WriteStream"]
+  file["File<br/>SyncWriteStream"]
+  pipe["Pipe or socket<br/>net.Socket"]
+  now["Written while<br/>the program waits"]
+  later["May be written<br/>later"]
+
+  log --> format --> stdout --> what
+  what --> tty & file & pipe
+  tty & file --> now
+  pipe -- "a pipe on Windows" --> now
+  pipe -- "all others" --> later
+
+  %% @title What console.log() does
+  %% @dive pipe ../streams/backpressure.fathom.mmd
+  %% @info stdout Created when you first use it. The choice of stream is made by
+  %%   `createWritableStdioStream()` in
+  %%   [is_main_thread.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/bootstrap/switches/is_main_thread.js).
+  %%   In a worker thread it is a stream that sends the text to the main thread.
+  %% @info now A slow terminal or disk then slows down the whole program, because the event loop waits
+  %%   too. The text is normally out before `log()` returns. After a very long text to a terminal, the
+  %%   next one can wait in a queue for a moment.
+  %% @info later `process.exit()` right after a large `console.log()` into a pipe can lose the end of
+  %%   the text. Set `process.exitCode` and let the program finish
+  %%   instead.

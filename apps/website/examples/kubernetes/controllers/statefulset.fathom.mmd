@@ -1,0 +1,29 @@
+flowchart LR
+  sort["Sort its pods<br/>by number"]
+  walk{"From 0 up:<br/>is each one ready?"}
+  create["Create web-2<br/>and its claims"]
+  wait["Wait for it<br/>touch nothing else"]
+  extra{"Any above<br/>replicas?"}
+  shrink["Delete the<br/>highest one"]
+  old{"Any with an<br/>old template?"}
+  update["Replace the<br/>highest old one"]
+
+  sort --> walk
+  walk -- "missing" --> create --> wait
+  walk -- "not ready" --> wait
+  walk -- "all ready" --> extra
+  extra -- "yes" --> shrink --> wait
+  extra -- "no" --> old
+  old -- "yes" --> update --> wait
+
+  %% @title StatefulSet controller
+  %% @note The claims are created before the Pod, from `volumeClaimTemplates`. By
+  %%   default they are kept when the set is scaled down or deleted.
+  %% @dive create ../storage
+  %% @info sort A Pod's name is the set's name and a number, so `web-2` is always `web-2`. When it is
+  %%   replaced, the new Pod gets the same name and the same claims, and therefore the same data.
+  %% @info wait The default policy is `OrderedReady`. With `podManagementPolicy: Parallel` all Pods are created
+  %%   or deleted without waiting for each other.
+  %% @info update Goes from the highest number down, and stops at `partition` if one is set. By default one Pod is
+  %%   replaced at a time. See
+  %%   [stateful_set_control.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/statefulset/stateful_set_control.go).

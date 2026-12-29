@@ -1,0 +1,38 @@
+flowchart TD
+  use["use(promise)"]
+  value(["Returns the value"])
+  failed(["Throws the reason,<br/>as an error"])
+  throw["Throws, and the<br/>component stops"]
+  boundary{"Nearest Suspense<br/>boundary"}
+  fallback["Commit the fallback"]
+  keep["Keep the old screen"]
+  resolve["The promise resolves,<br/>render again"]
+
+  use -- "resolved" --> value
+  use -- "rejected" --> failed
+  use -- "pending" --> throw --> boundary
+  boundary -- "new, or not<br/>in a transition" --> fallback
+  boundary -- "in a transition, already<br/>showing content" --> keep
+  fallback --> resolve
+  keep --> resolve
+  resolve --> use
+
+  %% @title How Suspense waits
+  %% @note JavaScript cannot pause a normal function, so React ends it with a special
+  %%   exception and calls it again later. In a render that can be sliced, React
+  %%   first yields once, in case the promise resolves right away.
+  %%   .
+  %%   In a transition, React keeps the old screen. Hiding what the user is
+  %%   looking at would be worse than waiting. A boundary that is new in this
+  %%   render hides nothing, so its fallback is shown even in a transition.
+  %% @dive boundary ./boundary.fathom.mmd
+  %% @dive throw ./errors.fathom.mmd
+  %% @dive keep ../transitions
+  %% @dive failed ./errors.fathom.mmd
+  %% @dive resolve ./waking.fathom.mmd
+  %% @info use Writes `status` and `value` on the promise, so the next render can read the
+  %%   result without waiting. The promise has to be the same object each time, so it
+  %%   should not be created while rendering on the client. See
+  %%   [ReactFiberThenable.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberThenable.js).
+  %% @info fallback React then renders the siblings that were skipped, without showing them, so that
+  %%   they can start loading their own data.

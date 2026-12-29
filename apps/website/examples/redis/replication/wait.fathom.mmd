@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant client as Client
+  participant master as Master
+  participant r1 as Replica 1
+  participant r2 as Replica 2
+
+  client->>master: SET balance 10
+  master-->>client: OK
+  master->>r1: SET balance 10
+  master->>r2: SET balance 10
+  client->>master: WAIT 1 1000
+  master->>r1: REPLCONF GETACK
+  master->>r2: REPLCONF GETACK
+  r1-->>master: ACK offset, FACK offset
+  master-->>client: 1
+  r2-->>master: ACK offset, FACK offset
+
+  %% @title Waiting for replicas
+  %% @note Each replica reports two numbers. The first is what it has applied. The
+  %%   second, sent when it uses an AOF, is what it has synced to disk. `WAITAOF`
+  %%   waits for that one, and can include the master's own disk.
+  %% @dive r1 ./backlog.fathom.mmd
+  %% @info client `WAIT 1 1000` means: until one replica has the writes of this connection, or one
+  %%   second has passed. The reply is the number of replicas that have them, so the
+  %%   client must compare it.
+  %% @info master Remembers for each client the offset after its last write. An acknowledgment
+  %%   at or past that offset counts. See
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).
+  %%   .
+  %%   This does not make Redis strongly consistent. The write is already visible to others, and a
+  %%   failover can still pick a replica that lacks it.

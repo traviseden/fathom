@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant user as User
+  participant root as Root listener
+  participant react as Reconciler
+  participant dom as Clicked button
+
+  user->>root: click, capture phase
+  root->>root: find the fiber of the target
+  Note over root: Inside a boundary not hydrated yet
+  root->>react: attemptSynchronousHydration()
+  react->>dom: hydrate the boundary in SyncLane
+  root->>root: look again, nothing in the way
+  root->>dom: capture handlers
+  user->>root: same click, bubble phase
+  root->>dom: onClick
+
+  %% @title Clicking before hydration is done
+  %% @info user The click lands on HTML from the server. The button is visible but has no React
+  %%   component behind it yet.
+  %%   .
+  %%   `pointerdown` and `mousedown` are handled in the same way. They come before the click, so
+  %%   the button is often hydrated by then.
+  %% @info root The whole hydration happens between two phases of one event. See `dispatchEvent` in
+  %%   [ReactDOMEventListener.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/ReactDOMEventListener.js).
+  %%   .
+  %%   If the boundary cannot be hydrated now, because its code or HTML is missing, React stops the event and the click is
+  %%   lost. Hover and focus are different: the latest one is stored and played back later. See
+  %%   [ReactDOMEventReplaying.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/ReactDOMEventReplaying.js).
+  %% @info react Boundaries around the target are hydrated from the outside in, until the button itself is
+  %%   reached. Others on the page keep waiting.

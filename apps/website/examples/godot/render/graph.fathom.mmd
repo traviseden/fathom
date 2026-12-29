@@ -1,0 +1,31 @@
+flowchart LR
+  code["Renderer code<br/>draw and compute lists"]
+  record["Record the command,<br/>do not run it"]
+  deps["Compare the buffers and<br/>textures it reads or writes"]
+  edges["Link it to the commands<br/>it has to wait for"]
+  levels["At the end of the frame:<br/>sort into levels"]
+  barriers["One group of barriers<br/>per level"]
+  driver["Driver<br/>native command buffer"]
+  gpu(["Submit and present"])
+
+  code --> record --> deps --> edges
+  edges -. "next command" .-> record
+  edges --> levels --> barriers --> driver --> gpu
+  driver -. "next level" .-> barriers
+
+  %% @title The command graph
+  %% @info code Written once against `RenderingDevice`, an interface close to Vulkan. Compute
+  %%   shaders in a project use the same one. See
+  %%   [rendering_device.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/rendering_device.cpp).
+  %% @info deps Every resource remembers the last command that wrote to it and how it is being
+  %%   used now.
+  %% @info edges Two commands that read the same texture in the same way need no order between them. A read
+  %%   after a write does.
+  %% @info levels A command's level is one more than the highest level it depends on. Commands
+  %%   in the same level are independent, so they can be put in any order.
+  %% @info barriers A barrier tells the GPU to finish some work and make its result visible. Each
+  %%   one can leave the GPU idle, so doing them together once per level is cheaper than one by
+  %%   one. The renderer code does not have to place them. See
+  %%   [rendering_device_graph.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/rendering_device_graph.cpp).
+  %% @info gpu The CPU goes on to the next frame while the GPU works on this one. A fence stops it
+  %%   from getting more than a few frames ahead.

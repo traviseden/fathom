@@ -1,0 +1,43 @@
+flowchart LR
+  setter(["curl_easy_setopt()"])
+  range{"Range of the<br/>option number?"}
+  long["Number"]
+  object["Pointer<br/>text, list, handle"]
+  func["Callback"]
+  off["64-bit number"]
+  blob["Block of memory"]
+  set[("data->set")]
+  perform(["Start of<br/>a transfer"])
+  url["Parse the URL"]
+
+  setter --> range
+  range -- "0" --> long
+  range -- "10000" --> object
+  range -- "20000" --> func
+  range -- "30000" --> off
+  range -- "40000" --> blob
+  long --> set
+  object --> set
+  func --> set
+  off --> set
+  blob --> set
+  set --> perform --> url
+
+  %% @title Setting options
+  %% @note The `curl` command uses this too. `config2setopts()` and its helpers
+  %%   translate the command's settings into libcurl options. See
+  %%   [config2setopts.c](https://github.com/curl/curl/blob/460c958455/src/config2setopts.c).
+  %%   .
+  %%   A wrong URL is not reported by `curl_easy_setopt()`. It is parsed when the
+  %%   transfer starts.
+  %% @dive url ./url.fathom.mmd
+  %% @dive perform ../transfer
+  %% @info range `curl_easy_setopt()` takes any type as its last argument, which C
+  %%   cannot check. The option's number says how to read it: each type has its
+  %%   own block of ten thousand numbers.
+  %%   .
+  %%   See `Curl_vsetopt()` in [setopt.c](https://github.com/curl/curl/blob/460c958455/lib/setopt.c).
+  %% @info object Text is copied, so the application may free its own string after the
+  %%   call. `CURLOPT_POSTFIELDS` is the exception and keeps the pointer.
+  %% @info set Options stay set. The next transfer with the same handle starts with
+  %%   them, until `curl_easy_reset()`.

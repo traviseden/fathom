@@ -1,0 +1,28 @@
+flowchart LR
+  import["Import<br/>make simpler versions"]
+  surface[("Mesh surface<br/>vertices, index lists")]
+  pose["Skeleton pose,<br/>blend shapes"]
+  compute["Compute shader<br/>moves the vertices"]
+  own[("Vertex buffer of<br/>this instance")]
+  lod["Choose the version by<br/>its error on the screen"]
+  join["Join equal objects<br/>into one draw"]
+  gpu(["Draw call"])
+
+  import --> surface
+  surface --> compute
+  pose --> compute --> own --> gpu
+  surface --> lod --> join --> gpu
+
+  %% @title From a mesh to a draw call
+  %% @note Each simpler version of a mesh leaves out triangles and keeps the same
+  %%   vertices, so it costs only one more list of indices. See
+  %%   [importer_mesh.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/resources/3d/importer_mesh.cpp).
+  %% @dive import ../resources/import.fathom.mmd
+  %% @dive gpu ./pipeline.fathom.mmd
+  %% @info compute Done once per frame for each visible character whose pose changed. The shadow, depth and colour
+  %%   passes then all draw the finished vertices. Compatibility uses a vertex shader for this. See
+  %%   [mesh_storage.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/storage_rd/mesh_storage.cpp).
+  %% @info lod Takes the simplest version whose difference would be at most one pixel. The limit is
+  %%   `mesh_lod_threshold`. A mesh with its own vertex buffer chooses a list of indices too.
+  %% @info join Objects with the same mesh and material that follow each other in the sorted list. Only
+  %%   Forward+ does this, and not for meshes with their own vertex buffer.

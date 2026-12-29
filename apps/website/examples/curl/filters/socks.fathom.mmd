@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant curl as SOCKS filter
+  participant dns as DNS
+  participant proxy as SOCKS5 proxy
+  participant server as Server
+
+  curl->>proxy: I can do: no login, or a password
+  proxy-->>curl: use a password
+  curl->>proxy: user name and password
+  proxy-->>curl: accepted
+  alt socks5h
+    curl->>proxy: connect to curl.se, port 443
+    proxy->>proxy: look up the name
+  else socks5
+    curl->>dns: address of curl.se?
+    dns-->>curl: an address
+    curl->>proxy: connect to this address, port 443
+  end
+  proxy->>server: connect
+  proxy-->>curl: done, or why not
+  curl->>server: everything after this passes through
+
+  %% @title A SOCKS5 proxy
+  %% @note The host name is looked up by curl or by the proxy, depending on the type.
+  %%   `socks5h` and `socks4a` leave it to the proxy.
+  %%   .
+  %%   A lookup outside the proxy shows the name to the local network. Use
+  %%   `socks5h` when that matters. SOCKS4 has the same pair, `socks4` and
+  %%   `socks4a`.
+  %% @dive dns ../dns
+  %% @info curl When the last answer has arrived, the filter only passes bytes on. TLS
+  %%   to the server is added above it.
+  %%   .
+  %%   See [socks.c](https://github.com/curl/curl/blob/460c958455/lib/socks.c).
+  %% @info proxy Does not look at the data. It can carry any protocol that uses TCP.

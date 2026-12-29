@@ -1,0 +1,41 @@
+sequenceDiagram
+  participant kernel as Kernel
+  participant uvloop as Event loop<br/>libuv
+  participant wrap as LibuvStreamWrap<br/>C++
+  participant socket as net.Socket<br/>JavaScript
+  participant js as Your code
+
+  Note over kernel,uvloop: No thread waits for this socket
+  kernel->>uvloop: poll: readable
+  uvloop->>wrap: ask for 64 KiB of memory
+  uvloop->>kernel: read()
+  kernel-->>uvloop: bytes
+  uvloop->>wrap: OnUvRead()
+  wrap->>socket: onStreamRead()
+  alt your code is listening
+    socket->>js: 'data' event
+  else the stream is paused
+    socket->>socket: keep it in the buffer
+    Note over socket: push() returns false: buffer full
+    socket->>wrap: readStop()
+    Note over kernel: fills up, and the sender has to wait
+    js->>socket: reads the data
+    socket->>wrap: readStart()
+  end
+
+  %% @title Follow a socket read
+  %% @note Socket reads happen on the main thread. The kernel has the data already,
+  %%   so `read()` returns at once and a thread pool would only add work. File
+  %%   reads are different, because they can block.
+  %%   .
+  %%   One busy socket gets at most 32 reads before the others get a turn. See
+  %%   [stream.c](https://github.com/nodejs/node/blob/56d3b8863d/deps/uv/src/unix/stream.c).
+  %%   .
+  %%   The bridge from C++ is `onStreamRead()` in
+  %%   [stream_base_commons.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/stream_base_commons.js).
+  %% @dive uvloop ../loop/poll.fathom.mmd
+  %% @dive wrap ../bindings/wrap.fathom.mmd
+  %% @dive socket ../streams
+  %% @info kernel Once its buffer for the connection is full, TCP tells the other side to stop sending.
+  %%   That is how a slow reader in JavaScript
+  %%   slows down a sender on another machine.

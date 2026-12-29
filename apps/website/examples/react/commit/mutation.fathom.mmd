@@ -1,0 +1,35 @@
+flowchart TD
+  fiber["Fiber with<br/>changes below it"]
+  delete["1. Delete removed children"]
+  children["2. Do the children"]
+  place["3. Insert or move<br/>its own DOM node"]
+  what{"What kind<br/>of fiber?"}
+  fn["Function component<br/>effect cleanups"]
+  host["DOM element<br/>set changed props"]
+  text["Text<br/>set nodeValue"]
+
+  fiber --> delete --> children --> place --> what
+  children -. "each child, the same way" .-> fiber
+  what --> fn
+  what --> host
+  what --> text
+
+  %% @title Changing the DOM
+  %% @note The render phase only marks that something may have changed. The props are
+  %%   compared one by one here, in the commit phase.
+  %% @info fiber `subtreeFlags` says whether anything below needs changing. If not, the walk does not
+  %%   go down there. See
+  %%   [ReactFiberCommitWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCommitWork.js).
+  %% @info delete Runs layout effect cleanups, calls `componentWillUnmount`, and clears refs in the
+  %%   removed tree. Then its topmost DOM nodes are removed, and everything inside goes with them.
+  %% @info place Looks forward for the next sibling that is not itself moving, and calls
+  %%   `insertBefore`. With no such sibling it calls `appendChild`.
+  %% @info fn `useInsertionEffect` cleanups and effects both run here, and
+  %%   then cleanups of `useLayoutEffect`. The new layout effects run in the next phase.
+  %%   .
+  %%   On an update, functions from `useEffectEvent` are first switched to their newest version, so every
+  %%   effect calls the latest one.
+  %% @info host Old and new props are compared at this point, one by one. Only those that differ are
+  %%   written, except that the value and `checked` of a controlled input are checked each time. See
+  %%   `updateProperties` in
+  %%   [ReactDOMComponent.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/ReactDOMComponent.js).

@@ -1,0 +1,42 @@
+flowchart TB
+  subgraph change["First, plugins that may change the object"]
+    direction LR
+    builtin["Built-in plugins<br/>fixed order"]
+    mpol["Mutating policies<br/>CEL"]
+    mhook["Mutating webhooks<br/>one after another"]
+    second["Second pass, if<br/>something changed"]
+    builtin --> mpol --> mhook --> second
+  end
+  own["The type's own validation"]
+  subgraph check["Then, plugins that may only refuse"]
+    direction LR
+    vpol["Validating policies<br/>CEL"]
+    vhook["Validating webhooks<br/>all at once"]
+    quota["ResourceQuota"]
+    vpol --> vhook --> quota
+  end
+  change --> own --> check
+
+  %% @title Admission
+  %% @note Built-in plugins run first, for example the one that adds a service
+  %%   account to a Pod. Mutating policies and then mutating webhooks follow. The
+  %%   order is a fixed list in
+  %%   [plugins.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubeapiserver/options/plugins.go).
+  %%   .
+  %%   Validation runs last so that it sees the final object. Quota is checked
+  %%   near the very end, because a request that another plugin refuses should
+  %%   not use up quota.
+  %% @info builtin `LimitRanger` fills in default resources, `ServiceAccount` adds the token volume,
+  %%   `DefaultTolerationSeconds` adds tolerations for lost nodes. The order is in
+  %%   [plugins.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubeapiserver/options/plugins.go).
+  %% @info mhook Each webhook gets the object as the one before left it, and answers with a JSON patch.
+  %%   It has 10 seconds by default. If it does not answer, the request fails, unless its
+  %%   `failurePolicy` is `Ignore`.
+  %% @info second Built-in plugins run again on the changed object. Of the webhooks, only those that set
+  %%   `reinvocationPolicy: IfNeeded` are called a second time. There is no third pass.
+  %% @info vpol An expression in the CEL language, evaluated inside the API server. It needs no network
+  %%   call and no service that could be down.
+  %% @info vhook Can run in parallel because none of them may change the object. One refusal is enough.
+  %%   Webhooks are not called for webhook and policy configurations, so that a broken one can still be
+  %%   repaired or deleted. Only webhooks set up in a file on the server see those. See
+  %%   [dispatcher.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/admission/plugin/webhook/validating/dispatcher.go).

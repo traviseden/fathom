@@ -1,0 +1,37 @@
+flowchart LR
+  pod(["Pod"])
+  prefilter["PreFilter<br/>compute once per pod"]
+  filter["Filter<br/>nodes in parallel"]
+  enough["Stop at enough<br/>nodes that fit"]
+  score["Score each node<br/>0 to 100 per plugin"]
+  weigh["Weigh and add up"]
+  best(["Best node"])
+  none["PostFilter<br/>preemption"]
+
+  pod --> prefilter --> filter
+  filter --> enough
+  enough -- "several" --> score --> weigh --> best
+  enough -- "one" --> best
+  enough -- "none" --> none
+
+  %% @title Picking a node
+  %% @note Each plugin answers whether the Pod can run on this node: resources,
+  %%   taints, affinity, ports, volumes. The first "no" settles it. A node
+  %%   nominated by an earlier preemption is tried first, and so is one that just
+  %%   suited an identical Pod. If it fits, the search ends there.
+  %%   .
+  %%   The search is in
+  %%   [algorithm.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/algorithm.go).
+  %%   Equal scores are decided at random.
+  %% @dive filter ./devices.fathom.mmd
+  %% @dive none ./preemption.fathom.mmd
+  %% @dive best ./binding.fathom.mmd
+  %% @info prefilter Can also narrow the search. A Pod with node affinity to named nodes is checked
+  %%   against those nodes only.
+  %% @info enough In a full search below 100 nodes, all of them are checked. In larger clusters the
+  %%   search stops at a
+  %%   share of the nodes that shrinks from about 50% to 5%, but at no fewer than 100. The next
+  %%   Pod starts where this one stopped, so every node gets its turn.
+  %% @info score Taints count three times. Node affinity, topology spread and pod affinity count
+  %%   twice. Free resources, balance and images already on the node count once. The weights are in
+  %%   [default_plugins.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/apis/config/v1/default_plugins.go).

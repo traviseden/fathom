@@ -1,0 +1,30 @@
+stateDiagram-v2
+  direction LR
+  lp: Listpack
+  lpex: Listpack with expiry times
+  ht: Hash table
+  tlp: Shared names, values in a listpack
+  tarr: Shared names, values in an array
+
+  [*] --> lp: HSET
+  lp --> lpex: HEXPIRE on a field
+  lp --> ht: over 512 fields, or a string over 64 bytes
+  lpex --> ht: over the same limits
+  [*] --> tlp: HIMPORT SET
+  tlp --> tarr: over the listpack limits
+
+  %% @title How a hash is stored
+  %% @dive ht ../keyspace/dict.fathom.mmd
+  %% @dive lpex ../keyspace/subexpire.fathom.mmd
+  %% @info lp Fields and values alternate in one block. The limits are
+  %%   `hash-max-listpack-entries` and `hash-max-listpack-value`. The second
+  %%   applies to field names as well.
+  %% @info tlp Many hashes often have the same field names, like rows of a table. A template
+  %%   stores the names once, and each hash keeps only its values and the
+  %%   number of the template.
+  %%   .
+  %%   A client opts in with `HIMPORT`. The server can also convert hashes by itself if
+  %%   `hash-min-template-entries` is set, which it is not by default. Templates never change, so adding
+  %%   a field moves
+  %%   the hash to another template. The idea is explained in
+  %%   [t_hash.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_hash.c).

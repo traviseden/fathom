@@ -1,0 +1,44 @@
+flowchart TD
+  platform["Platform layer<br/>windows and OS events"]
+  loop["Main loop<br/>one iteration per frame"]
+  input["Input"]
+  scene["Scene tree<br/>and nodes"]
+  scripts["Scripting<br/>GDScript, C#, extensions"]
+  resources["Resources<br/>scenes, textures, imports"]
+  core["Core<br/>Object, ClassDB, Variant"]
+  servers["Servers<br/>work behind handles"]
+  render["Rendering"]
+  physics["Physics"]
+  audio["Audio"]
+  editor["Editor<br/>and export"]
+
+  platform --> loop
+  platform -- "events" --> input --> scene
+  loop -- "process" --> scene
+  editor -- "is made of nodes" --> scene
+  resources -- "nodes to add" --> scene
+  scene <--> scripts
+  scripts --> core
+  scene -- "calls" --> servers
+  servers --> render & physics & audio
+
+  %% @title Godot
+  %% @note Core is the base every other part stands on. See
+  %%   [core](https://github.com/godotengine/godot/tree/b729a56c89/core).
+  %%   .
+  %%   The scene tree is the part a game is built from. Nodes hold the state and
+  %%   the logic. Most do not draw or simulate anything themselves: they tell a
+  %%   server what should exist. A few, such as CPU particles, do their own
+  %%   simulation.
+  %% @dive platform ./loop/startup.fathom.mmd
+  %% @dive loop ./loop
+  %% @dive input ./input
+  %% @dive scene ./scene
+  %% @dive scripts ./scripting
+  %% @dive resources ./resources
+  %% @dive core ./core
+  %% @dive servers ./servers
+  %% @dive render ./render
+  %% @dive physics ./physics
+  %% @dive audio ./audio
+  %% @dive editor ./editor

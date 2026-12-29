@@ -1,0 +1,36 @@
+flowchart LR
+  o["O"]
+  a["A"]
+  b["B"]
+  c["C<br/>merge of A and B"]
+  d["D<br/>merge of B and A"]
+  v["V, virtual base<br/>A and B merged"]
+  m(["Merge of C and D"])
+
+  o --> a & b
+  a --> c
+  b --> c
+  a --> d
+  b --> d
+  c & d --> m
+  a -.-> v
+  b -.-> v
+  v -. "used as base" .-> m
+
+  %% @title Two merge bases
+  %% @note Git runs the merge on the bases first, two at a time. If they conflict,
+  %%   the result with its conflict markers is used as the base.
+  %%   .
+  %%   Both A and B are ancestors of C and of D, and neither is an ancestor of
+  %%   the other. So there are two merge bases, and choosing one would ignore
+  %%   what the other says.
+  %% @dive m ./ort.fathom.mmd
+  %% @dive a ../walk/base.fathom.mmd
+  %% @info o Time goes from left to right. A and B were made on two branches, and each branch then
+  %%   merged the other.
+  %% @info v Made by merging A and B, with O as the base. It exists only during the merge, and no ref
+  %%   names it. See `merge_ort_internal()` in
+  %%   [merge-ort.c](https://github.com/git/git/blob/b8df996a24/merge-ort.c).
+  %%   .
+  %%   If A and B conflict, the conflict markers become part of V's content. Where C and D
+  %%   resolved it in the same way, the result is still clean.

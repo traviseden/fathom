@@ -1,0 +1,32 @@
+stateDiagram-v2
+  headers: Reading headers
+  handling: Handling a request
+  queued: More responses waiting
+  paused: Reading paused
+  idle: Idle, kept alive
+  closed: Closed
+
+  [*] --> headers: connection
+  headers --> handling: headers complete
+  headers --> closed: 60 s without all headers
+  handling --> queued: next request arrives early
+  queued --> handling: response done, next in order
+  queued --> paused: too much unsent output
+  paused --> queued: output drained
+  handling --> idle: response done
+  idle --> headers: next request
+  idle --> closed: 65 s and a second
+  handling --> closed: Connection close
+  closed --> [*]
+
+  %% @title One connection, many requests
+  %% @note Each request arrives in `parserOnIncoming()` in
+  %%   [http/server.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/http/server.js).
+  %%   It answers 400 itself when an HTTP/1.1 request has no `Host` header.
+  %% @info headers The limit is `headersTimeout`, and `requestTimeout` allows 5 minutes for the whole request. They stop clients that send
+  %%   very slowly to use up connections. A timer checks every 30 seconds, so a connection can live a little longer than the limit.
+  %% @info queued Called pipelining. A client may send a second request before it has the first response. Your handler runs for both, but HTTP/1.1 needs the responses in order, so the second one
+  %%   is held in memory.
+  %% @info paused Without this, a client could make the server hold any number of responses. The limit is the socket's `highWaterMark`.
+  %% @info idle From `keepAliveTimeout`. The extra second is a margin, so that a client which believes the announced time does not send a request to a socket that is closing. The rules are in `resOnFinish()` in
+  %%   [http/server.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/http/server.js).

@@ -1,0 +1,35 @@
+flowchart LR
+  which{"Is app.js known<br/>to be ESM?"}
+  cjs["CommonJS loader<br/>require()"]
+  syntax{"Has syntax only<br/>ESM allows?"}
+  esm["ESM loader<br/>import"]
+  run(["Your code runs"])
+  subgraph both["Used by both loaders"]
+    direction LR
+    hooks["registerHooks()"]
+    ts["Type stripping<br/>.ts files"]
+    interop["Each loads<br/>the other"]
+    hooks ~~~ ts ~~~ interop
+  end
+
+  which -- no --> cjs --> syntax
+  which -- yes --> esm
+  syntax -- yes --> esm
+  syntax -- no --> run
+  esm --> run
+  cjs -.-> both
+
+  %% @title Module loaders
+  %% @note `Module.runMain()` gets the file name of your program, and decides between
+  %%   the two module loaders.
+  %% @dive cjs ./require.fathom.mmd
+  %% @dive esm ./esm.fathom.mmd
+  %% @dive hooks ./hooks.fathom.mmd
+  %% @dive ts ./typescript.fathom.mmd
+  %% @dive interop ./interop.fathom.mmd
+  %% @info which Yes if the name ends in `.mjs`, `.mts` or `.wasm`, if the nearest `package.json` says
+  %%   `"type": "module"`, or if `--import` was used. The check is `shouldUseESMLoader()` in
+  %%   [run_main.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/run_main.js).
+  %% @info syntax Asked only when the format is still unknown: a `.js` file whose `package.json` has no
+  %%   `type`. Node compiles the file as CommonJS. If that fails on syntax that is only legal in an
+  %%   ES module, such as `import x from`, `export` or a top-level `await`, the file is loaded again as one.

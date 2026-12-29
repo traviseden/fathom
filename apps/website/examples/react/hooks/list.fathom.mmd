@@ -1,0 +1,32 @@
+flowchart LR
+  subgraph fiber["Fiber"]
+    direction TB
+    ms["memoizedState"]
+    uq["updateQueue"]
+  end
+  h1["First call<br/>useState(0)<br/>value, queue"]
+  h2["Second call<br/>useMemo(fn, deps)<br/>value, deps"]
+  h3["Third call<br/>useEffect(fn, deps)"]
+  effects["Effect list"]
+  effect["Effect object<br/>fn, deps, cleanup"]
+
+  ms --> h1
+  h1 -- next --> h2
+  h2 -- next --> h3
+  uq --> effects
+  h3 --> effect
+  effects --> effect
+
+  %% @title Where hooks are stored
+  %% @note Effects are also kept in a second list of their own, so the commit phase
+  %%   does not look through every hook. An effect whose dependencies are
+  %%   unchanged is still in it, but is not marked to run.
+  %% @dive effects ../commit/effects.fathom.mmd
+  %% @dive h1 ./queue.fathom.mmd
+  %% @info h2 The first call gets the first hook, the second call the second, and so on. Nothing records a
+  %%   name. If a hook sat inside an `if`, later hooks would get each other's data. This
+  %%   is why hooks have to be called in the same order on every render.
+  %% @info ms A linked list of what the hooks store. Each call shown here has one entry. `useTransition`
+  %%   has two, and `useContext` has none. `mountWorkInProgressHook` adds to it and
+  %%   `updateWorkInProgressHook` steps through the old list while copying it. See
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).

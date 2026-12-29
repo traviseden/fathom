@@ -1,0 +1,31 @@
+flowchart TD
+  entry["Hash table entry"]
+  subgraph one ["One allocation"]
+    direction LR
+    expire["Expiry time<br/>8 bytes, if set"] --- head["Object header<br/>16 bytes"] --- key["Key<br/>name"] --- val["Short value<br/>Ada"]
+  end
+  number["Integer, kept in the<br/>header's pointer"]
+  more["Separate allocation<br/>for any other value"]
+
+  entry -- "points to the header" --> one
+  one -. "or" .-> number
+  one -. "or" .-> more
+
+  %% @title A key and its value in memory
+  %% @note The value is embedded if header, key and value together fit into one cache
+  %%   line. With the usual 64 bytes that leaves room for about 40 bytes of key
+  %%   and value. See `kvobjSet()` in
+  %%   [object.c](https://github.com/redis/redis/blob/3e14ddad96/src/object.c).
+  %% @dive more ../types
+  %% @info head Holds the type, the encoding, a reference count, the pointer to the value and
+  %%   24 bits that record when or how often the key was used. The layout is drawn at the
+  %%   top of
+  %%   [object.h](https://github.com/redis/redis/blob/3e14ddad96/src/object.h).
+  %% @info expire In front of the header, where it does not move the other fields. The pointer
+  %%   in the table skips it, and a bit in the header says that it is there. Modules can
+  %%   attach data of their own in the same place.
+  %% @info val A string that fits into one cache line together with the header and key is
+  %%   stored here. Reading a small value then takes one trip to memory instead of two. See
+  %%   `kvobjSet()` in
+  %%   [object.c](https://github.com/redis/redis/blob/3e14ddad96/src/object.c).
+  %% @info number `INCR` on such a value changes the pointer field and allocates nothing.

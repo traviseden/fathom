@@ -1,0 +1,35 @@
+flowchart LR
+  config["$name in a directive"]
+  compile["Give it a number,<br/>compile the text"]
+  use["A request needs<br/>the value"]
+  slot{"Already in the<br/>request's array?"}
+  handler["Call the variable's<br/>get function"]
+  core["Read a field<br/>of the request"]
+  map["map<br/>look up another value"]
+  set["set<br/>already stored"]
+  value(["Value"])
+
+  config --> compile -- "at load time" --> use
+  use --> slot
+  slot -- yes --> value
+  slot -- no --> handler
+  handler --> core & map --> value
+  set --> slot
+
+  %% @title Variables
+  %% @note Values are worked out on first use. A variable that is never used in a
+  %%   request costs no work, only an empty slot in the array.
+  %% @dive use ./phases.fathom.mmd
+  %% @info compile Text such as `http://$host$uri` becomes a list of small steps: copy these
+  %%   bytes, copy variable 12, and so on. A request runs the list twice, once to add up the
+  %%   length and once to copy. See
+  %%   [ngx_http_script.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_script.c).
+  %% @info slot Some variables are marked as not cacheable, because their value can change during a
+  %%   request. Most directives work those out again each time.
+  %% @info handler Every variable comes from a module that registered a name and a function. Names
+  %%   such as `$http_...` and `$arg_...` share one function for the whole prefix. See
+  %%   [ngx_http_variables.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_variables.c).
+  %% @info map Its source text can itself contain variables. A limit on depth catches a `map` that
+  %%   refers to itself.
+  %% @info set Belongs to the rewrite module, and runs in the rewrite phases along with `if`,
+  %%   `return` and `rewrite`.

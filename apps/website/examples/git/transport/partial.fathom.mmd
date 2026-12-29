@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant git as git switch
+  participant odb as Object database
+  participant fetch as git fetch
+  participant server as Promisor remote
+
+  Note over git,server: earlier: git clone --filter=blob:none
+  git->>odb: which of the blobs to write are here?
+  odb-->>git: these are missing
+  git->>fetch: get all of them in one request
+  fetch->>server: want these ids, no haves
+  server-->>fetch: a pack with those blobs
+  fetch->>odb: store it, with a .promisor file
+  git->>odb: read the blobs
+  odb-->>git: content
+
+  %% @title Partial clone
+  %% @note A partial clone leaves some objects out. When one is needed, Git fetches
+  %%   it from the remote that promised to have it, then reads again.
+  %% @dive odb ../odb/read.fathom.mmd
+  %% @info git Commands that know they will need many objects ask for them together, as here. Otherwise the object
+  %%   database fetches a missing object when it is read, one at a time.
+  %% @info server The remote that the clone came from. By filtering, it promised to supply later
+  %%   what it left out. `--filter=tree:0` leaves out trees as well.
+  %% @info fetch An ordinary `git fetch` in a child process, with negotiation turned off. See
+  %%   [promisor-remote.c](https://github.com/git/git/blob/b8df996a24/promisor-remote.c).

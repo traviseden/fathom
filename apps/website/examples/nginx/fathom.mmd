@@ -1,0 +1,39 @@
+flowchart LR
+  config[/"nginx.conf"/]
+  startup["Startup<br/>build a cycle"]
+  master["Master and<br/>its workers"]
+  loop["Event loop<br/>one per worker"]
+  protocols["TLS, HTTP/2<br/>and HTTP/3"]
+  http["HTTP request<br/>phases and handlers"]
+  filters["Output filters"]
+  upstream["Upstream<br/>proxying"]
+  cache[("Response cache")]
+  stream["Stream and mail"]
+  memory["Memory pools and<br/>shared zones"]
+  modules["Modules"]
+
+  config --> startup --> master --> loop
+  modules -.-> startup
+  loop --> protocols --> http
+  loop --> stream
+  http --> filters
+  http <--> upstream
+  upstream <--> cache
+  startup --> memory
+
+  %% @title nginx
+  %% @note The source is grouped the same way as this map, under [src]. The same
+  %%   workers and event loop serve HTTP, plain TCP and UDP, and a mail proxy.
+  %% @dive startup ./startup
+  %% @dive master ./process
+  %% @dive loop ./event
+  %% @dive protocols ./protocols
+  %% @dive http ./http
+  %% @dive filters ./filters
+  %% @dive upstream ./upstream
+  %% @dive cache ./cache
+  %% @dive stream ./stream
+  %% @dive memory ./memory
+  %% @dive modules ./modules
+  %% @info config A tree of directives. Each one belongs to a module, and the module says
+  %%   where the directive may appear and what to do with its arguments.

@@ -1,0 +1,31 @@
+flowchart TD
+  node["Next value<br/>in the output"]
+  kind{"What is it?"}
+  sc["Server Component"]
+  host["div, p and other<br/>HTML elements"]
+  cc["Client Component"]
+  data["Promise, Date,<br/>Map and so on"]
+  plainfn["Plain function"]
+  suspended["Leave $L3 here,<br/>finish it as row 3"]
+  bad(["Error"])
+
+  node --> kind
+  kind --> sc & host & cc & data & plainfn
+  sc -- "call it, go on<br/>with the result" --> node
+  sc -- "suspends" --> suspended
+  host -- "type and props" --> node
+  cc -- "reference and props" --> node
+  plainfn --> bad
+
+  %% @title What the server writes
+  %% @note A Server Component disappears from the output. Only what it returned is
+  %%   left, which is why it cannot have state or effects. See
+  %%   `renderFunctionComponent` in
+  %%   [ReactFlightServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFlightServer.js).
+  %% @dive suspended ./rows.fathom.mmd
+  %% @dive cc ./references.fathom.mmd
+  %% @dive sc ./cache.fathom.mmd
+  %% @info data Many built-in types have a form of their own. A promise is sent as a
+  %%   reference, and the client can pass it to `use()` while it is still pending. Class instances are refused.
+  %% @info plainfn Code cannot be sent. The exceptions are functions marked with `use server` and functions
+  %%   imported from a `use client` file, which are sent as references.

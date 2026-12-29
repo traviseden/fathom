@@ -1,0 +1,31 @@
+flowchart LR
+  small["Small list<br/>one listpack"]
+  subgraph quick ["Quicklist"]
+    direction LR
+    head["First node<br/>listpack, up to 8 KB"]
+    mid["Inner node<br/>can be compressed"]
+    plain["One very large<br/>element by itself"]
+    tail["Last node<br/>listpack, up to 8 KB"]
+  end
+  lpush(["LPUSH, LPOP"])
+  rpush(["RPUSH, RPOP"])
+
+  small -- "over 8 KB" --> quick
+  quick -- "shrinks to one node,<br/>under 4 KB" --> small
+  lpush --> head
+  head <--> mid <--> plain <--> tail
+  rpush --> tail
+
+  %% @title How a list is stored
+  %% @info head Pushing and popping touch only one of the ends, however long the list is.
+  %%   Reaching an element in the middle means following the nodes, but each node
+  %%   knows its number of elements, so whole nodes are skipped.
+  %%   .
+  %%   The size is set by `list-max-listpack-size`. See
+  %%   [quicklist.c](https://github.com/redis/redis/blob/3e14ddad96/src/quicklist.c).
+  %% @info mid A list used as a queue is rarely read in the middle. With
+  %%   `list-compress-depth` the nodes further from both ends than that number are
+  %%   compressed with LZF. It is off by default.
+  %% @info small The limit for going back is half of the limit for growing. A list whose size
+  %%   moves around the limit is therefore not converted again and again. See
+  %%   [t_list.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_list.c).

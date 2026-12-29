@@ -1,0 +1,26 @@
+flowchart LR
+  add(["GEOADD shops<br/>13.4 52.5 berlin"])
+  encode["Interleave the bits of<br/>longitude and latitude"]
+  zadd["ZADD shops<br/>52-bit number berlin"]
+  zset[("Sorted set")]
+  search(["GEOSEARCH shops<br/>within 5 km"])
+  cells["Cell with the center<br/>and its 8 neighbors"]
+  ranges["Up to 9 ranges<br/>of scores"]
+  check["Compute the distance,<br/>drop what is outside"]
+
+  add --> encode --> zadd --> zset
+  search --> cells --> ranges --> zset
+  zset -- "candidates" --> check
+
+  %% @title Places in a sorted set
+  %% @dive zset ./zset.fathom.mmd
+  %% @info encode Each step halves the map once in each direction and adds one bit for each. After
+  %%   26 steps there are 52 bits, which a score, a double, holds exactly.
+  %% @info zadd `GEOADD` rewrites its own arguments into a `ZADD` and calls that. So
+  %%   `ZREM` and `ZRANGE` work on places too. See
+  %%   [geo.c](https://github.com/redis/redis/blob/3e14ddad96/src/geo.c).
+  %% @info cells Places with the same leading bits lie in the same rectangle, and their scores
+  %%   are next to each other. The cell size is chosen to fit the radius. The neighbors are
+  %%   needed because the center may be close to an edge.
+  %% @info check Cells are rectangles that only roughly cover the area, so each candidate is
+  %%   measured.

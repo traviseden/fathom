@@ -1,0 +1,31 @@
+flowchart LR
+  match["On a change, list<br/>the matching pods"]
+  skip{"Has an IP, and<br/>not finished?"}
+  drop["Left out"]
+  cond["Set ready, serving<br/>and terminating"]
+  group["Group by<br/>port numbers"]
+  pack["Fit into slices<br/>changing few of them"]
+  write["Create, update,<br/>delete slices"]
+  proxy["kube-proxy<br/>on every node"]
+
+  match --> skip
+  skip -- "no" --> drop
+  skip -- "yes" --> cond --> group --> pack --> write
+  write -- "watch" --> proxy
+
+  %% @title EndpointSlices
+  %% @note A Service can have several slices, each holding up to 100 endpoints by
+  %%   default.
+  %% @dive proxy ./proxy.fathom.mmd
+  %% @info match A Service with no selector is ignored here. You can write its slices yourself, for
+  %%   example to point at a database outside the cluster.
+  %% @info cond A Pod that is not ready is still listed, with `ready` set to false, unless the Service
+  %%   sets `publishNotReadyAddresses`. `serving` stays true
+  %%   for a Pod that is shutting down but still passes its readiness probe.
+  %% @info group A named target port can be a different number in different Pods. Such Pods cannot
+  %%   share a slice, because the ports belong to the slice.
+  %% @info pack Up to 100 endpoints each by default. Every changed slice is sent to every node, so the
+  %%   controller prefers to touch few slices over keeping them all full.
+  %%   .
+  %%   See
+  %%   [reconciler.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/endpointslice/reconciler.go).

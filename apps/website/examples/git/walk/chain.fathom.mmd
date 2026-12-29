@@ -1,0 +1,38 @@
+flowchart LR
+  subgraph before["Before"]
+    b0["Layer 0<br/>100,000 commits"]
+    b1["Layer 1<br/>900 commits"]
+    n["500 new<br/>commits"]
+  end
+  rule{"Layer below at most<br/>twice as large?"}
+  subgraph after["After"]
+    a0["Layer 0<br/>100,000 commits"]
+    a1["New layer 1<br/>1,400 commits"]
+  end
+  list[("commit-graph-chain")]
+
+  n --> rule
+  rule -- "900: yes, merge" --> a1
+  rule -- "100,000: no, stop" --> a0
+  b1 --> a1
+  b0 -- "same file" --> a0
+  list -- "names the layers" --> after
+
+  %% @title Adding to the commit-graph
+  %% @note The commit-graph repeats what the commit objects say, and Git works
+  %%   without it. New commits are missing from it until it is written again, by
+  %%   `git gc`, maintenance or `git commit-graph write`.
+  %% @info b0 Used by `git commit-graph write --split`, which the scheduled maintenance runs. `git gc`
+  %%   writes one file for everything.
+  %%   .
+  %%   Each layer is a file. The largest is at the bottom, and later layers hold only the
+  %%   commits that the ones below do not.
+  %% @info rule Applied again to the merged layer, until the next one down is more than twice as large.
+  %%   Large layers are rewritten rarely, and there are never many layers. See
+  %%   `split_graph_merge_strategy()` in
+  %%   [commit-graph.c](https://github.com/git/git/blob/b8df996a24/commit-graph.c).
+  %% @info a1 Positions count upwards through the layers, so a commit here can name a parent
+  %%   in the layer below by its position.
+  %% @info list A text file with the hash of each layer, lowest first. It is replaced by a
+  %%   rename once the new layer is in place. The design is in
+  %%   [commit-graph.adoc](https://github.com/git/git/blob/b8df996a24/Documentation/technical/commit-graph.adoc).

@@ -1,0 +1,32 @@
+flowchart LR
+  delta(["Time since<br/>the last frame"])
+  acc["Add to the<br/>accumulated time"]
+  count["Whole ticks that fit<br/>at 60 per second"]
+  jitter["Jitter fix<br/>compare with recent frames"]
+  cap{"More than 8?"}
+  drop["Run only 8<br/>and slow down"]
+  run["Run the ticks"]
+  rest["Time left over"]
+  fraction(["Interpolation fraction<br/>0 to 1"])
+
+  delta --> acc --> count --> jitter --> cap
+  cap -- yes --> drop --> run
+  cap -- no --> run
+  jitter --> rest
+  rest -- "kept for the next frame" --> acc
+  rest --> fraction
+
+  %% @title How many physics ticks?
+  %% @note Physics runs at a fixed rate, 60 ticks per second by default. Drawing runs
+  %%   as fast as the screen allows. So a frame can contain no physics tick, or
+  %%   several.
+  %% @dive fraction ../physics/interpolation.fathom.mmd
+  %% @info delta See `MainTimerSync` in
+  %%   [main_timer_sync.cpp](https://github.com/godotengine/godot/blob/b729a56c89/main/main_timer_sync.cpp).
+  %% @info count The rate is `physics/common/physics_ticks_per_second`.
+  %% @info jitter Frame times wobble, and at 60 frames per second that could give 0 ticks in one
+  %%   frame and 2 in the next. The timer remembers how many ticks recent frames ran and bends
+  %%   the count towards that pattern, within the limit set by `physics_jitter_fix`.
+  %% @info drop If a frame took so long that many ticks are due, running all of them would make
+  %%   the next frame late too. The limit breaks that spiral. The price is that game time
+  %%   falls behind real time. It is `max_physics_steps_per_frame`.

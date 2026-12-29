@@ -1,0 +1,38 @@
+flowchart LR
+  start(["Current directory"])
+  git{"Is there a<br/>.git here?"}
+  bare{"Is this directory<br/>itself a repository?"}
+  up["Go to the parent<br/>directory"]
+  owner{"Owned by<br/>you?"}
+  found(["Repository found"])
+  refuse(["Refuse:<br/>dubious ownership"])
+  none(["Not a git repository"])
+
+  start --> git
+  git -- yes --> owner
+  git -- no --> bare
+  bare -- yes --> owner
+  bare -- no --> up
+  up --> git
+  up -- "root, mount point<br/>or ceiling reached" --> none
+  owner -- yes --> found
+  owner -- no --> refuse
+
+  %% @title Finding the repository
+  %% @note `.git` is usually a directory. It can also be a file with the line
+  %%   `gitdir: PATH`, as in linked worktrees and most submodules.
+  %% @dive git ./worktrees.fathom.mmd
+  %% @dive found ./config.fathom.mmd
+  %% @info start If `GIT_DIR` or `--git-dir` is set, there is no search. See
+  %%   `repo_discovery_find_dir()` in
+  %%   [setup.c](https://github.com/git/git/blob/b8df996a24/setup.c).
+  %% @info bare Checked by looking for `HEAD`, `objects` and `refs`. A bare repository has these at its top
+  %%   and no working tree. `safe.bareRepository=explicit` stops Git from finding
+  %%   one by searching.
+  %% @info owner A repository's config and hooks can name programs to run, so entering a directory that
+  %%   somebody else prepared could run their code. You can list exceptions in
+  %%   `safe.directory`, which is read only from the system, global and
+  %%   command-line config.
+  %% @info up The search does not cross into another file system unless
+  %%   `GIT_DISCOVERY_ACROSS_FILESYSTEM` is set. `GIT_CEILING_DIRECTORIES` lists directories
+  %%   it must not go up into.

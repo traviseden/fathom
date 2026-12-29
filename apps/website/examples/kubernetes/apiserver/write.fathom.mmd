@@ -1,0 +1,31 @@
+flowchart LR
+  body(["Object in the<br/>request body"])
+  decode["Decode<br/>and set defaults"]
+  fields["Record who set<br/>which field"]
+  mutate["Mutating admission<br/>may change it"]
+  prepare["Prepare<br/>reset status, set UID"]
+  validate["Validate<br/>the type's own rules"]
+  vadmit["Validating admission<br/>may refuse it"]
+  store["Write to etcd"]
+  webhooks["Webhooks and<br/>CEL policies"]
+
+  body --> decode --> fields --> mutate
+  mutate --> prepare --> validate
+  validate --> vadmit --> store
+  mutate -.-> webhooks
+  vadmit -.-> webhooks
+
+  %% @title Writing an object
+  %% @note This path is a create. An update is a loop: read, change, check, and write
+  %%   only if nobody wrote in between. A patch that loses that race is applied
+  %%   again to the new object. The shared code is
+  %%   [store.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/registry/generic/registry/store.go).
+  %% @dive mutate ./admission.fathom.mmd
+  %% @dive vadmit ./admission.fathom.mmd
+  %% @dive webhooks ./admission.fathom.mmd
+  %% @dive fields ./apply.fathom.mmd
+  %% @dive store ./storage.fathom.mmd
+  %% @info decode Clients may use any served version. The server converts what it reads to one
+  %%   internal version, and converts again when it stores the object.
+  %% @info prepare The type's strategy decides what a client may not set. A new Pod starts with
+  %%   the phase `Pending` whatever the request says.

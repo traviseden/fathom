@@ -1,0 +1,36 @@
+flowchart TD
+  thrown["A component threw"]
+  suspense(["Nearest Suspense"])
+  again{"Render again without<br/>yielding: same error?"}
+  recovered(["Commit the normal UI, call<br/>onRecoverableError"])
+  search{"Error boundary<br/>above?"}
+  boundary["Prepare its<br/>error UI"]
+  empty["Prepare an<br/>empty root"]
+  commit(["Commit what<br/>was prepared"])
+
+  thrown -- "a promise" --> suspense
+  thrown -- "an error" --> search
+  search -- yes --> boundary --> again
+  search -- no --> empty --> again
+  again -- no --> recovered
+  again -- yes --> commit
+
+  %% @title Suspending and errors
+  %% @note If a component suspends and there is no Suspense boundary above it, React
+  %%   commits nothing and waits for the promise.
+  %% @dive suspense ./boundary.fathom.mmd
+  %% @info thrown Both cases end in `throwException`, which looks for something above that can handle the
+  %%   value. See
+  %%   [ReactFiberThrow.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberThrow.js).
+  %% @info again React normally does this after any render that ends in an error, even one without
+  %%   pauses. It helps when a sliced render was paused and an event changed data it had already read.
+  %%   The second try is skipped for hidden content, and when React has turned it off for this update,
+  %%   for example because an earlier second try could not finish. Then the prepared result is
+  %%   committed.
+  %% @info search The nearest class component with `getDerivedStateFromError` or
+  %%   `componentDidCatch`. There is no hook for this.
+  %%   .
+  %%   Errors in event handlers do not come here, because they are not thrown while rendering. They
+  %%   are reported as ordinary uncaught errors.
+  %% @info empty With no boundary, React removes everything and calls `onUncaughtError`. It does not
+  %%   leave a page that may show something wrong.

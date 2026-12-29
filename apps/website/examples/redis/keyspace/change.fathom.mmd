@@ -1,0 +1,33 @@
+flowchart LR
+  cmd["setCommand()"]
+  setkey["setKeyByLink()"]
+  db["Add the key, or<br/>replace its value"]
+  modified["keyModified()"]
+  notify["notifyKeyspaceEvent()"]
+  watch["Mark clients that<br/>watch the key"]
+  track["Tell clients that<br/>cached the key"]
+  dirty["server.dirty++"]
+  mods["Modules that<br/>listen for events"]
+  pub["Pub/Sub messages,<br/>if enabled"]
+
+  cmd --> setkey --> db
+  setkey --> modified
+  modified --> watch & track
+  cmd --> dirty
+  cmd --> notify
+  notify --> mods & pub
+
+  %% @title When a key changes
+  %% @note Each change also adds one to `server.dirty`. That counter is how `call()`
+  %%   learns that a command changed the data.
+  %% @dive db ./dict.fathom.mmd
+  %% @dive watch ../scripting/multi.fathom.mmd
+  %% @dive track ../pubsub/tracking.fathom.mmd
+  %% @dive pub ../pubsub
+  %% @dive dirty ../command/call.fathom.mmd
+  %% @info cmd Every command that writes has to do these things. Commands that change part
+  %%   of a value, such as `HSET`, skip the replacing step and call `keyModified()`
+  %%   themselves.
+  %% @info setkey Replacing a value also drops the old expiry time, unless the command
+  %%   asks to keep it with `KEEPTTL`. See
+  %%   [db.c](https://github.com/redis/redis/blob/3e14ddad96/src/db.c).

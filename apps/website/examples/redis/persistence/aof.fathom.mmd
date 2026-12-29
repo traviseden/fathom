@@ -1,0 +1,32 @@
+flowchart LR
+  cmd["Command that<br/>changed data"]
+  buf["server.aof_buf<br/>in memory"]
+  file["Page cache of the<br/>operating system"]
+  policy{"appendfsync"}
+  always["fsync now, in<br/>the main thread"]
+  every["fsync each second,<br/>background thread"]
+  no["Left to the<br/>operating system"]
+
+  cmd --> buf -- "write()" --> file --> policy
+  policy -- "always" --> always
+  policy -- "everysec" --> every
+  policy -- "no" --> no
+
+  %% @title Writing the append only file
+  %% @note The AOF contains commands in the same format that clients send. Loading it
+  %%   means running them again.
+  %%   .
+  %%   With the default policy, `appendfsync everysec`, a background thread syncs
+  %%   once a second. If the previous sync is still running, the next write is
+  %%   held back for up to two seconds. After that Redis writes anyway, and that
+  %%   write may block the main thread. Replies are not held back, so a client
+  %%   can be told OK for a write that is still only in `aof_buf`.
+  %% @dive cmd ../command/call.fathom.mmd
+  %% @dive every ../command/threads.fathom.mmd
+  %% @info buf `flushAppendOnlyFile()` writes all commands of one turn of the event loop
+  %%   together, normally before their replies are sent. See
+  %%   [aof.c](https://github.com/redis/redis/blob/3e14ddad96/src/aof.c).
+  %% @info file Data here survives a crash of Redis, because the kernel has it. It does not
+  %%   survive a power failure until `fsync()` has put it on the disk.
+  %% @info always The safest and slowest choice. If the write or the sync fails the
+  %%   server exits, because clients must not be told that the data is safe.

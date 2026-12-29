@@ -1,0 +1,33 @@
+flowchart TB
+  subgraph reach["Reach the first machine"]
+    direction LR
+    start(["New<br/>connection"]) --> dns["DNS<br/>find addresses"] --> versions["HTTPS-CONNECT<br/>race HTTP versions"] --> eyeballs["HAPPY-EYEBALLS<br/>race addresses"]
+  end
+  subgraph through["Go through proxies"]
+    direction LR
+    socks["SOCKS"] --> proxy["HTTP-PROXY<br/>CONNECT tunnel"] --> haproxy["HAPROXY<br/>one header line"]
+  end
+  subgraph speak["Speak to the server"]
+    direction LR
+    ssl["SSL"] -- "server chose h2" --> h2["HTTP/2"] --> finish(["Connected"])
+  end
+  reach -- "TCP is up" --> through --> speak
+
+  %% @title Building a chain
+  %% @note If a server or proxy closes the connection during setup and wants a new
+  %%   one, the whole chain is dropped and built again, up to five times.
+  %% @dive versions ./versions.fathom.mmd
+  %% @dive dns ../dns
+  %% @dive eyeballs ./eyeballs.fathom.mmd
+  %% @dive socks ./socks.fathom.mmd
+  %% @dive proxy ./proxy.fathom.mmd
+  %% @dive ssl ../tls
+  %% @dive h2 ../http/h2.fathom.mmd
+  %% @dive finish ./chains.fathom.mmd
+  %% @info start Each step connects before the next one is added. Only the steps that
+  %%   are needed are taken. Plain HTTP without a proxy uses `DNS` and
+  %%   `HAPPY-EYEBALLS`.
+  %%   .
+  %%   See [cf-setup.c](https://github.com/curl/curl/blob/460c958455/lib/cf-setup.c).
+  %% @info haproxy Tells a load balancer the client's address, for
+  %%   `CURLOPT_HAPROXYPROTOCOL`.

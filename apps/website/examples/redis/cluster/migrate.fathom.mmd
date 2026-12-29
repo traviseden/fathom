@@ -1,0 +1,34 @@
+sequenceDiagram
+  participant admin as Operator
+  participant dst as Destination
+  participant src as Source
+  participant child as Child process
+
+  admin->>dst: CLUSTER MIGRATION IMPORT 0 100
+  dst->>src: connect, ask for the slots
+  src->>child: fork()
+  child->>dst: snapshot of those slots
+  src->>dst: new writes to those slots
+  dst->>dst: load snapshot, then buffered writes
+  dst->>src: ACK offset
+  src->>src: nearly level, so pause writes
+  src->>dst: last writes, end of stream
+  dst->>dst: take ownership, raise config epoch
+  dst->>src: cluster bus, the slots are mine
+  src->>src: resume, delete the moved keys
+
+  %% @title Moving slots to another node
+  %% @note The source keeps two connections, one for the snapshot and one for new
+  %%   writes, like a full sync between a master and its replica.
+  %%   .
+  %%   The pause has a time limit. If the destination does not finish in time,
+  %%   the migration fails and the source accepts writes again. If the
+  %%   destination takes ownership after that, it normally wins, and the writes
+  %%   the source accepted in between are lost.
+  %% @dive src ./trim.fathom.mmd
+  %% @info dst Until the last step the source is the owner and serves every
+  %%   request, so clients see one change and not a series of them.
+  %%   .
+  %%   The whole flow is described at the top of
+  %%   [cluster_asm.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_asm.c).
+  %% @dive child ../replication/fullsync.fathom.mmd

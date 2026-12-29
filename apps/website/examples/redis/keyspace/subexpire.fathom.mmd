@@ -1,0 +1,33 @@
+flowchart LR
+  subgraph outer ["db->subexpires: keys by next expiry"]
+    direction TB
+    k1["12:00 to 12:05<br/>up to 16 keys"] --> k2["12:05 to 13:40<br/>up to 16 keys"]
+  end
+  hash["session:7<br/>a hash or a set"]
+  subgraph inner ["Its fields by expiry"]
+    direction TB
+    f1["12:01 token"] --> f2["12:30 cart"]
+  end
+  gone["Delete it,<br/>propagate"]
+
+  k1 --> hash --> f1
+  f1 -- "time passed" --> gone
+
+  %% @title Expiring fields and members
+  %% @note Fields of a hash and members of a set can have a time to live of their
+  %%   own. They are kept ordered by that time, so the expired ones are at the
+  %%   front.
+  %% @info hash A key is listed on the left under the time at which the first of its fields expires. For
+  %%   a hash that time can be off by up to 4 seconds, because small changes are not worth an update.
+  %%   The cycle starts at the earliest time and stops at the first that lies in the future, so it does
+  %%   not have to look at every key.
+  %% @info k1 A radix tree whose leaves cover a span of time. A leaf that overflows is split
+  %%   in two, or made longer if all its keys expire at the same time. This takes far less memory than
+  %%   one tree entry for each key. The
+  %%   structure is called ebuckets and is explained in
+  %%   [ebuckets.h](https://github.com/redis/redis/blob/3e14ddad96/src/ebuckets.h).
+  %% @info f1 The same structure is used inside a large hash or set. A small one is a single
+  %%   listpack that is kept in order of expiry.
+  %%   .
+  %%   A read also checks the time, so an expired field is never returned. See
+  %%   [t_hash.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_hash.c).

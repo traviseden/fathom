@@ -1,0 +1,32 @@
+flowchart LR
+  accept["acceptCommonHandler()"]
+  max{"Under<br/>maxclients?"}
+  prot{"Protected mode,<br/>no password,<br/>not local?"}
+  user["Client starts as<br/>the default user"]
+  auth["AUTH name password"]
+  acl["Access control list<br/>commands, keys, channels"]
+  refuse(["Refused"])
+  ready(["Commands are read"])
+
+  accept --> max
+  max -- no --> refuse
+  max -- yes --> prot
+  prot -- yes --> refuse
+  prot -- no --> user --> ready
+  auth -- "changes" --> user
+  user -- "has an" --> acl
+
+  %% @title A client connects
+  %% @note All of this runs on the main thread. I/O threads, if they are on, take
+  %%   over the reading and writing after a client has connected.
+  %% @dive ready ./parse.fathom.mmd
+  %% @dive acl ./acl.fathom.mmd
+  %% @info max 10000 by default. Connections between cluster nodes count too. The refusal
+  %%   comes before a client is created, so it costs little.
+  %% @info prot A server that was started without any configuration should not be open
+  %%   to the whole network. Until a password is set, only connections from the
+  %%   same machine are served. See `clientAcceptHandler()` in
+  %%   [networking.c](https://github.com/redis/redis/blob/3e14ddad96/src/networking.c).
+  %% @info user If the default user needs no password, the client can start at once.
+  %%   Otherwise commands get a `NOAUTH` error until `AUTH` succeeds. A TLS client
+  %%   can also be logged in by the name in its certificate.

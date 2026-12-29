@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph make["When node is compiled"]
+    direction TB
+    sources["lib/**/*.js"]
+    js2c["js2c<br/>files to C++ arrays"]
+    code["V8 code cache"]
+    sources --> js2c --> code
+  end
+  binary[("The node binary<br/>source and code cache")]
+  subgraph run["When something needs fs"]
+    direction TB
+    ask["require('node:fs')"]
+    loaded{"Loaded<br/>already?"}
+    compile["Compile, with<br/>the code cache"]
+    start["Call with exports,<br/>internalBinding,<br/>primordials"]
+    result(["Its exports"])
+    ask --> loaded
+    loaded -- no --> compile --> start --> result
+    loaded -- yes --> result
+  end
+  make --> binary --> run
+
+  %% @title Built-in modules
+  %% @info js2c A build tool that turns each file into data inside the program, so a built-in module needs no disk
+  %%   access. It is [js2c.cc](https://github.com/nodejs/node/blob/56d3b8863d/tools/js2c.cc).
+  %% @info ask Files under `lib/internal` can be required by other built-in modules, but not by your code.
+  %%   `BuiltinModule` in [realm.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/bootstrap/realm.js) keeps the list of public names.
+  %% @info compile The code cache is what V8 produced the last time it compiled this file. Using it skips most of the parsing. See
+  %%   [node_builtins.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_builtins.cc).
+  %% @info start The same idea as the CommonJS wrapper, with different parameters. `primordials` holds copies of the language's own functions,
+  %%   such as `Array.prototype.push`, taken before your code runs. If a program changes `Array.prototype`, Node itself keeps working.

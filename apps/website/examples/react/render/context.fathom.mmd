@@ -1,0 +1,30 @@
+flowchart TD
+  provider["Provider renders<br/>with a new value"]
+  slot[("context._currentValue")]
+  read["Component reads it<br/>with useContext()"]
+  deps["Recorded in<br/>fiber.dependencies"]
+  skip["React is about to<br/>skip a subtree"]
+  up["Look up the tree for<br/>changed providers"]
+  down["Look down for fibers<br/>that depend on them"]
+  mark["Mark those fibers<br/>and their parents"]
+  visit(["Not skipped after all"])
+
+  provider -- "sets, and restores<br/>on the way up" --> slot
+  slot --> read --> deps
+  provider --> skip --> up --> down --> mark --> visit
+  deps -.-> down
+
+  %% @title How context changes reach components
+  %% @dive skip ./bailout.fathom.mmd
+  %% @info provider The value is compared with `Object.is`. An object literal in `value` is a new object on
+  %%   every render, so it counts as changed each time.
+  %% @info slot The value is kept on the context object while React is inside the provider. Reading is one
+  %%   property access, with no search up the tree.
+  %% @info up Done only when needed. If the children render anyway, they read the new value and nothing
+  %%   has to be searched. See `lazilyPropagateParentContextChanges` in
+  %%   [ReactFiberNewContext.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberNewContext.js).
+  %% @info mark This passes through components wrapped in `memo`. They are skipped themselves, but a reader
+  %%   further down is still found.
+  %%   .
+  %%   A component that reads a context renders when any part of the value changes. There is no way to
+  %%   depend on one field only.

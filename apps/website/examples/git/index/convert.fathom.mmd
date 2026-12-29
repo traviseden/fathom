@@ -1,0 +1,30 @@
+flowchart LR
+  attrs["Look up attributes<br/>.gitattributes"]
+  file(["File in the<br/>working tree"])
+  clean["Clean filter"]
+  utf8["Encoding<br/>to UTF-8"]
+  eol["CRLF to LF"]
+  ident["Collapse $Id$"]
+  blob(["Content of<br/>the blob"])
+
+  file --> clean --> utf8 --> eol --> ident --> blob
+  attrs -. "filter" .-> clean
+  attrs -. "working-tree-encoding" .-> utf8
+  attrs -. "text, eol" .-> eol
+  attrs -. "ident" .-> ident
+
+  %% @title From file to blob
+  %% @note Each conversion happens only if attributes or settings ask for it. Most
+  %%   files are stored as they are.
+  %% @dive blob ../odb/write.fathom.mmd
+  %% @info file Each step runs only if it is asked for. Writing a file at checkout applies
+  %%   the opposite steps in the opposite order.
+  %% @info attrs A `.gitattributes` file in a deeper directory overrides one above it, and
+  %%   `.git/info/attributes` overrides them all. See
+  %%   [attr.c](https://github.com/git/git/blob/b8df996a24/attr.c).
+  %% @info clean Receives the content on standard input and prints what should be stored. A
+  %%   filter with a `process` command is started once and handles many files.
+  %% @info eol Also done for files that look like text if `core.autocrlf` is on. If the version in the index already
+  %%   contains CRLF, an automatic conversion leaves the file as it is, to avoid
+  %%   a change on every line. See `convert_to_git()` in
+  %%   [convert.c](https://github.com/git/git/blob/b8df996a24/convert.c).

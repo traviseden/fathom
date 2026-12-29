@@ -1,0 +1,26 @@
+stateDiagram-v2
+  direction LR
+  int: int, a number in the pointer
+  embstr: embstr, inside the object
+  raw: raw, its own allocation
+
+  [*] --> int: SET n 42
+  [*] --> embstr: SET name Ada
+  [*] --> raw: SET page, a long text
+  int --> int: INCR
+  int --> raw: APPEND
+  embstr --> raw: APPEND
+  raw --> raw: APPEND, room doubles
+
+  %% @title How a string is stored
+  %% @dive embstr ../keyspace/kvobj.fathom.mmd
+  %% @info int A whole number in its normal form that fits into a `long`. `42` does, but `042` and `+42`
+  %%   stay text, because they have to come back unchanged. It
+  %%   is turned back into text when it is read.
+  %% @info raw The bytes have a header in front with the length and the space that is
+  %%   still free. So the length is known without counting, and the value may
+  %%   contain any byte, including zero.
+  %%   .
+  %%   When an append does not fit, twice the needed space is allocated, or 1 MB more than
+  %%   needed for strings of 1 MB and up. Repeated appends then seldom copy. See
+  %%   [sds.c](https://github.com/redis/redis/blob/3e14ddad96/src/sds.c).

@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant c as Client
+  participant w as Watch cache
+  participant h as Recent events
+
+  c->>w: watch, send me what exists
+  w-->>c: every current object
+  w-->>c: bookmark: complete at 100
+  w-->>c: changes 104, 109
+  Note over c,w: connection lost
+  c->>w: watch from 109
+  w->>h: events after 109
+  h-->>c: 112, 115
+  w-->>c: then live changes
+  Note over c,w: gone for a long time
+  c->>w: watch from 115
+  w-->>c: 410 Gone, too old
+  c->>w: start again with every object
+
+  %% @title A watch, interrupted and resumed
+  %% @note A client that reconnects gives the last version it saw and gets the events
+  %%   since then. The buffer grows from 100 up to 102400 events. If the version
+  %%   is older than what it holds, the client gets 410 Gone and has to list
+  %%   again.
+  %%   .
+  %%   A client that reads too slowly is taken out of the live stream and
+  %%   continues from the recent events when it has room again. See
+  %%   [cacher.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/storage/cacher/cacher.go).
+  %%   .
+  %%   A client has to remember one thing: the last version it saw. Clients also
+  %%   end a healthy watch after 5 to 10 minutes and resume it, so that a
+  %%   connection that hangs is noticed.
+  %% @dive c ../controllers/informer.fathom.mmd
+  %% @dive w ./storage.fathom.mmd
+  %% @info h Versions count writes to etcd as a whole and not to one object, so gaps between them are
+  %%   normal. Bookmarks move an idle client's version forward, which keeps it inside this window.

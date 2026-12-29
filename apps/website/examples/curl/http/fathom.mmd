@@ -1,0 +1,36 @@
+flowchart LR
+  memory[("Cookies, HSTS,<br/>Alt-Svc")]
+  request["Build the request"]
+  auth["Authentication"]
+  h1["HTTP/1.1<br/>send as it is"]
+  h2["HTTP/2<br/>filter"]
+  h3["HTTP/3<br/>filter"]
+  response["Read the response"]
+  body["Pass on the body"]
+  next{"Another<br/>request?"}
+  finish(["Done"])
+
+  memory -.-> request
+  auth --> request
+  request --> h1 & h2 & h3
+  h1 --> response
+  h2 --> response
+  h3 --> response
+  response --> body --> next
+  response -. "remember" .-> memory
+  next -- "redirect or login" --> request
+  next -- no --> finish
+
+  %% @title HTTP
+  %% @note There is one HTTP implementation for all versions. The multi code calls it
+  %%   through a table that each protocol fills in. For another protocol the same
+  %%   steps run with other functions.
+  %% @dive request ./request.fathom.mmd
+  %% @dive auth ./auth.fathom.mmd
+  %% @dive memory ./memory.fathom.mmd
+  %% @dive h2 ./h2.fathom.mmd
+  %% @dive h3 ./h3.fathom.mmd
+  %% @dive response ./response.fathom.mmd
+  %% @dive body ../transfer/receive.fathom.mmd
+  %% @dive next ./follow.fathom.mmd
+  %% @info h1 Has no filter. The text goes straight to TLS or TCP.

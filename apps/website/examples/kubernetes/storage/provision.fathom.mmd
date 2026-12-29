@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant pvc as Claim
+  participant pvctl as PV controller
+  participant s as Scheduler
+  participant drv as Driver's provisioner
+
+  pvctl->>pvc: Pending: wait for a pod
+  s->>s: a pod uses the claim, pick a node
+  s->>pvc: annotate with the selected node
+  pvctl->>pvc: annotate with the provisioner
+  drv->>drv: make a disk that node can reach
+  drv->>pvctl: new PersistentVolume for the claim
+  pvctl->>pvc: bind volume and claim
+  s->>pvc: is it bound?
+  s->>s: bind the pod to the node
+
+  %% @title From claim to volume
+  %% @note The Pod waits in the scheduler's PreBind step while its volume is
+  %%   provisioned. The code is the [VolumeBinding plugin].
+  %% @dive s ../scheduler/binding.fathom.mmd
+  %% @info pvc This is the mode `WaitForFirstConsumer`. With `Immediate`, the first three steps are left out
+  %%   and the disk may end up in a zone where the Pod cannot run.
+  %% @info pvctl Before a new volume is made, the smallest existing one that fits is used. In this mode the scheduler
+  %%   looks for it, and with `Immediate` this controller does. Binding is written on both objects, volume first. See
+  %%   [pv_controller.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/volume/persistentvolume/pv_controller.go).
+  %% @info drv Not part of this repository. It watches for claims that carry its name in the annotation.

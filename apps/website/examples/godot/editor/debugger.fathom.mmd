@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant Editor
+  participant Remote as RemoteDebugger
+  participant VM as GDScript VM
+
+  Editor->>Remote: starts the game with --remote-debug
+  Remote->>Editor: connect
+  VM->>VM: line opcode: breakpoint here?
+  VM->>Remote: yes, break
+  Remote->>Editor: debug_enter
+  loop until told to go on
+    Editor->>Remote: get_stack_dump, get_stack_frame_vars
+    Remote-->>Editor: functions, lines, variables
+    Editor->>Remote: evaluate "health * 2"
+    Remote-->>Editor: result
+  end
+  Editor->>Remote: step, next, out or continue
+  Remote->>Editor: debug_exit
+  Remote-->>VM: go on with the next line
+
+  %% @title Stopping at a breakpoint
+  %% @note The game runs in another process and reports errors, output and profiling
+  %%   data. The editor can ask it for its live scene tree.
+  %%   .
+  %%   The compiler puts an opcode before each statement that says which line it
+  %%   is. In a debug build it also looks in the list of breakpoints. A release
+  %%   build never looks, and leaves out the opcode unless the project asks for
+  %%   call stacks. See
+  %%   [gdscript_vm.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/gdscript/gdscript_vm.cpp).
+  %% @dive VM ../scripting/vm.fathom.mmd
+  %% @info Editor The game is another process, so the two talk over a TCP connection on the same machine by
+  %%   default.
+  %% @info Remote While the script is stopped, this loop runs in place of the game's own. It also handles the
+  %%   window's events, so the system does not think the game has hung. See
+  %%   [remote_debugger.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/debugger/remote_debugger.cpp).

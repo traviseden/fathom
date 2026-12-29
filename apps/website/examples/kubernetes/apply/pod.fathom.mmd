@@ -1,0 +1,38 @@
+stateDiagram-v2
+  direction LR
+  state "Pending, no node" as unscheduled
+  state "Pending, on a node" as scheduled
+  state "Terminating" as terminating
+  [*] --> unscheduled: created
+  unscheduled --> scheduled: bound
+  scheduled --> Running: containers started
+  Running --> Succeeded: all exited 0, no restart
+  Running --> Failed: one failed, no restart
+  scheduled --> Failed: rejected by kubelet
+  Running --> terminating: deleted
+  terminating --> [*]: containers stopped
+
+  %% @title The life of a pod
+  %% @note A Pod is never moved. When a node is lost, the controller that owns the
+  %%   Pod creates a new one with a new UID. A Pod with no owner is gone for
+  %%   good.
+  %%   .
+  %%   The phase is still `Pending` while volumes are mounted, the sandbox is
+  %%   created, images are pulled and init containers run. The scheduler records
+  %%   why a Pod does not fit in the `PodScheduled` condition.
+  %%   .
+  %%   In the phase `Running`, at least one container runs, or is about to be
+  %%   restarted. A crash looping Pod therefore shows the phase `Running`. Being
+  %%   ready is separate: it is a condition, not a phase.
+  %%   .
+  %%   Terminating is not a phase. The Pod has a `deletionTimestamp`, and keeps
+  %%   its phase while its containers stop. The object is removed once the
+  %%   kubelet reports that they have. A pending Pod can be deleted too. One that
+  %%   has no node or has finished is removed at once.
+  %% @dive unscheduled ../scheduler/queue.fathom.mmd
+  %% @dive scheduled ../kubelet/syncpod.fathom.mmd
+  %% @dive Running ../kubelet/probes.fathom.mmd
+  %% @dive terminating ../kubelet/worker.fathom.mmd
+  %% @info Failed All containers have stopped, and at least one failed. Also the end of a Pod that was evicted, or
+  %%   whose init container failed with no restart. The kubelet computes phases in `getPhase()`
+  %%   in [kubelet_pods.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/kubelet_pods.go).

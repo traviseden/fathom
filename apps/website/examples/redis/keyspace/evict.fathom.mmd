@@ -1,0 +1,36 @@
+flowchart LR
+  start{"Memory over<br/>maxmemory?"}
+  sample["Sample 5 keys<br/>per database"]
+  pool["Eviction pool<br/>16 candidates"]
+  del["Delete the best one,<br/>propagate a DEL"]
+  enough{"Enough?"}
+  ok(["Run the<br/>command"])
+  oom(["Refuse commands<br/>that need memory"])
+
+  start -- no --> ok
+  start -- "noeviction" --> oom
+  start -- "other policies" --> sample --> pool --> del --> enough
+  sample -- "no key to evict" --> oom
+  enough -- no --> sample
+  enough -- "yes, or<br/>out of time" --> ok
+
+  %% @title Making room
+  %% @note An exact order of all keys would cost memory in every key and work on
+  %%   every read, so Redis takes a sample. The number is set by
+  %%   `maxmemory-samples`. The two random policies skip this and the pool. See
+  %%   [evict.c](https://github.com/redis/redis/blob/3e14ddad96/src/evict.c).
+  %% @dive sample ./lru.fathom.mmd
+  %% @dive del ./delete.fathom.mmd
+  %% @info start Checked before each command if `maxmemory` is set. Memory that only
+  %%   feeds replicas is left out of the sum, because evicting creates `DEL` commands
+  %%   that would fill it further.
+  %%   .
+  %%   The default policy is `noeviction`. The others come as `allkeys-` or
+  %%   `volatile-`, where volatile means only keys with an expiry. If there are none, a
+  %%   `volatile-` policy has nothing to evict.
+  %% @info pool Good candidates are kept between rounds, so the choice improves with
+  %%   each sample. A key protected with `BLESS` is skipped. If
+  %%   protected keys are all it finds, commands may go a little over the limit before
+  %%   they are refused.
+  %% @info enough If the time limit is reached first, the command goes ahead and a
+  %%   timer in the event loop continues evicting.

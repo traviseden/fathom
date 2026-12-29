@@ -1,0 +1,32 @@
+flowchart LR
+  preset(["Export preset"])
+  pick["Choose the files<br/>all, or by dependency"]
+  plugins["Export plugins<br/>may replace files"]
+  convert["Swap sources for<br/>their imported files"]
+  settings["project.binary"]
+  pack[("PCK file")]
+  template["Export template<br/>engine without the editor"]
+  game(["Game folder"])
+
+  preset --> pick --> plugins --> convert --> pack
+  preset --> settings --> pack
+  preset --> template --> game
+  pack --> game
+
+  %% @title Exporting a game
+  %% @dive convert ../resources/import.fathom.mmd
+  %% @dive game ../loop/startup.fathom.mmd
+  %% @info pick By default every resource in the project. Other files, such as `.txt`, have to be
+  %%   named in the preset's filter. See
+  %%   [editor_export_platform.cpp](https://github.com/godotengine/godot/blob/b729a56c89/editor/export/editor_export_platform.cpp).
+  %% @info plugins GDScript uses one to turn `.gd` files into token files. Text scenes are turned
+  %%   into the binary form, and a small `.remap` file leads from the old name to the new one.
+  %% @info pack The files one after another, then a directory with the path, position, size and
+  %%   MD5 of each. Files can be encrypted. The engine mounts the pack as `res://`, so paths in
+  %%   the game stay the same.
+  %% @info template The engine compiled ahead of time for the target system. No C++ is
+  %%   compiled at this point, so exporting needs no C++ compiler. C# code is built with .NET. On
+  %%   desktop systems
+  %%   the pack can sit beside it or be attached to it.
+  %% @info settings The project settings in binary form, with the overrides for the features of
+  %%   this preset.

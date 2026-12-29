@@ -1,0 +1,30 @@
+flowchart LR
+  who{"Who uses<br/>the data?"}
+  request["ngx_palloc()"]
+  size{"Bigger than<br/>pool->max?"}
+  fits{"Room in a<br/>block?"}
+  bump["Move the<br/>pointer forward"]
+  more["Add a block"]
+  large["malloc(), and<br/>remember it"]
+  destroy["ngx_destroy_pool()<br/>frees it all"]
+  shared["Shared zones"]
+
+  who -- "one process" --> request --> size
+  who -- "all workers" --> shared
+  size -- no --> fits
+  fits -- yes --> bump
+  fits -- no --> more --> bump
+  size -- yes --> large
+  bump & large --> destroy
+
+  %% @title Memory pools
+  %% @dive shared ./shared.fathom.mmd
+  %% @info request Each connection, request and configuration has a pool. Code asks for memory and does
+  %%   not give it back piece by piece, so an error path has nothing to forget. See
+  %%   [ngx_palloc.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_palloc.c).
+  %% @info bump Costs little more than an addition. Small pieces cannot be freed on their own.
+  %% @info fits Blocks that have been too full several times are not looked at again.
+  %% @info large `max` is a little less than one memory page, or less in a small pool. These can be
+  %%   freed early with `ngx_pfree()`.
+  %% @info destroy Runs cleanup functions first. Modules register them to close files or
+  %%   give up a slot in shared memory, so that happens however the request ended.

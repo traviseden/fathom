@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant cron as serverCron()
+  participant parent as Server process
+  participant child as Child process
+  participant disk as Disk
+
+  cron->>parent: 60 s passed, 10000 changes
+  parent->>child: fork()
+  Note over parent,child: both see the same memory pages
+  parent->>parent: go on serving clients
+  child->>disk: write temp-PID.rdb
+  child->>disk: fsync()
+  child->>disk: rename to dump.rdb
+  child-->>parent: exit code 0
+  cron->>parent: note the time, subtract the saved changes
+
+  %% @title Saving a snapshot
+  %% @note At the end the new file is renamed over the old one, in one step. There is
+  %%   a complete snapshot under the final name at every moment.
+  %% @dive disk ./file.fathom.mmd
+  %% @info cron The default save points are 1 change in an hour, 100 in five
+  %%   minutes, or 10000 in one minute. `BGSAVE` does the same on request.
+  %% @info parent After `fork()` the two processes share their memory. When
+  %%   the server changes a page, the kernel copies that page first, so the child keeps
+  %%   seeing the data as it was. Heavy writing during a save therefore needs extra
+  %%   memory.
+  %%   .
+  %%   While save points are set and the last background save has failed, writes are
+  %%   refused.
+  %% @info child Walks every database and writes each key with its type, expiry and value.
+  %%   Compact encodings such as listpacks are written as they are. See
+  %%   [rdb.c](https://github.com/redis/redis/blob/3e14ddad96/src/rdb.c).

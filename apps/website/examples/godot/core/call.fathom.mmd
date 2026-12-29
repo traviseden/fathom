@@ -1,0 +1,34 @@
+flowchart LR
+  start(["node.call('jump', 3)"])
+  script{"Has a script?"}
+  ask["ScriptInstance<br/>callp()"]
+  table["Look in the<br/>class's own table"]
+  bind["MethodBind<br/>check, convert, call"]
+  cpp["C++ method"]
+  err(["Invalid method"])
+  ret(["A Variant"])
+
+  start --> script
+  script -- yes --> ask
+  ask -- "has the method" --> ret
+  ask -- "does not" --> table
+  script -- no --> table
+  table -- found --> bind --> cpp --> ret
+  table -- "not found" --> err
+
+  %% @title Calling a method by name
+  %% @note `callp()` asks the script instance first and the built-in class second.
+  %%   That is how a script can add methods to a node. See
+  %%   [object.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/object/object.cpp).
+  %%   A script method also hides a built-in method of the same name for calls
+  %%   made this way.
+  %% @dive ask ../scripting
+  %% @dive ret ./variant.fathom.mmd
+  %% @info start This is `Object::callp()` in
+  %%   [object.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/object/object.cpp).
+  %%   `call_deferred()`, untyped script code and signals connected to a method all end up here.
+  %% @info table Holds the methods of the class and of every class above it, copied in when the
+  %%   class is set up. So one search is enough, however long the chain of parents is.
+  %% @info bind Knows how many arguments the C++ method takes, their types and the default values.
+  %%   Typed script code finds the `MethodBind` when it is compiled and skips everything before
+  %%   this. See [method_bind.h](https://github.com/godotengine/godot/blob/b729a56c89/core/object/method_bind.h).

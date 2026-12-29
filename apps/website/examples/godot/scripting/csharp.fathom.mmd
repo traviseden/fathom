@@ -1,0 +1,31 @@
+flowchart TD
+  subgraph compile["Before the game runs"]
+    direction LR
+    source[("Player.cs")] --> gens["C# compiler with<br/>Godot's generators"] --> dll[("Assembly")]
+  end
+  subgraph into["The engine calls C#"]
+    direction LR
+    engine["Engine calls<br/>_process()"] --> inst["CSharpInstance<br/>handle to the C# object"] --> tramp["Trampoline for that<br/>name and argument count"] --> method["Your C# method"]
+  end
+  subgraph back["C# calls the engine"]
+    direction LR
+    wrapper["Generated C# class<br/>for each engine class"] --> bind["MethodBind<br/>ptrcall()"] --> native["C++ method"]
+  end
+  compile --> into --> back
+
+  %% @title Between C# and the engine
+  %% @note C# support is a separate module, [mono]. An exported game starts the .NET
+  %%   runtime only if the project uses C#. The .NET editor always starts it.
+  %%   .
+  %%   The argument types are known when the C# is compiled, so the values go
+  %%   across without being packed in a `Variant`.
+  %% @dive bind ../core
+  %% @info gens They read the script classes and write extra code for them: a small function for each
+  %%   method that unpacks variants and calls it, and lists of properties and signals. That is why a
+  %%   script class has to be `partial`. See
+  %%   [Godot.SourceGenerators](https://github.com/godotengine/godot/tree/b729a56c89/modules/mono/editor/Godot.NET.Sdk/Godot.SourceGenerators).
+  %% @info inst There are two objects, one in C++ and one in C#, and they hold on to each other. See
+  %%   [csharp_script.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/mono/csharp_script.cpp).
+  %% @info tramp Finding the method is one lookup in a table, with no reflection. If the table has no
+  %%   such method, the engine looks in the built-in class.
+  %% @info wrapper Written by a tool that goes through every class in `ClassDB`.

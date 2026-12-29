@@ -1,0 +1,33 @@
+flowchart LR
+  ref(["refs/stash"])
+  w["Stash commit<br/>tree: working tree"]
+  i["Second parent<br/>tree: index"]
+  u["Third parent, with -u<br/>tree: untracked files"]
+  head["First parent<br/>HEAD at the time"]
+  older["Older stashes<br/>in the reflog"]
+
+  ref --> w
+  ref -.-> older
+  w -- "parent 1" --> head
+  w -- "parent 2" --> i
+  w -. "parent 3" .-> u
+  i -- "parent" --> head
+
+  %% @title What git stash saves
+  %% @note `git stash` saves your changes to tracked files and then runs `git reset
+  %%   --hard` to clean the working tree. Untracked files are saved only with
+  %%   `-u`. The commits are ordinary ones, made without touching your branch.
+  %%   See `do_create_stash()` in
+  %%   [builtin/stash.c](https://github.com/git/git/blob/b8df996a24/builtin/stash.c).
+  %%   .
+  %%   The ref `refs/stash` names only the newest stash. `stash@{1}` and the rest
+  %%   are entries in its reflog, which here serves as the list itself.
+  %%   .
+  %%   `git stash apply` is a three-way merge with the stash's first parent as
+  %%   the base, the current state as ours and the stash as theirs. That is why
+  %%   it can conflict. After a conflict, `pop` keeps the stash.
+  %% @dive w ../objects
+  %% @dive older ../refs
+  %% @dive head ../merge/ort.fathom.mmd
+  %% @info i Kept apart so that `git stash pop --index` can restore what was staged and what
+  %%   was not.

@@ -1,0 +1,38 @@
+flowchart LR
+  entry(["Call from the engine<br/>or another script"])
+  frame["Set up the stack<br/>arguments, self, locals"]
+  fetch["Read the next opcode"]
+  subgraph one["Do it"]
+    direction TB
+    op["Operator<br/>on two values"]
+    native["Call an engine method"]
+    dyn["Call by name"]
+  end
+  await["await"]
+  ret(["Return a value"])
+  resume["Save the stack,<br/>wait for the signal"]
+
+  entry --> frame --> fetch
+  fetch <--> one
+  fetch --> await --> resume
+  resume -. "signal arrives" .-> fetch
+  fetch --> ret
+
+  %% @title The GDScript virtual machine
+  %% @info frame Every slot is a `Variant`. The stack is taken from the C++ stack, so a call
+  %%   needs no separate memory allocation for it.
+  %% @info fetch The program is an array of integers: an opcode, then the addresses of its
+  %%   operands. An address says where to look, on the stack, among the constants or in the
+  %%   object's members, and at which index. See
+  %%   [gdscript_vm.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/gdscript/gdscript_vm.cpp).
+  %% @info op When the types were unknown at compile time, the first run looks up the right
+  %%   function and stores it in the bytecode. Later runs use it as long as the types stay the
+  %%   same.
+  %% @info native Used when the type of the object is known. The method was found at compile
+  %%   time, so there is no search. If the argument types are known too, they need no checks.
+  %% @info dyn Used for untyped variables. The object is asked for a method with that name each
+  %%   time.
+  %% @info resume The function returns to its caller at once, and its stack is copied into a
+  %%   `GDScriptFunctionState`. A one-shot connection to the signal continues it later.
+  %%   Awaiting a function that is itself waiting works the same way, through its `completed` signal.
+  %%   With any other value the function goes on without a pause.

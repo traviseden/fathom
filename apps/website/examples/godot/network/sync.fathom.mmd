@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant Spawner as Spawner and synchronizer<br/>on the authority
+  participant Rep as Replication A
+  participant Other as Replication B
+  participant Copy as Scene on peer B
+
+  Spawner->>Rep: a node was added and is ready
+  Rep->>Other: spawn: scene number, name, start values
+  Other->>Copy: instantiate and add_child()
+  Other->>Copy: set the start values, before _ready()
+  loop every poll
+    Rep->>Spawner: read the chosen properties
+    Rep->>Other: sync: all values, unreliable
+    Rep->>Other: delta: only changed values, reliable
+    Other->>Copy: set them, unless too old
+  end
+  Spawner->>Rep: the node leaves the tree
+  Rep->>Other: despawn
+  Other->>Copy: free it
+
+  %% @title Keeping scenes the same
+  %% @dive Copy ../resources/instantiate.fathom.mmd
+  %% @info Spawner Two nodes. `MultiplayerSpawner` watches the children of one node.
+  %%   `MultiplayerSynchronizer` has a list of properties to copy. See
+  %%   [multiplayer_synchronizer.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/multiplayer/multiplayer_synchronizer.cpp).
+  %% @info Rep Each property is sent always, on change, or never. A position is sent always: if a packet is
+  %%   lost, the next one replaces it. A score is sent on change, so it must not get lost. See
+  %%   [scene_replication_interface.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/multiplayer/scene_replication_interface.cpp).
+  %% @info Other Packets can overtake each other. Each sync has a number, and an older one than the last is
+  %%   ignored. Data from a peer that is not the authority is ignored too.

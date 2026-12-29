@@ -1,0 +1,46 @@
+sequenceDiagram
+  participant commit as git commit
+  participant hooks as Hooks
+  participant index as Index
+  participant odb as Object database
+  participant refs as Refs
+
+  commit->>index: lock, refresh
+  commit->>odb: write the missing trees
+  commit->>index: save
+  commit->>hooks: pre-commit
+  commit->>index: anything to commit?
+  commit->>hooks: prepare-commit-msg
+  Note over commit: open the editor
+  commit->>hooks: commit-msg
+  commit->>odb: write the commit object
+  commit->>refs: move the branch, if it has not moved
+  Note over refs: committed
+  commit->>commit: start automatic maintenance
+  commit->>hooks: post-commit
+
+  %% @title What happens when you commit
+  %% @note The commit is made from the index, because `git add` has stored the
+  %%   content there. With `-a`, changed files are added first. With a list of
+  %%   paths, the commit is made from a temporary index that holds `HEAD` plus
+  %%   those paths, so other staged changes stay out of it.
+  %%   .
+  %%   If `pre-commit` changes the index, Git writes the trees for the new
+  %%   content after it.
+  %%   .
+  %%   Until the branch moves, the history is unchanged. Stopping can leave
+  %%   objects that nothing refers to. The steps are in `cmd_commit()` in
+  %%   [builtin/commit.c](https://github.com/git/git/blob/b8df996a24/builtin/commit.c).
+  %%   .
+  %%   The branch update names the old commit it expects to find. If another
+  %%   process moved the branch while the editor was open, the update fails and
+  %%   the other commit is not overwritten.
+  %%   .
+  %%   `HEAD` normally names a branch, so the branch changes and `HEAD` does not.
+  %% @dive index ../index
+  %% @dive odb ./trees.fathom.mmd
+  %% @dive refs ../refs/transaction.fathom.mmd
+  %% @dive commit ../maintenance
+  %% @info hooks Programs in `.git/hooks`, or commands named in the config. The first three can stop the
+  %%   commit by failing.
+  %%   `--no-verify` skips `pre-commit` and `commit-msg`.

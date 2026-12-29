@@ -1,0 +1,33 @@
+flowchart LR
+  client(["Client"])
+  hash["Slot of the key<br/>CRC16 mod 16384"]
+  ma["Master A<br/>slots 0 to 5460"]
+  mb["Master B<br/>5461 to 10922"]
+  mc["Master C<br/>10923 to 16383"]
+  ra["Replica of A"]
+  rb["Replica of B"]
+  rc["Replica of C"]
+  bus["Cluster bus<br/>every node talks<br/>to every other"]
+  move["Moving slots"]
+  fail["Failover"]
+
+  client --> hash --> ma & mb & mc
+  ma --> ra
+  mb --> rb
+  mc --> rc
+  ra & rb & rc <-.-> bus
+  bus -. "a master is gone" .-> fail
+  bus -. "a new owner" .-> move
+
+  %% @title Cluster
+  %% @note If the first pair of braces in the key has text in it, as in
+  %%   `{user1}:name`, only that text is hashed. That puts related keys in the
+  %%   same slot, which commands with several keys require. See
+  %%   [cluster.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster.c).
+  %% @dive hash ./redirect.fathom.mmd
+  %% @dive move ./migrate.fathom.mmd
+  %% @dive fail ./failover.fathom.mmd
+  %% @dive bus ./gossip.fathom.mmd
+  %% @dive ra ../replication
+  %% @info client Clients talk to the nodes directly. There is no proxy, so a good client
+  %%   keeps its own map of slots to nodes.

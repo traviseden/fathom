@@ -95,8 +95,8 @@ other diagram. To put a new one on the site:
 
 1. Copy `examples/sqlite/index.html` into it, and change the title, the
    description, the canonical URL and `data-example`.
-2. Describe it in `src/gallery.ts`, under the same name as `data-example`.
-3. Add its `index.html` to `input` in `vite.config.ts`.
+2. Copy `examples/sqlite/example.ts` too, and describe the example in it.
+3. Import that into `src/gallery.ts`, under the same name as `data-example`.
 4. Add a node that dives into it to `examples/fathom.mmd`.
 
 Avoid the directory names the scanner skips: `build`, `dist`, `out`,

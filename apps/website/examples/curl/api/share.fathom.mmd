@@ -1,0 +1,42 @@
+flowchart LR
+  a["Easy handle<br/>in thread 1"]
+  b["Easy handle<br/>in thread 2"]
+  lock{"Your lock<br/>functions"}
+  subgraph threads["Curl_share, for threads at the same time"]
+    dns[("DNS cache")]
+    ssl[("TLS sessions")]
+    psl[("Public Suffix List")]
+  end
+  subgraph turns["Curl_share, for one thread at a time"]
+    cookies[("Cookies")]
+    conns[("Connections")]
+    hsts[("HSTS list")]
+  end
+  c["Easy handles<br/>used in turn"]
+
+  a --> lock
+  b --> lock
+  lock --> dns & ssl & psl
+  c --> cookies & conns & hsts
+
+  %% @title Sharing between handles
+  %% @note A share object lets easy handles in different multi handles use the same
+  %%   cookies, DNS answers, TLS sessions or connections.
+  %%   .
+  %%   curl does not support sharing connections, cookies or the HSTS list
+  %%   between threads that run at the same time. See
+  %%   [CURLSHOPT_SHARE.md](https://github.com/curl/curl/blob/460c958455/docs/libcurl/opts/CURLSHOPT_SHARE.md).
+  %% @dive cookies ../http/cookies.fathom.mmd
+  %% @dive dns ../dns/cache.fathom.mmd
+  %% @dive ssl ../tls/sessions.fathom.mmd
+  %% @dive conns ../conn
+  %% @info a An easy handle may be used by one thread at a time. What several of them
+  %%   need goes into a share object, set with `CURLOPT_SHARE`.
+  %% @info lock libcurl does not know which threads the application uses, so the
+  %%   application supplies the functions with `CURLSHOPT_LOCKFUNC` and
+  %%   `CURLSHOPT_UNLOCKFUNC`. They are told which kind of data is wanted, so
+  %%   there can be one lock for each kind.
+  %%   .
+  %%   See [curl_share.c](https://github.com/curl/curl/blob/460c958455/lib/curl_share.c).
+  %% @info c These handles can use the first three kinds as well. Each kind is only
+  %%   shared after it was asked for with `CURLSHOPT_SHARE`.

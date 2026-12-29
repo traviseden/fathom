@@ -1,0 +1,32 @@
+flowchart TD
+  node["Nodes and resources<br/>hold RIDs"]
+  rid(["RID<br/>a number, not a pointer"])
+  rs["RenderingServer"]
+  ps["PhysicsServer2D, 3D"]
+  as["AudioServer"]
+  ds["DisplayServer<br/>windows, clipboard"]
+  nav["NavigationServer2D, 3D"]
+  text["TextServer<br/>shaping text"]
+  queue["Command queue"]
+  owner["RID_Owner<br/>number to data"]
+
+  node -- "create, change, free" --> rs & ps & nav
+  node --> as & ds & text
+  rs & ps -- "returns" --> rid
+  rid --> owner
+  rs & ps -- "from another thread" --> queue
+
+  %% @title Servers
+  %% @dive rs ../render
+  %% @dive ps ../physics
+  %% @dive as ../audio
+  %% @dive nav ../navigation
+  %% @dive text ./text.fathom.mmd
+  %% @dive ds ../loop/platform.fathom.mmd
+  %% @dive queue ./queue.fathom.mmd
+  %% @info node A `Sprite2D` does not draw anything itself. It holds the RID of a canvas item
+  %%   and tells the server what is on it. A script can do the same without any node, which is
+  %%   faster for thousands of simple objects.
+  %% @info rid It carries a slot index and a check value. The server finds the data without a
+  %%   search, and a RID that has been freed no longer matches. See
+  %%   [rid_owner.h](https://github.com/godotengine/godot/blob/b729a56c89/core/templates/rid_owner.h).

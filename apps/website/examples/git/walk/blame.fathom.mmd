@@ -1,0 +1,30 @@
+flowchart LR
+  start(["All lines suspect<br/>the starting commit"])
+  take["Take the newest<br/>suspected commit"]
+  find["Find the file<br/>in its parent"]
+  same{"Same blob?"}
+  pass["Pass all its lines<br/>to the parent"]
+  diff["Diff the two versions"]
+  unchanged["Unchanged lines:<br/>pass to the parent"]
+  guilty(["Changed lines:<br/>this commit"])
+
+  start --> take --> find --> same
+  same -- yes --> pass --> take
+  same -- no --> diff
+  diff --> unchanged --> take
+  diff --> guilty
+
+  %% @title git blame
+  %% @note Git looks for the same path in the parent first. Without `-C`, Bloom
+  %%   filters help if there are any. If the parent has no such file, it looks
+  %%   for a rename.
+  %% @dive diff ../diff/lines.fathom.mmd
+  %% @dive find ./paths.fathom.mmd
+  %% @info start With no commit given, uncommitted changes in the file get a pretend commit of their own. The
+  %%   answer is not stored anywhere. Git works it out from history each time.
+  %% @info unchanged In a merge this is done for each parent in turn, with the lines that are left. The
+  %%   work ends when every line has found its commit. See `pass_blame()` in
+  %%   [blame.c](https://github.com/git/git/blob/b8df996a24/blame.c).
+  %% @info guilty With `-M` or `-C`, these lines are first looked for elsewhere in the parent, in the same file or in
+  %%   others. Commits listed in `.git-blame-ignore-revs`, or in a file that `blame.ignoreRevsFile` names, pass on their lines
+  %%   where they can.

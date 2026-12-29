@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph stream["Example stream"]
+    direction TB
+    r1["1:I[client module]"]
+    r0["0:[$, main, null,<br/>children: [$, $L1], $L2]"]
+    r2["2:[$, p, null,<br/>children: Hello]"]
+  end
+  module["Load the module"]
+  element["Element main"]
+  lazy["Lazy node<br/>for row 2"]
+  suspend["Suspends<br/>if rendered"]
+  fill["Has a value,<br/>render again"]
+
+  r1 --> module
+  r0 --> element --> lazy --> suspend
+  suspend -- "row 2 arrives" --> fill
+  r2 --> fill
+
+  %% @title The row format
+  %% @note An async component returns a promise, and the server does not wait for it.
+  %%   The rest of the page is sent in the meantime.
+  %% @dive suspend ../suspense
+  %% @info stream Simplified. A row has a number in hexadecimal, a colon, for some types a letter, and content
+  %%   that is mostly JSON. Row 0 is the root. Strings starting with `$` stand for things JSON cannot
+  %%   express, such as elements, dates and references to other rows.
+  %% @info r1 `I` is an import: which client module, which export and which files to load. When a batch of
+  %%   rows is sent, these go first, so that downloads can start early.
+  %% @info r0 `$` in first place marks an element, followed by type, key and props. `$L1` is a
+  %%   reference to row 1, used here as the type of an element.
+  %% @info r2 Sent when an async component or a slow promise is done, whenever that is.
+  %% @info lazy The same kind of node that `React.lazy` makes. See `parseModelString` in
+  %%   [ReactFlightClient.js](https://github.com/react/react/blob/599f5cd016/packages/react-client/src/ReactFlightClient.js).
+  %% @info fill An error on the server becomes an `E` row, and is thrown when the node is rendered. In production it
+  %%   holds only a digest, so messages do not leak to the browser.

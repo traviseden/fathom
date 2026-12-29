@@ -1,0 +1,36 @@
+flowchart LR
+  subgraph h["http"]
+    hmain["main_conf"]
+    hsrv["srv_conf"]
+    hloc["loc_conf"]
+  end
+  subgraph s["server"]
+    ssrv["srv_conf"]
+    sloc["loc_conf"]
+  end
+  subgraph l["location"]
+    lloc["loc_conf"]
+  end
+  tree["Location tree"]
+  phases["Phase handler<br/>array"]
+
+  hsrv -- "merge_srv_conf()" --> ssrv
+  hloc -- "merge_loc_conf()" --> sloc
+  sloc -- "merge_loc_conf()" --> lloc
+  lloc --> tree
+  hmain --> phases
+
+  %% @title Merging http, server and location
+  %% @dive tree ../http/location.fathom.mmd
+  %% @dive phases ../http/phases.fathom.mmd
+  %% @info hmain Settings that exist once for the whole `http` block. Every server and
+  %%   location points to the same copy.
+  %% @info hloc A directive such as `root` is legal at all three levels, so each level gets its
+  %%   own copy of the struct it is stored in. The `http` copy only supplies values to
+  %%   inherit.
+  %% @info ssrv Holds what belongs to a whole server, such as its names and certificates.
+  %% @info lloc New structs start with their fields marked unset. Merging fills an unset field
+  %%   from the level above, or from a default if that is unset too. A field that was set
+  %%   is left alone.
+  %%   .
+  %%   All of this happens at load time, so a request reads one finished struct.

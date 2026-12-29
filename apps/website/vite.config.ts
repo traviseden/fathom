@@ -1,6 +1,7 @@
 import { fathomDiagrams } from "@fathom-fly/core/vite"
 import { defineConfig } from "vite"
 import solid from "vite-plugin-solid"
+import { GALLERY } from "./src/gallery.ts"
 
 export default defineConfig({
   // Every diagram in the repo is served: its own, shown on /fathom/, and the examples in ./examples.
@@ -9,9 +10,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: "index.html",
-        fathom: "fathom/index.html",
         examples: "examples/index.html",
-        sqlite: "examples/sqlite/index.html",
+        // Every example's page, which includes /fathom/.
+        ...Object.fromEntries(Object.entries(GALLERY).map(([name, example]) => [name, `${example.href}index.html`])),
       },
     },
   },

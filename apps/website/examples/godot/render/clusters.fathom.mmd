@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph build["Once per frame"]
+    direction TB
+    lights["Omni, spot and<br/>area lights,<br/>decals, probes"] --> shapes["Draw each as a sphere,<br/>cone or box"] --> mark["Note the tiles and the<br/>depth range it covers"] --> pack["Pack into one bit<br/>per light"]
+  end
+  subgraph pixel["For every pixel"]
+    direction TB
+    find["Which tile and<br/>depth slice?"] --> bits["Read its bits"] --> add["Add up only<br/>those lights"]
+  end
+  grid[("Cluster buffer")]
+
+  build --> grid --> pixel
+
+  %% @title Many lights: the cluster grid
+  %% @note The view is split into boxes, and each one gets a note of the lights,
+  %%   decals and probes that reach it. A pixel only considers the lights near
+  %%   it, which makes many lights affordable.
+  %% @info shapes Drawn by the GPU at a low resolution, only to find out where they are. See
+  %%   [cluster_builder_rd.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/cluster_builder_rd.cpp).
+  %% @info mark A tile is 32 by 32 pixels. The distance from the camera is cut into 32 slices.
+  %% @info pack By default there is room for 512 of each kind in view. The limit is
+  %%   `max_clustered_elements`.
+  %% @info find The same few steps for each pixel, in the object's shader. See
+  %%   [scene_forward_clustered.glsl](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl).
+  %% @info add A scene with hundreds of lamps costs little more than one with a few, as long as few of them
+  %%   reach the same place.

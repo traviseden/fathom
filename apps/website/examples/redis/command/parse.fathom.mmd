@@ -1,0 +1,38 @@
+flowchart LR
+  read["readQueryFromClient()<br/>fill the query buffer"]
+  multi["processMultibulkBuffer()<br/>*3 $3 SET $4 name ..."]
+  inline["processInlineBuffer()<br/>SET name Ada"]
+  wait(["Wait for<br/>more bytes"])
+  queue["Pending commands<br/>up to 16 ahead"]
+  run["Check and run,<br/>one at a time"]
+  prefetch["Prefetch the keys<br/>into the CPU cache"]
+
+  read -- "starts with *" --> multi
+  read -- "anything else" --> inline
+  multi & inline -- "incomplete" --> wait
+  multi & inline -- "complete" --> queue
+  queue --> run
+  queue -- "two or more" --> prefetch
+  prefetch --> run
+
+  %% @title From bytes to commands
+  %% @note With I/O threads on, a batch of commands is parsed first and their keys
+  %%   are asked for together. A lookup in a big hash table mostly waits for main
+  %%   memory, and this lets those waits overlap. See
+  %%   [memory_prefetch.c](https://github.com/redis/redis/blob/3e14ddad96/src/memory_prefetch.c).
+  %% @dive run ./checks.fathom.mmd
+  %% @dive prefetch ../keyspace/dict.fathom.mmd
+  %% @info read Asks for 16 KB at a time, or more if the buffer has room. Clients that
+  %%   send small commands share one reusable buffer, so an idle connection need not
+  %%   own one.
+  %%   .
+  %%   See [networking.c](https://github.com/redis/redis/blob/3e14ddad96/src/networking.c).
+  %% @info multi The normal form in RESP: an array of strings, each with its length
+  %%   in front. Knowing the lengths, the parser never has to search the data for a
+  %%   delimiter, and values can hold any bytes.
+  %% @info inline A plain line of text, for people typing into a raw connection.
+  %% @info queue A client that pipelines sends many commands without waiting for
+  %%   replies. Up to `lookahead` of them are parsed before the first one runs. A
+  %%   client that still has to authenticate gets a lookahead of one.
+  %%   .
+  %%   Parsing also looks up the command and finds its keys and cluster slot.

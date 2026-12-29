@@ -1,0 +1,44 @@
+flowchart LR
+  argv(["git NAME args"])
+  options["Global options<br/>-C, -c, --git-dir"]
+  builtin{"In the table of<br/>built-ins?"}
+  setup["run_builtin()<br/>find repository,<br/>choose pager"]
+  fn["cmd_NAME()<br/>builtin/*.c"]
+  dashed{"git-NAME on<br/>the PATH?"}
+  external["Run it as<br/>a child process"]
+  alias{"An alias?"}
+  help["Suggest similar<br/>commands"]
+
+  argv --> options --> builtin
+  builtin -- yes --> setup --> fn
+  builtin -- no --> dashed
+  dashed -- yes --> external
+  dashed -- no --> alias
+  alias -- "yes, a built-in" --> external
+  alias -- "yes, other" --> dashed
+  alias -- no --> help
+
+  %% @title Running a command
+  %% @note Each command is a function named after it, such as `cmd_commit()`. There
+  %%   is a file in [builtin] for most built-in commands.
+  %%   .
+  %%   Flags on the command decide what happens first. `RUN_SETUP` requires a
+  %%   repository, `RUN_SETUP_GENTLY` looks for one but can go on without it, and
+  %%   `NEED_WORK_TREE` moves to the top of the working tree.
+  %% @dive options ./config.fathom.mmd
+  %% @dive setup ./discover.fathom.mmd
+  %% @dive fn ../commit
+  %% @info argv `main()` is in `common-main.c`. It does the shared setup and calls
+  %%   `cmd_main()` in [git.c](https://github.com/git/git/blob/b8df996a24/git.c).
+  %% @info builtin An array named `commands` gives each built-in a function and flags.
+  %%   `commit`, for example, has `RUN_SETUP | NEED_WORK_TREE`.
+  %%   .
+  %%   A built-in is tried before aliases, so an alias cannot replace it. Commands
+  %%   marked as deprecated are the exception.
+  %% @info dashed Before the lookup, `setup_path()` puts Git's own directory of programs at
+  %%   the front of the `PATH`. Your own `git-something` works as `git something`
+  %%   for the same reason.
+  %% @info alias An expanded alias that names a built-in is started as a new `git` process,
+  %%   because looking up the alias has already changed this process's state.
+  %%   .
+  %%   An alias that begins with `!` is run by the shell.

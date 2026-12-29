@@ -1,0 +1,30 @@
+flowchart LR
+  get(["ARGET a 5000"])
+  dir["Directory<br/>one pointer per slice"]
+  empty["Slice 0<br/>nothing here, not allocated"]
+  sparse["Slice 1, up to 10 values<br/>offset 904: value"]
+  dense["Slice 2, more values<br/>a window of slots"]
+  word["One 8 byte slot"]
+  inline["Integer, double or<br/>up to 7 bytes"]
+  heap["Pointer to<br/>a longer string"]
+
+  get -- "5000 / 4096 = 1" --> dir
+  dir -.-> empty
+  dir -- "5000 mod 4096 = 904" --> sparse
+  dir --> dense
+  sparse & dense --> word
+  word --> inline & heap
+
+  %% @title How an array is stored
+  %% @info get An array is indexed by number, and indexes need not be next to each other. Setting
+  %%   index 0 and index 5 million uses two small slices and not five million slots.
+  %% @info dir Each slice covers 4096 indexes by default. From index 8388608 on, the directory
+  %%   itself is split into blocks that are allocated when needed.
+  %% @info sparse Sorted pairs of offset and value, found by search. Used while a slice has few
+  %%   values.
+  %% @info dense The window covers the part of the slice that is in use, so the offset leads
+  %%   straight to the slot. If most values are deleted it can turn back into the sparse
+  %%   form, at 5 values or fewer.
+  %% @info word The two lowest bits tell what the rest is. Pointers are aligned, so those bits
+  %%   are free. The sizes are for 64-bit builds. The layout is explained in
+  %%   [sparsearray.h](https://github.com/redis/redis/blob/3e14ddad96/src/sparsearray.h).

@@ -1,0 +1,30 @@
+flowchart LR
+  client(["Outside<br/>client"])
+  lb["Load<br/>balancer"]
+  subgraph one["Node 1"]
+    np["Node port<br/>KUBE-EXT chain"]
+    policy{"externalTraffic<br/>Policy"}
+    a["Pod A"]
+  end
+  subgraph two["Node 2"]
+    b["Pod B"]
+  end
+  drop["Dropped if no<br/>pod is here"]
+
+  client --> lb --> np --> policy
+  policy -- "Cluster, masked" --> a
+  policy -- "Cluster, masked" --> b
+  policy -- "Local" --> a
+  policy -. "Local" .-> drop
+
+  %% @title Traffic from outside
+  %% @dive np ./packet.fathom.mmd
+  %% @info lb Created by a cloud controller for Services of type `LoadBalancer`, or by an add-on. It is not part of
+  %%   this repository. A node port is opened on every node by default, whether or not it runs a Pod.
+  %% @info policy `Cluster` is the default. It spreads traffic over all Pods, but the source address has to be replaced,
+  %%   so that the answer comes back through the same node. The Pod sees a node's address.
+  %%   .
+  %%   `Local` keeps the client's address and saves a hop.
+  %% @info drop With `Local`, kube-proxy answers health checks on `healthCheckNodePort`, and fails them on nodes without a
+  %%   ready Pod. The load balancer then sends them nothing. The rules are in
+  %%   [iptables/proxier.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/proxy/iptables/proxier.go).

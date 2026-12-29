@@ -1,0 +1,36 @@
+flowchart LR
+  uri["URI ends<br/>with a slash?"]
+  index["index module<br/>tries index.html"]
+  auto["autoindex<br/>lists the directory"]
+  map["Map URI to a path<br/>root or alias"]
+  open["Open the file"]
+  result{"What is it?"}
+  redirect(["301, adding a slash"])
+  error(["404 or 403"])
+  body["Headers, and a buffer<br/>for the file"]
+  filters["Output filters"]
+
+  uri -- yes --> index
+  index -- "found, internal redirect" --> uri
+  index -- "not found" --> auto
+  auto -- "off" --> error
+  auto -- "on" --> filters
+  uri -- no --> map --> open --> result
+  result -- directory --> redirect
+  result -- "missing or not allowed" --> error
+  result -- file --> body --> filters
+
+  %% @title Serving a static file
+  %% @note `X-Accel-Redirect` leads here too. It lets an application check
+  %%   permissions and then leave sending the file to nginx. The URI is handled
+  %%   as an internal redirect.
+  %% @dive filters ../filters
+  %% @info index An internal redirect starts the phases again with the new URI, so
+  %%   `/index.html` can match a different location than `/` did.
+  %% @info open `open_file_cache` can keep descriptors, sizes and lookup errors between requests. It
+  %%   is off by default.
+  %% @info body No file contents are read here. The buffer holds a descriptor and a range, and
+  %%   later steps decide whether the bytes ever need to enter nginx's memory. See
+  %%   [ngx_http_static_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_static_module.c).
+  %%   .
+  %%   `ETag` is made from the modification time and the size.

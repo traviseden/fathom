@@ -1,0 +1,34 @@
+flowchart LR
+  w1["Worker"]
+  w2["Worker"]
+  lock["Zone's lock"]
+  subgraph zone["Shared zone"]
+    slab["Slab allocator"]
+    tree["Red-black tree<br/>find by key"]
+    queue["Queue<br/>oldest at the back"]
+    slab --> tree & queue
+  end
+  users["limit_req, limit_conn,<br/>caches, TLS sessions,<br/>upstream zones"]
+
+  w1 & w2 --> lock --> zone
+  users -- "ask for one at load" --> zone
+
+  %% @title Shared memory zones
+  %% @note Pools belong to one process. Data that workers share lives in zones, which
+  %%   have a different allocator.
+  %%   .
+  %%   A zone is kept, with its contents, when the old cycle has one with the
+  %%   same name, tag and size. That is how a reload keeps rate limit counters
+  %%   and cache keys. A module can opt out of this for its zone.
+  %% @dive slab ./slab.fathom.mmd
+  %% @info w1 The master maps the memory before it starts the workers, so all of them see it at the
+  %%   same address and can store pointers in it.
+  %% @info lock One for each zone. A worker tries an atomic operation, then spins for a moment, then
+  %%   sleeps on a semaphore. Code holds the lock only for short pieces of work. See
+  %%   [ngx_shmtx.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_shmtx.c).
+  %% @info queue When a zone is full, `limit_req` and the cache remove the entries that were unused for
+  %%   longest and try again. The TLS session cache removes the sessions that were stored first.
+  %%   `limit_conn` has no such queue and refuses the request.
+  %% @info users Declared by name and size, as in `zone=one:10m`. Directives of the same kind that use
+  %%   the same name share a zone. A different kind or size is an error. See
+  %%   [ngx_cycle.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_cycle.c).

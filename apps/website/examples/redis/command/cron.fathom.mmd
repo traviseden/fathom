@@ -1,0 +1,34 @@
+flowchart LR
+  cron["serverCron()<br/>hz times a second"]
+  clients["clientsCron()<br/>a share of the clients"]
+  expire["Delete expired keys"]
+  rehash["Continue resizing<br/>hash tables"]
+  defrag["Start<br/>defragmentation"]
+  child["Collect a finished<br/>child process"]
+  save["Start a save or<br/>an AOF rewrite"]
+  repl["replicationCron()<br/>once a second"]
+  cluster["clusterCron()<br/>10 times a second"]
+
+  cron --> clients
+  cron -- "databasesCron()" --> expire & rehash & defrag
+  cron -- "a child is running" --> child
+  cron -- "no child is running" --> save
+  cron --> repl & cluster
+
+  %% @title Housekeeping
+  %% @note Saves and AOF rewrites are done by a child process, and only one runs at a
+  %%   time. Two would write twice as much to disk and make the kernel copy more
+  %%   memory.
+  %% @dive expire ../keyspace/expire.fathom.mmd
+  %% @dive rehash ../keyspace/rehash.fathom.mmd
+  %% @dive defrag ../keyspace/defrag.fathom.mmd
+  %% @dive save ../persistence
+  %% @dive repl ../replication
+  %% @dive cluster ../cluster/gossip.fathom.mmd
+  %% @info cron `hz` is 10 by default and rises by itself when there are many clients. The
+  %%   work shares one thread with the commands, so each part does a little and
+  %%   continues next time. See
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c).
+  %% @info clients Closes idle connections if `timeout` is set and shrinks buffers that
+  %%   have become too large. Each call looks at some of the clients, so that all of
+  %%   them are seen about once a second.

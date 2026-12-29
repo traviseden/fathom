@@ -1,0 +1,59 @@
+stateDiagram-v2
+  direction LR
+  state "INIT<br/>SETUP" as SETUP
+  state "PROTOCONNECT<br/>PROTOCONNECTING" as PROTO
+  state "DO, DOING<br/>DOING_MORE<br/>DID" as DO
+  state "PERFORMING<br/>FINISH" as PERFORMING
+  state "FOLLOW<br/>or RETRY" as AGAIN
+  state "DONE or FAILED<br/>COMPLETED<br/>MSGSENT" as OVER
+  SETUP --> CONNECT
+  CONNECT --> PENDING: none free
+  PENDING --> CONNECT: one was freed
+  CONNECT --> CONNECTING: new or idle
+  CONNECT --> PROTO: shared
+  CONNECTING --> PROTO
+  PROTO --> DO
+  DO --> PERFORMING
+  PERFORMING --> RATELIMITING: too fast
+  RATELIMITING --> PERFORMING
+  PERFORMING --> AGAIN: follow, retry
+  AGAIN --> SETUP
+  AGAIN --> OVER
+  PERFORMING --> OVER: done or error
+
+  %% @title The state machine
+  %% @note A new connection has to be set up, and an idle one from the pool is
+  %%   checked in `CONNECTING` too. One that another transfer is using right now,
+  %%   as HTTP/2 allows, needs neither.
+  %%   .
+  %%   `PROTO` is a conversation the protocol needs before the first request,
+  %%   such as a login for FTP or SMTP. HTTP has nothing to do here. A reused
+  %%   connection passes through without repeating it.
+  %%   .
+  %%   `DO` sends the request. FTP needs many commands for this and spends
+  %%   several rounds in `DOING` and `DOING_MORE`. HTTP does it in one call. If
+  %%   sending fails on a reused connection, the transfer can go straight to
+  %%   `RETRY`.
+  %%   .
+  %%   `PERFORMING` sends and receives the bodies. `FINISH` comes when all has
+  %%   arrived, and hands over data that is still held back.
+  %% @dive CONNECT ../conn
+  %% @dive CONNECTING ../filters
+  %% @dive DO ../http/request.fathom.mmd
+  %% @dive PERFORMING ./receive.fathom.mmd
+  %% @dive RATELIMITING ./ratelimit.fathom.mmd
+  %% @dive PROTO ../protocols
+  %% @dive AGAIN ../http/follow.fathom.mmd
+  %% @info SETUP `INIT` prepares the options, once. `SETUP` starts the timers and runs
+  %%   again for each further request.
+  %%   .
+  %%   The names here are the real ones without their `MSTATE_` prefix. Verbose
+  %%   tracing of the multi handle prints each change. See `multi_runsingle()`
+  %%   in [multi.c](https://github.com/curl/curl/blob/460c958455/lib/multi.c).
+  %% @info PENDING The transfer waits because a connection limit is reached, or
+  %%   because it was asked to wait until it is known if an existing connection
+  %%   can be shared.
+  %% @info OVER An error in any earlier state leads to `FAILED` and not to `DONE`. One
+  %%   arrow is drawn for all of them. Both then go to `COMPLETED`.
+  %%   .
+  %%   The result is now a message that `curl_multi_info_read()` returns.

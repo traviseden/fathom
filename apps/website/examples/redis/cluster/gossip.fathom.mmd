@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant a as Node A
+  participant b as Node B
+  participant c as Node C
+
+  Note over a: a cron runs 10 times a second
+  a->>b: PING: my slots, my epoch
+  Note over a,b: plus news about a few other nodes
+  b->>b: learn about nodes not known yet
+  b-->>a: PONG: my slots, my epoch, news
+  a->>a: B is alive
+  a-xc: PING
+  a->>a: no answer for 15 s, mark C as PFAIL
+  a->>b: PING: news, C is PFAIL
+  b->>b: count the reports about C
+
+  %% @title Gossip
+  %% @note Every node has a connection to every other, masters included, on the
+  %%   client port plus 10000 by default. Messages carry the sender's slots and
+  %%   what it knows about some other nodes, so news spreads without a central
+  %%   server. See
+  %%   [cluster_legacy.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_legacy.c).
+  %%   .
+  %%   Each message has news about a tenth of the nodes, and at least three, plus
+  %%   every node that seems to be failing. That is enough to spread everything
+  %%   and keeps the messages small.
+  %%   .
+  %%   News from an unknown sender is not used to add nodes. New nodes are
+  %%   introduced with `CLUSTER MEET`.
+  %% @dive c ./failover.fathom.mmd
+  %% @dive b ./ownership.fathom.mmd
+  %% @info a Once a second it picks five random nodes and pings the one it has not heard from for
+  %%   the longest time. Any node not heard from for half the node timeout is
+  %%   pinged as well, so none is forgotten. See
+  %%   [cluster_legacy.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_legacy.c).

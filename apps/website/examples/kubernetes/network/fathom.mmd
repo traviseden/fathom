@@ -1,0 +1,37 @@
+flowchart LR
+  svc["Service<br/>selector and cluster IP"]
+  pods["Pods<br/>labels, IPs, readiness"]
+  ctrl["EndpointSlice controller"]
+  slices[("EndpointSlices")]
+  subgraph node["Every node"]
+    proxy["kube-proxy"]
+    kernel["Kernel packet rules"]
+  end
+  client(["Client pod"])
+  outside(["Outside client"])
+  target["One chosen pod"]
+
+  svc --> ctrl
+  pods --> ctrl
+  ctrl --> slices
+  slices --> proxy
+  svc --> proxy
+  proxy -- "writes" --> kernel
+  client -- "to the cluster IP" --> kernel
+  outside -- "to a node port" --> kernel
+  kernel -- "to a pod IP" --> target
+
+  %% @title Services
+  %% @note Despite the name, traffic does not pass through kube-proxy on Linux. It
+  %%   sets up the rules, and the kernel applies them to each new connection. See
+  %%   [pkg/proxy](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/proxy).
+  %% @dive ctrl ./endpointslices.fathom.mmd
+  %% @dive slices ./endpointslices.fathom.mmd
+  %% @dive proxy ./proxy.fathom.mmd
+  %% @dive kernel ./packet.fathom.mmd
+  %% @dive outside ./external.fathom.mmd
+  %% @dive pods ../apply/pod.fathom.mmd
+  %% @info svc A cluster IP belongs to no machine or interface in the default mode. It exists only as
+  %%   an address that packet rules match and rewrite.
+  %% @info target Pod to pod traffic between nodes is the work of a network plugin. That is outside
+  %%   this repository.

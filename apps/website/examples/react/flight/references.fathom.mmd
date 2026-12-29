@@ -1,0 +1,31 @@
+flowchart TD
+  client["File with use client"]
+  action["File with use server"]
+  cref["Client reference<br/>id and export name"]
+  sref["Server reference<br/>function with an id"]
+  manifest[("Manifest<br/>id to files")]
+  render["Flight server"]
+  irow["Import row"]
+  prop["Reference in a prop"]
+  browser(["Browser loads<br/>the module"])
+  remote(["Function that calls<br/>the server"])
+
+  client -- "imported on the server" --> cref --> render
+  action --> sref --> render
+  client --> manifest --> render
+  render --> irow --> browser
+  render --> prop --> remote
+
+  %% @title Crossing between server and client
+  %% @note A Client Component is not called on the server. Its props are written out,
+  %%   including `children`, which may contain output of Server Components.
+  %% @dive remote ./actions.fathom.mmd
+  %% @info client On the server the loader replaces every export with a reference. Rendering
+  %%   one sends its id, and the component is not run there. Calling one as a function throws an error. See
+  %%   [ReactFlightWebpackNodeLoader.js](https://github.com/react/react/blob/599f5cd016/packages/react-server-dom-webpack/src/ReactFlightWebpackNodeLoader.js).
+  %% @info action The function stays as it is on the server and gets an id. The client only
+  %%   receives the id, plus any arguments bound to it.
+  %% @info manifest Written by the bundler plugin. It says which chunks contain each client module. See
+  %%   [ReactFlightWebpackPlugin.js](https://github.com/react/react/blob/599f5cd016/packages/react-server-dom-webpack/src/ReactFlightWebpackPlugin.js).
+  %% @info prop Props from server to client are serialized. A plain function cannot
+  %%   be, so passing one throws. A server reference can.

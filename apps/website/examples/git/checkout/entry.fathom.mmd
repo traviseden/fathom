@@ -1,0 +1,35 @@
+flowchart LR
+  path(["One path: old commit,<br/>new commit, index"])
+  same{"Same in both<br/>commits?"}
+  already{"Index already<br/>has the new one?"}
+  staged{"Index still has<br/>the old one?"}
+  dirty{"Does the file have<br/>local changes?"}
+  keep["Leave it alone"]
+  update["Write or delete<br/>the file"]
+  reject(["Refuse to switch"])
+
+  path --> same
+  same -- yes --> keep
+  same -- no --> already
+  already -- yes --> keep
+  already -- no --> staged
+  staged -- "no, staged change" --> reject
+  staged -- yes --> dirty
+  dirty -- yes --> reject
+  dirty -- no --> update
+
+  %% @title Switching one path
+  %% @note When you switch branches, a file you deleted without staging that does not
+  %%   count as a local change. The switch writes the new version.
+  %% @dive dirty ../index/changed.fathom.mmd
+  %% @dive update ./file.fathom.mmd
+  %% @info same Your version is kept, whether the change is staged or not, because the
+  %%   switch does not concern this path.
+  %% @info already You staged the content that the other commit has.
+  %% @info staged The rules are a table with numbered cases in
+  %%   [git-read-tree](https://github.com/git/git/blob/b8df996a24/Documentation/git-read-tree.adoc). The code is
+  %%   `twoway_merge()` in
+  %%   [unpack-trees.c](https://github.com/git/git/blob/b8df996a24/unpack-trees.c).
+  %% @info reject An untracked file that stands where the new commit has a file is also a reason to
+  %%   refuse, unless it is ignored. With `-m`, `git switch` stashes your changes, switches, and applies them
+  %%   again.

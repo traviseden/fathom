@@ -1,0 +1,26 @@
+flowchart LR
+  app(["Read callback, a buffer,<br/>or a MIME form"])
+  client["CLIENT<br/>read the source"]
+  enc["CONTENT_ENCODE<br/>line ends, WebSocket"]
+  proto["PROTOCOL<br/>wait for 100"]
+  te["TRANSFER_ENCODE<br/>chunked"]
+  buf["Send buffer<br/>64 KB"]
+  filters["Connection filters"]
+
+  app --> client --> enc --> proto --> te --> buf --> filters
+
+  %% @title Sending a body
+  %% @dive app ./mime.fathom.mmd
+  %% @dive filters ../filters
+  %% @info client The mirror image of receiving. Each box is a *client reader* that
+  %%   asks the one before it for data when there is room to send. There is one
+  %%   type for each source: a callback, a buffer, a form, or nothing.
+  %%   .
+  %%   See [sendf.c](https://github.com/curl/curl/blob/460c958455/lib/sendf.c).
+  %% @info proto For a large HTTP/1.1 upload curl sends `Expect: 100-continue` and
+  %%   holds the body back, so a server can refuse before megabytes are sent. If
+  %%   there is no answer within a second, it sends anyway. Large means more than
+  %%   1 MB, or a size that is not known.
+  %% @info te Used for HTTP/1.1 when the size is not known. HTTP/2 and HTTP/3 have
+  %%   their own framing and do not need it.
+  %% @info buf The size can be changed with `CURLOPT_UPLOAD_BUFFERSIZE`.

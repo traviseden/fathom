@@ -1,0 +1,42 @@
+flowchart TD
+  component["Component calls<br/>useState()"]
+  dispatcher["Dispatcher<br/>ReactSharedInternals.H"]
+  mount["Mount version<br/>add a hook to the list"]
+  update["Update version<br/>take the next hook"]
+  outside["Throws an error"]
+  list["Hook list<br/>on the fiber"]
+  state["useState, useReducer<br/>value and queue"]
+  effect["useEffect<br/>effect object"]
+  other["useMemo, useRef<br/>value"]
+  deferred["useDeferredValue"]
+  store["useSyncExternalStore"]
+
+  component --> dispatcher
+  dispatcher -- "first render" --> mount
+  dispatcher -- "later renders" --> update
+  dispatcher -- "not in a component" --> outside
+  mount --> list
+  update --> list
+  list --> state & effect & other & deferred & store
+
+  %% @title Hooks
+  %% @note The current implementation of the hooks is found through one object that
+  %%   `react` creates and renderers write to. `H` holds the current hook
+  %%   implementation and `T` the current transition. A second copy of `react`
+  %%   would have a second object that no renderer writes to, which is why
+  %%   duplicates break hooks.
+  %% @dive component ../render/strict.fathom.mmd
+  %% @dive list ./list.fathom.mmd
+  %% @dive state ./queue.fathom.mmd
+  %% @dive effect ../commit/effects.fathom.mmd
+  %% @dive deferred ./deferred.fathom.mmd
+  %% @dive store ./store.fathom.mmd
+  %% @info dispatcher The hooks exported by `react` are thin. They call whatever object the
+  %%   renderer has put in this shared slot. React sets it before calling a component and replaces it
+  %%   afterwards. See
+  %%   [ReactHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react/src/ReactHooks.js).
+  %% @info outside Outside a function component, for example in an event handler, the slot holds an object whose
+  %%   hooks throw "Invalid hook call". Until React has rendered for the first time the slot is empty, and
+  %%   calling a hook fails as well.
+  %% @info other `useRef` stores one object and always returns it. `useMemo` stores the value together
+  %%   with its dependencies, and calls the function again when one of them differs.

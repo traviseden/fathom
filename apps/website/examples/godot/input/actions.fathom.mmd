@@ -1,0 +1,28 @@
+flowchart LR
+  settings[("Project settings<br/>input/jump")]
+  map["InputMap<br/>events of each action"]
+  event(["A key or stick event"])
+  match["Find the actions<br/>that it belongs to"]
+  device["Note pressed and strength,<br/>per device and per event"]
+  merge["Combine them<br/>into one state"]
+  stamp["Changed? Note the frame<br/>and tick number"]
+  pressed["is_action_pressed()"]
+  just["is_action_just_pressed()"]
+  vector["get_vector()"]
+
+  settings --> map --> match
+  event --> match --> device --> merge --> stamp
+  merge --> pressed & vector
+  stamp --> just
+
+  %% @title Input actions
+  %% @info map Turns `jump` into a list of keys, buttons and stick directions. See
+  %%   [input_map.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/input/input_map.cpp).
+  %% @info device Kept apart, so that letting go of the space bar does not end a jump that a gamepad
+  %%   button is still holding.
+  %% @info merge The action is pressed if any of its events is. Its strength is the highest one.
+  %% @info just Compares the noted number with the current one. In `_physics_process()` it compares
+  %%   ticks, and elsewhere frames. So a press is seen in exactly one tick, even when a frame runs
+  %%   none or several. See [input.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/input/input.cpp).
+  %% @info vector Combines four actions and applies the dead zone to the length of the result. With a
+  %%   dead zone for each axis, a stick would snap to the axes.

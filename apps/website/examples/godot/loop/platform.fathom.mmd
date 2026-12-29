@@ -1,0 +1,38 @@
+flowchart LR
+  subgraph drivers["Who asks for the next frame"]
+    direction TB
+    desk["Linux, Windows<br/>a loop in OS::run()"]
+    mac["macOS<br/>the system's run loop"]
+    web["Web<br/>a browser callback"]
+    droid["Android<br/>the render view"]
+  end
+  events["process_events()"]
+  display["DisplayServer<br/>one per window system"]
+  input["Input"]
+  iter["Main::iteration()"]
+  os["OS<br/>files, threads, time"]
+  quit(["Main::cleanup()"])
+
+  drivers --> events --> iter
+  events --> display -- "input events" --> input
+  iter -- "uses" --> os
+  iter -- "true means quit" --> quit
+
+  %% @title The platform layer
+  %% @note Each system has a directory under [platform] with an `OS` class and a
+  %%   display server. They open the window, collect events and call
+  %%   `Main::iteration()` again and again. The headless display server opens no
+  %%   window, for dedicated servers and build machines.
+  %% @dive input ../input
+  %% @dive iter .
+  %% @info desk The simplest case: collect events, run one frame, repeat until the frame says
+  %%   stop. See `OS_LinuxBSD::run()` in
+  %%   [os_linuxbsd.cpp](https://github.com/godotengine/godot/blob/b729a56c89/platform/linuxbsd/os_linuxbsd.cpp).
+  %% @info web A page may not keep the browser busy with an endless loop. So the engine gives the
+  %%   browser a function to call, with `emscripten_set_main_loop()`.
+  %% @info droid The view that draws the game calls into the engine from its own draw callback.
+  %% @info display Opens windows, and turns the system's messages into events. Linux has two: X11
+  %%   and Wayland. The interface is in
+  %%   [display_server.h](https://github.com/godotengine/godot/blob/b729a56c89/servers/display/display_server.h).
+  %% @info os A class with one subclass for each system. The rest of the engine calls
+  %%   `OS::get_singleton()` and does not need to know where it runs.

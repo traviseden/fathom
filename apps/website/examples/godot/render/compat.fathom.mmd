@@ -1,0 +1,31 @@
+flowchart LR
+  shadows["Shadow maps"]
+  depth["Depth pre-pass<br/>not on phone GPUs"]
+  subgraph opaque["Opaque objects, one by one"]
+    direction TB
+    base["Lights with no<br/>shadow, and the<br/>first with one"]
+    extra["Draw again for<br/>each further light<br/>with a shadow"]
+    base --> extra
+  end
+  sky["Sky"]
+  trans["Transparent objects"]
+  post["Glow, SSAO,<br/>scaling, if used"]
+  out(["Render target"])
+
+  shadows --> depth --> opaque --> sky --> trans --> post --> out
+
+  %% @title The passes of a Compatibility frame
+  %% @note Compatibility is for older devices and the web. It does not use
+  %%   `RenderingDevice` at all, and lives in
+  %%   [drivers/gles3](https://github.com/godotengine/godot/tree/b729a56c89/drivers/gles3).
+  %% @dive out ./canvas.fathom.mmd
+  %% @info shadows This renderer talks to OpenGL directly. All of it is in
+  %%   [rasterizer_scene_gles3.cpp](https://github.com/godotengine/godot/blob/b729a56c89/drivers/gles3/rasterizer_scene_gles3.cpp).
+  %% @info depth On by default, but switched off for the makers of phone GPUs listed in
+  %%   `depth_prepass/disable_for_vendors`.
+  %% @info base All in one draw. By default at most 8 omni, 8 spot and 8 area lights reach one object,
+  %%   and 32 of each kind count in a frame.
+  %% @info extra So every light with a shadow after the first costs one more draw of what it
+  %%   touches. The result is added to what is already in the picture.
+  %% @info post Colour adjustments run here as well. Without all these the tonemapping happens in
+  %%   the object's own shader, and no extra pass is needed.

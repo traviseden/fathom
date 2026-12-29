@@ -1,0 +1,38 @@
+flowchart LR
+  start["StartExecution()"]
+  thread["worker_thread"]
+  embedded["embedding"]
+  flag{"A flag that<br/>picks a mode?"}
+  file{"A file<br/>name?"}
+  tty{"Is stdin a<br/>terminal?"}
+  modes["eval_string,<br/>check_syntax"]
+  test["test_runner"]
+  watch["watch_mode"]
+  main["run_main_module"]
+  repl["repl"]
+  stdin["eval_stdin"]
+
+  start -- "script built in" --> embedded
+  start -- "in a worker" --> thread
+  start -- "otherwise" --> flag
+  flag -- yes --> modes & test & watch
+  flag -- no --> file
+  file -- yes --> main
+  file -- no --> tty
+  tty -- yes --> repl
+  tty -- no --> stdin
+
+  %% @title Choosing a main script
+  %% @dive thread ../parallel/worker.fathom.mmd
+  %% @dive embedded ./sea.fathom.mmd
+  %% @dive watch ../parallel/watch.fathom.mmd
+  %% @dive test ../parallel/tests.fathom.mmd
+  %% @dive main ../modules
+  %% @info start In [node.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node.cc). Each result is the name
+  %%   of a script in
+  %%   [lib/internal/main](https://github.com/nodejs/node/tree/56d3b8863d/lib/internal/main), and
+  %%   one of them runs. The exception is a startup snapshot with a main function of its own, which runs instead.
+  %% @info modes `-e` and `-p`, `--check`, `--test` and `--watch`, tried in a fixed order. These are
+  %%   the common ones. `node inspect` and `--help` are handled here as well.
+  %% @info repl What you get from typing `node` alone. `--interactive` asks for it even when stdin is
+  %%   not a terminal.

@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph lightmap["LightmapGI"]
+    direction TB
+    lbake["Bake in the editor"] --> ltex["Textures<br/>and light probes"]
+  end
+  subgraph voxel["VoxelGI"]
+    direction TB
+    vbake["Bake the shapes<br/>into voxels"] --> vlight["Light the voxels<br/>while the game runs"]
+  end
+  subgraph sdfgi["SDFGI"]
+    direction TB
+    sfield["Distance field<br/>around the camera"] --> sprobe["Probes send rays<br/>through it"]
+  end
+  buffer["GI pass<br/>indirect light per pixel"]
+  opaque(["Opaque pass"])
+
+  lightmap -- "all renderers" --> opaque
+  voxel & sdfgi -- "Forward+ only" --> buffer --> opaque
+
+  %% @title Three kinds of bounced light
+  %% @note This is light that has bounced off other surfaces. SDFGI and VoxelGI are
+  %%   worked out in a pass of the Forward+ frame. The GPU can do this and the
+  %%   shadows at the same time.
+  %% @info lbake The best result for the lowest cost while playing. The price is that baked lamps and walls
+  %%   cannot change, and that a level made by the game itself cannot use it. See
+  %%   [LightmapGI.xml](https://github.com/godotengine/godot/blob/b729a56c89/doc/classes/LightmapGI.xml).
+  %% @info ltex Objects that move cannot have a baked texture. They take their light from the nearest probes.
+  %% @info vbake Walls are fixed after this, but lamps can move and change. It can also be baked in an
+  %%   exported game.
+  %% @info sfield Tells for each point how far the nearest surface is. It is stored in cascades, 4 by
+  %%   default, each covering a larger area with less detail. As the camera moves, only the new edge is
+  %%   filled in. Nothing is baked. See
+  %%   [gi.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/environment/gi.cpp).
+  %% @info sprobe The probes gather light over several frames, so a change of light takes a moment to spread.

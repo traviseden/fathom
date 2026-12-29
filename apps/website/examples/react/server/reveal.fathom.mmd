@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant server as Server
+  participant page as Page
+  participant script as Inline script
+  participant client as React in the browser
+
+  server->>page: shell, with a fallback
+  Note over page: Fallback between comment markers
+  client->>page: hydrate the shell
+  Note over server: The slow data arrives
+  server->>page: content in a hidden div
+  server->>page: script that calls $RC
+  page->>script: run
+  script->>page: replace the fallback with the content
+  script->>client: _reactRetry()
+  client->>page: hydrate the content
+
+  %% @title Revealing late content
+  %% @dive client ../dom/hydration.fathom.mmd
+  %% @info server HTML can only be added at the end of the stream, so late content cannot be written where it
+  %%   belongs. It is sent with an id and moved into place.
+  %%   .
+  %%   Boundaries that are finished can be sent this way too, if they would make the page's first part
+  %%   larger than about 12 KB. Very small ones stay in place. See
+  %%   `flushSegment` in
+  %%   [ReactFizzServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFizzServer.js).
+  %% @info page A boundary is wrapped in comments. `<!--$?-->` means pending, `<!--$-->` complete and
+  %%   `<!--$!-->` that the client has to render it.
+  %% @info script Works before React has loaded. Boundaries that finish close together are revealed in one
+  %%   batch. See
+  %%   [ReactDOMFizzInstructionSetShared.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/server/fizz-instruction-set/ReactDOMFizzInstructionSetShared.js).

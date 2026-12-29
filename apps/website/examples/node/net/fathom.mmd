@@ -1,0 +1,37 @@
+flowchart TD
+  server(["HTTP server"])
+  client(["http.request()"])
+  fetch(["fetch()"])
+  agent["Agent<br/>keeps connections"]
+  undici["undici<br/>a separate client"]
+  parser["llhttp<br/>HTTP/1 parser"]
+  h2["nghttp2<br/>HTTP/2 frames"]
+  tls["TLS<br/>OpenSSL"]
+  socket["net.Socket"]
+  connect["Connect<br/>DNS and TCP"]
+  listen["net.Server<br/>listen and accept"]
+  read["TCP handle<br/>in libuv"]
+
+  server --> parser & h2
+  client --> agent --> parser
+  fetch --> undici
+  parser --> tls --> socket
+  parser -- "plain http" --> socket
+  undici --> h2 --> tls
+  undici --> tls
+  undici --> socket
+  socket --> connect & listen --> read
+
+  %% @title Network
+  %% @dive server ../http
+  %% @dive agent ../http/agent.fathom.mmd
+  %% @dive undici ../http/fetch.fathom.mmd
+  %% @dive h2 ../http/http2.fathom.mmd
+  %% @dive tls ./tls.fathom.mmd
+  %% @dive connect ./connect.fathom.mmd
+  %% @dive listen ./listen.fathom.mmd
+  %% @dive read ../io/socket.fathom.mmd
+  %% @info parser Written in TypeScript and compiled to C, in
+  %%   [deps/llhttp](https://github.com/nodejs/node/tree/56d3b8863d/deps/llhttp). undici has a copy compiled to WebAssembly, so both clients use the same parser, each with its own HTTP/1.1 code around it.
+  %% @info socket A duplex stream around a TCP connection or a pipe. It is in
+  %%   [net.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/net.js).

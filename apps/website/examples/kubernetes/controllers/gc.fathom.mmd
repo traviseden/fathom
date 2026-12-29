@@ -1,0 +1,31 @@
+flowchart LR
+  deleted(["An owner is deleted"])
+  monitors["Watches on every<br/>deletable type"]
+  owners[("Graph of owners<br/>and dependents")]
+  queue["Delete queue"]
+  check{"Ask the server:<br/>any owner left?"}
+  keep["Keep it<br/>drop dead references"]
+  remove["Delete it"]
+  orphan["Orphan queue<br/>removes the references"]
+
+  deleted --> monitors --> owners
+  owners -- "its dependents" --> queue
+  owners -- "asked to orphan" --> orphan
+  queue --> check
+  check -- "yes" --> keep
+  check -- "no" --> remove
+  remove -- "may be an owner too" --> monitors
+
+  %% @title Garbage collector
+  %% @info deleted By default the owner goes at once and its dependents follow, which is called
+  %%   background deletion. In foreground deletion the owner stays, marked as being deleted,
+  %%   until the dependents that block it are gone.
+  %% @info monitors Only metadata is fetched. That is enough to read `ownerReferences`, and it works
+  %%   for custom resources as well.
+  %% @info owners Built by one goroutine, so it needs little locking. Nodes are identified by UID: a new
+  %%   object with an old name is a different owner.
+  %% @info check The graph can be out of date, so the live object and its owners are checked before
+  %%   anything is deleted. See `attemptToDeleteItem()` in
+  %%   [garbagecollector.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/garbagecollector/garbagecollector.go).
+  %% @info orphan Used with `kubectl delete --cascade=orphan`. The dependents stay and no longer have
+  %%   an owner.

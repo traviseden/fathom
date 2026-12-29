@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant a as Client A
+  participant lua as Lua script
+  participant loop1 as Event loop
+  participant b as Client B
+
+  a->>lua: EVAL, a script that never ends
+  lua->>lua: check the clock every 100,000 instructions
+  Note over lua: after 5 seconds
+  lua->>loop1: processEventsWhileBlocked()
+  b->>loop1: GET name
+  loop1-->>b: BUSY error
+  b->>loop1: SCRIPT KILL
+  loop1->>lua: set a flag, if it has called no write command
+  loop1-->>b: OK
+  lua-->>a: error, the script was killed
+
+  %% @title A script that takes too long
+  %% @dive loop1 ../command/loop.fathom.mmd
+  %% @info lua The limit is `busy-reply-threshold`, in milliseconds. It does not stop the
+  %%   script. It only lets the server answer others, with an error for most
+  %%   commands. See
+  %%   [script.c](https://github.com/redis/redis/blob/3e14ddad96/src/script.c).
+  %% @info b A script that has called a write command cannot be killed, even if the command changed
+  %%   nothing, since that
+  %%   would leave half of its work behind. The only ways out are to wait or to
+  %%   use `SHUTDOWN NOSAVE`. For functions the command is `FUNCTION KILL`.

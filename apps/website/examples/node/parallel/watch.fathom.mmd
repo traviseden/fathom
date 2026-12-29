@@ -1,0 +1,27 @@
+flowchart LR
+  watch(["node --watch app.js"])
+  child["Child process<br/>runs app.js"]
+  list[("Files it<br/>has loaded")]
+  notify["fs.watch()<br/>on their folders"]
+  change(["You save a file"])
+  settle["Wait until 200 ms<br/>are quiet"]
+  stop["SIGTERM, wait<br/>for the child to end"]
+
+  watch --> child
+  child -- "IPC: each file<br/>it loads" --> list
+  list --> notify
+  change --> notify
+  notify -- "in the list" --> settle --> stop
+  stop -- "start again" --> child
+
+  %% @title Watch mode
+  %% @note The child is stopped with `SIGTERM`. Change the signal with
+  %%   `--watch-kill-signal`.
+  %% @dive child ./child.fathom.mmd
+  %% @dive stop ./signals.fathom.mmd
+  %% @info watch This process never runs your code. It starts a second one without the `--watch` flag, so each run begins with nothing left over. See
+  %%   [watch_mode.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/main/watch_mode.js).
+  %% @info list The module loaders in the child report every file they load, so no list of files has to be configured. With `--watch-path`, everything under those paths counts instead.
+  %% @info notify Watching the folder and not the file matters, because many editors save by replacing the file. A watch on the file itself would stay with the old one. See
+  %%   [files_watcher.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/watch_mode/files_watcher.js).
+  %% @info settle One save often causes several events.

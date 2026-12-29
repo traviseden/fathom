@@ -1,0 +1,37 @@
+sequenceDiagram
+  participant xfer as Transfer
+  participant queue as Queue
+  participant w1 as Thread
+  participant w2 as Another thread
+  participant multi as Multi handle
+
+  xfer->>queue: AAAA for curl.se
+  xfer->>queue: A for curl.se
+  queue->>w1: take the first
+  queue->>w2: take the second
+  w1->>w1: getaddrinfo(), blocks
+  w2->>w2: getaddrinfo(), blocks
+  w2-->>queue: A is done
+  queue-->>multi: wake up
+  multi->>xfer: run, one answer is there
+  w1-->>queue: AAAA is done
+  queue-->>multi: wake up
+  multi->>xfer: run, both are there
+
+  %% @title Resolving in threads
+  %% @note The backend is chosen when libcurl is built. A build with neither threads
+  %%   nor c-ares calls the system's resolver directly and waits for it.
+  %% @info xfer `getaddrinfo()` is the system's own way to look up a name, and it
+  %%   follows the system's settings. It can block for seconds. Threads keep that
+  %%   from stopping every other transfer.
+  %%   .
+  %%   See [asyn-thrdd.c](https://github.com/curl/curl/blob/460c958455/lib/vdns/asyn-thrdd.c).
+  %% @info queue The threads belong to the multi handle and serve all its transfers.
+  %%   By default there are up to 20, or 2 when `curl_easy_perform()` is used.
+  %%   `CURLMOPT_RESOLVE_THREADS_MAX` changes the limit. A thread with
+  %%   nothing to do ends after a while.
+  %%   .
+  %%   See [thrdqueue.c](https://github.com/curl/curl/blob/460c958455/lib/thrdqueue.c).
+  %% @info multi libcurl can also be built with c-ares, a library that speaks the DNS
+  %%   protocol itself and needs no threads. Its sockets are watched together
+  %%   with all the others.

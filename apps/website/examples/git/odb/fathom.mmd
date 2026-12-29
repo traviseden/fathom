@@ -1,0 +1,38 @@
+flowchart TD
+  callers(["Commands"])
+  odb["object_database<br/>odb.c"]
+  memory["In-memory source"]
+  files["Files source<br/>odb/source-files.c"]
+  subgraph dirs["Each object directory"]
+    loose["Loose source<br/>one file per object"]
+    packed["Packed source<br/>many objects per file"]
+  end
+  alt["Alternates<br/>other object directories"]
+  promisor["Promisor remote<br/>partial clones"]
+
+  callers -- "odb_read_object()" --> odb
+  odb -- "first" --> memory
+  odb -- "then" --> files
+  files --> loose
+  files --> packed
+  files -. "adds more" .-> alt
+  odb -. "still missing" .-> promisor
+
+  %% @title Object database
+  %% @note A source is a struct of function pointers such as `read_object_info`,
+  %%   `write_object`, `begin_transaction` and `optimize`. That keeps the rest of
+  %%   Git separate from the format on disk. The files source is the default
+  %%   backend. See
+  %%   [odb/source.h](https://github.com/git/git/blob/b8df996a24/odb/source.h).
+  %% @dive files ./read.fathom.mmd
+  %% @dive loose ./write.fathom.mmd
+  %% @dive promisor ../transport/partial.fathom.mmd
+  %% @dive packed ../pack
+  %% @info odb Callers ask for an object by id and do not learn where it was stored. The
+  %%   functions they use are declared in
+  %%   [odb.h](https://github.com/git/git/blob/b8df996a24/odb.h).
+  %% @info memory Holds a few objects that commands need to read back without
+  %%   writing them to the repository.
+  %% @info alt Paths listed in `objects/info/alternates`. Each has its own loose
+  %%   objects and packs. The repository's own directory is first in the list, and is
+  %%   the one that new objects are written to.

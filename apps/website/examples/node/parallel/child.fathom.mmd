@@ -1,0 +1,35 @@
+flowchart LR
+  exec["exec()"]
+  execfile["execFile()"]
+  fork["fork()<br/>another node"]
+  spawn["spawn()"]
+  sync["spawnSync()"]
+  own["Its own<br/>event loop"]
+  uv["uv_spawn()"]
+  child["Child process"]
+  stdio["stdin, stdout, stderr<br/>as streams"]
+  ipc["IPC channel<br/>send(), 'message'"]
+  exit(["'exit', then 'close'"])
+
+  exec -- "with a shell" --> execfile --> spawn
+  fork --> spawn --> uv --> child
+  sync --> own --> uv
+  child --- stdio
+  child --- ipc
+  child --> exit
+
+  %% @title Child processes
+  %% @note There is an IPC channel only with `fork()`, or if you put `'ipc'` in the
+  %%   `stdio` option.
+  %% @dive stdio ../streams/backpressure.fathom.mmd
+  %% @dive ipc ./ipc.fathom.mmd
+  %% @info exec Runs the command line in a shell, so never put user input in it. `exec()` and
+  %%   `execFile()` collect the output and give it to a callback.
+  %% @info spawn The function under all the others. By default the child's three standard streams are
+  %%   pipes. With `fork()` the child uses those of its parent. If nobody reads its output, a pipe fills
+  %%   up and the child has to wait. The code is in
+  %%   [child_process.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/child_process.js).
+  %% @info own Runs a second, private event loop until the child is done. Yours stands still meanwhile. See
+  %%   [spawn_sync.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/spawn_sync.cc).
+  %% @info exit `exit` means that the process has ended, and `close` that its streams have closed too.
+  %%   Wait for `close` if you want all of the output.

@@ -1,0 +1,34 @@
+flowchart LR
+  conflict(["Conflict in<br/>main.c"])
+  file["Working tree<br/>file with markers"]
+  s1["Index, stage 1<br/>base"]
+  s2["Index, stage 2<br/>ours"]
+  s3["Index, stage 3<br/>theirs"]
+  state["MERGE_HEAD<br/>MERGE_MSG"]
+  edit["You edit the file,<br/>then git add"]
+  stage0["Index, stage 0<br/>resolved"]
+  commit(["git commit"])
+
+  conflict --> file & s1 & s2 & s3 & state
+  file --> edit
+  edit -- "replaces stages 1 to 3" --> stage0 --> commit
+  state -- "second parent, message" --> commit
+
+  %% @title What a conflict leaves behind
+  %% @note Paths that merged cleanly are already updated in the working tree and the
+  %%   index.
+  %%   .
+  %%   In a rebase, the index and the files look the same as here. The rest
+  %%   differs: there is no `MERGE_HEAD`, you go on with `git rebase --continue`,
+  %%   and the new commit has one parent.
+  %% @dive file ./rerere.fathom.mmd
+  %% @dive edit ../index/add.fathom.mmd
+  %% @dive commit ../commit
+  %% @info s1 `git show :1:main.c` prints this version, and `:2:` and `:3:` the other two. A
+  %%   stage is missing if that version has no such file.
+  %% @info state Files in `.git`. `git commit` sees `MERGE_HEAD` and adds its commit as
+  %%   another parent. `git merge --abort` uses it to know that a merge is in progress.
+  %% @info stage0 `git commit` refuses to run while any path has stages 1 to 3. The replaced entries are
+  %%   saved in an extension of the index, so `git checkout -m` can bring the
+  %%   conflict back. See
+  %%   [resolve-undo.c](https://github.com/git/git/blob/b8df996a24/resolve-undo.c).

@@ -1,0 +1,36 @@
+flowchart TD
+  create["createRoot()"]
+  hydrate["hydrateRoot()"]
+  events["Events<br/>listened to at the root"]
+  reconciler["Reconciler"]
+  config["Host config<br/>createInstance(), commitUpdate()..."]
+  forms["Form actions"]
+  props["Properties<br/>and attributes"]
+  inputs["Form inputs"]
+  resources["Styles, scripts<br/>and metadata"]
+  page[("The page")]
+
+  create & hydrate --> reconciler
+  events -- "updates from<br/>your handlers" --> reconciler
+  events --> forms
+  reconciler --> config
+  config --> props & inputs & resources
+  props & inputs & resources --> page
+  page -. "clicks, keys" .-> events
+
+  %% @title React DOM
+  %% @dive hydrate ./hydration.fathom.mmd
+  %% @dive events ./events.fathom.mmd
+  %% @dive forms ./forms.fathom.mmd
+  %% @dive inputs ./inputs.fathom.mmd
+  %% @dive resources ./resources.fathom.mmd
+  %% @dive reconciler ../render
+  %% @info config The functions the reconciler calls to act on the page. A renderer for another
+  %%   platform supplies its own versions. See
+  %%   [ReactFiberConfigDOM.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js).
+  %% @info props Most names become attributes. Some need care, such as `style`,
+  %%   `dangerouslySetInnerHTML`, booleans and URLs. See
+  %%   [ReactDOMComponent.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/ReactDOMComponent.js).
+  %% @info create The first commit clears whatever the container had in it. In `body`, `head` or the
+  %%   whole document it leaves scripts and styles. `hydrateRoot` keeps it and
+  %%   attaches to it.

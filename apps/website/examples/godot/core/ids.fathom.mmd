@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph id["Instance id, 64 bits"]
+    direction TB
+    bit["1 bit<br/>is it RefCounted?"]
+    check["39 bits<br/>check value"]
+    slot["24 bits<br/>slot number"]
+  end
+  table["Slot table<br/>check value, pointer"]
+  same{"Check values<br/>equal?"}
+  obj(["The object"])
+  null(["null"])
+  born["A new object<br/>takes a free slot"]
+  dead["An object is freed"]
+
+  slot -- "which slot" --> table --> same
+  check --> same
+  same -- yes --> obj
+  same -- no --> null
+  born -- "next check value" --> table
+  dead -- "check value 0" --> table
+
+  %% @title Finding an object by its id
+  %% @note A `RefCounted` object is freed when the last reference goes away. Two
+  %%   objects that refer to each other keep each other alive, because nothing
+  %%   looks for cycles.
+  %% @info id What `get_instance_id()` returns. Signals, deferred calls and the delete queue keep
+  %%   ids and not pointers, because the object may be gone when they need it.
+  %% @info table One table for all objects, in `ObjectDB`. A lookup reads one slot, so it takes
+  %%   the same time however many objects there are. See
+  %%   [object.h](https://github.com/godotengine/godot/blob/b729a56c89/core/object/object.h).
+  %% @info born The check value comes from a counter that goes up with every object. When a slot is
+  %%   used again, an old id for that slot no longer matches.
+  %% @info null This is how `is_instance_valid()` can answer safely about an object that has been
+  %%   freed.

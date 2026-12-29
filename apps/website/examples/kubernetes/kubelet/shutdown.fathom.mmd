@@ -1,0 +1,39 @@
+sequenceDiagram
+  participant api as API server
+  participant k as Kubelet
+  participant c as Container
+  participant n as Service traffic
+
+  api-->>k: deletionTimestamp is set
+  api-->>n: endpoint no longer ready
+  k->>k: stop liveness and startup probes
+  k->>c: run the preStop hook
+  k->>c: stop signal
+  Note over c: finish open requests, exit
+  k->>c: kill, if the grace period is over
+  k->>k: stop the sandbox, unmount volumes
+  k->>k: remove the cgroup
+  k->>api: final status
+  k->>api: delete with grace period 0
+
+  %% @title Shutting down a pod
+  %% @note Once termination starts, there is no way back. Liveness and startup probes
+  %%   stop, `preStop` hooks run, and the runtime sends the stop signal. After
+  %%   the grace period, 30 seconds by default, it kills the containers. A
+  %%   readiness probe keeps running until they stop.
+  %%   .
+  %%   When the Pod has stopped, the kubelet sends a second delete with a grace
+  %%   period of 0.
+  %%   .
+  %%   Taking the Pod out of its Services happens side by side with this. Nothing
+  %%   makes the kubelet wait until every node has stopped sending traffic.
+  %% @dive n ../network/endpointslices.fathom.mmd
+  %% @dive api ../apiserver/delete.fathom.mmd
+  %% @info c New connections can still arrive after the stop signal. That is why programs keep accepting for a
+  %%   few seconds, or use a `preStop` hook that waits.
+  %% @info k The hook and the signal share one grace period, 30 seconds by default. A slow hook leaves less time for
+  %%   the program, but at least 2 seconds. Containers are stopped in parallel. Sidecars wait for the
+  %%   main containers, then stop in reverse order.
+  %%   .
+  %%   See `killContainer()` in
+  %%   [kuberuntime_container.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/kuberuntime/kuberuntime_container.go).

@@ -1,0 +1,52 @@
+flowchart LR
+  first(["uv_run()<br/>timers already due"])
+  subgraph before["Before the wait"]
+    direction TB
+    pending["Pending<br/>delayed callbacks"]
+    idle["Idle and<br/>prepare"]
+    pending --> idle
+  end
+  poll["Poll<br/>wait for I/O"]
+  subgraph later["After the wait"]
+    direction TB
+    again["Pending again<br/>if there is more"]
+    check["Check<br/>setImmediate()"]
+    closing["Closing<br/>close events"]
+    timers["Timers<br/>setTimeout()"]
+    again --> check --> closing --> timers
+  end
+  alive{"Anything<br/>left?"}
+  exit(["Exit"])
+  ticks["After each callback<br/>from the loop: nextTick,<br/>then promises"]
+
+  first --> before --> poll --> later --> alive
+  alive -- yes --> before
+  alive -- no --> exit
+  poll & later -.-> ticks
+
+  %% @title The event loop
+  %% @dive timers ./timers.fathom.mmd
+  %% @dive ticks ./ticks.fathom.mmd
+  %% @dive poll ./poll.fathom.mmd
+  %% @dive exit ../exit
+  %% @info first The loop is `uv_run()` in libuv's
+  %%   [core.c](https://github.com/nodejs/node/blob/56d3b8863d/deps/uv/src/unix/core.c), with a version
+  %%   for Windows beside it. Node calls it
+  %%   after your script has finished its first run.
+  %%   .
+  %%   This first look at the timers happens once for each call. From then on, they run at the end of each turn.
+  %% @info pending Holds a few callbacks that libuv put off, such as some errors from a socket. On Linux
+  %%   and macOS it is
+  %%   usually empty.
+  %% @info idle For libuv's own users. Node uses an idle handle while an immediate is waiting, because
+  %%   its presence stops
+  %%   the poll phase from sleeping.
+    %% @info again What polling has added to the pending list is run at once, in up to 8 passes.
+  %% @info check Runs the immediates that were queued when the phase began. One that is added by an
+  %%   immediate waits for the next turn.
+  %%   .
+  %%   From inside an I/O callback, `setImmediate()` always comes before `setTimeout(fn, 0)`, because
+  %%   this phase is next.
+  %% @info closing Where a closed handle, such as a socket, gets its close callback.
+  %% @info alive An active handle, a request in progress or a handle being closed keeps the loop going.
+  %%   A handle after `unref()` does not count.

@@ -1,0 +1,36 @@
+flowchart LR
+  commit(["Commit C,<br/>parent P"])
+  ff{"Is HEAD<br/>already P?"}
+  forward["Move HEAD to C"]
+  merge["Merge trees<br/>base P, ours HEAD,<br/>theirs C"]
+  result{"Result?"}
+  create["New commit on HEAD,<br/>same author and message"]
+  drop["Drop it"]
+  conflict(["Stop with<br/>a conflict"])
+  next(["Next line"])
+
+  commit --> ff
+  ff -- yes --> forward --> next
+  ff -- no --> merge --> result
+  result -- "clean" --> create --> next
+  result -- "no change left" --> drop --> next
+  result -- "conflict" --> conflict
+
+  %% @title Picking one commit
+  %% @note The step from the commit's parent P to the commit C is what C changed.
+  %%   Using P as the base makes a merge apply just that step to `HEAD`, with
+  %%   rename detection and conflicts as in any other merge.
+  %%   .
+  %%   "Ours" is therefore the branch you are rebasing onto, and "theirs" is your
+  %%   own commit. `git revert` swaps C and P. See `do_pick_commit()` in
+  %%   [sequencer.c](https://github.com/git/git/blob/b8df996a24/sequencer.c).
+  %%   .
+  %%   The new commit has another parent and committer date, so its id differs
+  %%   too, even if the change is the same.
+  %% @dive merge ../merge/ort.fathom.mmd
+  %% @dive conflict ../merge/conflict.fathom.mmd
+  %% @dive create ../commit
+  %% @info ff The result would have the same parent and content, so the commit is kept and its id
+  %%   does not change.
+  %% @info drop Happens when the commits already on `HEAD` made the same change. With `-i`, the rebase
+  %%   stops and asks instead. With `--exec` alone, the empty commit is kept. `--empty` chooses between these.

@@ -1,0 +1,36 @@
+flowchart LR
+  req(["Request"])
+  proxy["Front proxy headers<br/>from a trusted proxy"]
+  cert["Client certificate<br/>CN and O"]
+  token["Bearer token"]
+  sa["Service account"]
+  boot["Bootstrap token"]
+  oidc["OIDC / JWT"]
+  hook["Webhook"]
+  user["User name<br/>and groups"]
+  anon["system:anonymous"]
+  e401["401"]
+
+  req --> proxy -- "none" --> cert -- "none" --> token
+    proxy & cert -- "accepted" --> user
+  token --> sa & boot & oidc & hook
+  sa & boot & oidc & hook --> user
+  token -- "none sent" --> anon
+  token -- "none valid" --> e401
+
+  %% @title Who is making the request
+  %% @note The server tries client certificates, then tokens such as service account
+  %%   and OIDC tokens. A request with no credentials at all can continue as
+  %%   `system:anonymous`, if anonymous access is enabled.
+  %% @dive sa ./tokens.fathom.mmd
+  %% @info proxy Used by the aggregator to pass on a user it has already authenticated. The proxy proves
+  %%   itself with its own client certificate.
+  %% @info cert The certificate's common name becomes the user name and its organizations become
+  %%   groups. The first method that recognizes the request decides, and proxy and certificate
+  %%   checks are only present if the server was given a CA for them.
+  %% @info boot Lets a new machine join a cluster before it has a certificate of its own.
+  %% @info user There is no User object in the API. A user is a name and some groups, stated by
+  %%   whichever method accepted the request. `system:authenticated` is added to the groups.
+  %% @info anon Only if anonymous access is enabled. A request with a bad token is refused and not
+  %%   treated as anonymous. The list is built in
+  %%   [authenticator/config.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubeapiserver/authenticator/config.go).

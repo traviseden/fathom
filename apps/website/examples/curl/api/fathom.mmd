@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant app as Application
+  participant easy as Easy handle
+  participant multi as Private multi handle
+  participant xfer as Transfer
+
+  app->>easy: curl_easy_init()
+  app->>easy: curl_easy_setopt(URL, callbacks)
+  app->>easy: curl_easy_perform()
+  easy->>multi: create on first use, add myself
+  loop until the transfer is done
+    easy->>multi: curl_multi_poll(), 1 second at most
+    easy->>multi: curl_multi_perform()
+    multi->>xfer: move forward
+    xfer-->>app: write callback, with data
+  end
+  multi-->>easy: result
+  easy-->>app: CURLcode
+  app->>easy: curl_easy_cleanup()
+
+  %% @title The easy interface
+  %% @note There is one implementation of transfers, and it is the multi one.
+  %%   `curl_easy_perform()` is a loop around it.
+  %%   .
+  %%   The private handle stays with the easy handle afterwards. It owns the
+  %%   connections and the DNS cache, so using the same easy handle again can
+  %%   reuse them. See
+  %%   [easy.c](https://github.com/curl/curl/blob/460c958455/lib/easy.c).
+  %% @dive easy ./setopt.fathom.mmd
+  %% @dive multi ./multi.fathom.mmd
+  %% @dive xfer ../transfer
+  %% @info app This call blocks until the transfer ends. A program that cannot wait
+  %%   uses the multi interface directly.

@@ -1,0 +1,24 @@
+flowchart TD
+  subgraph ready["Decide what to compile"]
+    direction LR
+    options(["scons target=editor<br/>platform=linuxbsd"]) --> detect["detect.py<br/>compiler and options"] --> modules["Find the modules<br/>that can be built"] --> gen["Generate code<br/>module list, shaders"]
+  end
+  subgraph libs["Compile"]
+    direction LR
+    base["core, servers,<br/>scene, drivers"] ~~~ ed["editor<br/>only for target=editor"] ~~~ mods["modules"] ~~~ plat["The chosen<br/>platform"]
+  end
+  exe(["One executable<br/>in bin/"])
+  ready --> libs --> exe
+
+  %% @title Compiling the engine
+  %% @dive exe ../loop/platform.fathom.mmd
+  %% @info options The target is `editor`, `template_debug` or `template_release`. The templates are what an
+  %%   exported game runs on. See
+  %%   [SConstruct](https://github.com/godotengine/godot/blob/b729a56c89/SConstruct).
+  %% @info modules A module is a directory with a `config.py`, an `SCsub` and a `register_types` file. GDScript,
+  %%   Jolt and the tile maps are modules. Each can be left out, and your own can be added from another
+  %%   directory. See [modules](https://github.com/godotengine/godot/tree/b729a56c89/modules).
+  %% @info gen One generated file calls the `initialize` function of each module. Shaders written in GLSL become
+  %%   headers, so they are part of the executable.
+  %% @info ed The editor and a game are the same engine, with or without this part. Smaller pieces elsewhere are
+  %%   marked with `TOOLS_ENABLED` and are left out of a game too.

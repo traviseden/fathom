@@ -1,0 +1,33 @@
+flowchart LR
+  api["API server"]
+  informer["Informer<br/>local copy of objects"]
+  queue["Work queue<br/>keys, not events"]
+  subgraph manager["kube-controller-manager"]
+    work["Workloads<br/>Deployments, Jobs"]
+    slices["EndpointSlice"]
+    nodes["Node lifecycle"]
+    vol["Volumes"]
+    ns["Namespace"]
+    gc["Garbage collector"]
+  end
+  leader["Leader election<br/>one active copy"]
+
+  api -- "watch" --> informer
+  informer --> queue
+  queue --> manager
+  manager -- "create, update,<br/>delete" --> api
+  leader -. "starts" .-> manager
+
+  %% @title Controllers
+  %% @note Dozens of controllers run in this one process, and only some are shown.
+  %%   Each is its own loop, and they share one set of informers. The list is in
+  %%   [controllermanager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/cmd/kube-controller-manager/app/controllermanager.go).
+  %% @dive informer ./informer.fathom.mmd
+  %% @dive queue ./workqueue.fathom.mmd
+  %% @dive work ./workloads.fathom.mmd
+  %% @dive nodes ./nodefailure.fathom.mmd
+  %% @dive vol ../storage
+  %% @dive ns ./namespace.fathom.mmd
+  %% @dive slices ../network/endpointslices.fathom.mmd
+  %% @dive gc ./gc.fathom.mmd
+  %% @dive leader ./election.fathom.mmd

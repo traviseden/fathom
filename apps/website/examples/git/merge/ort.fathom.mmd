@@ -1,0 +1,36 @@
+flowchart LR
+  bases{"More than one<br/>merge base?"}
+  virtual["Merge the bases<br/>into a virtual one"]
+  collect["Walk three trees<br/>collect_merge_info()"]
+  renames["Match renamed files<br/>on each side"]
+  entries["Resolve each path<br/>process_entries()"]
+  tree["New tree in the<br/>object database"]
+  checkout["Update index and<br/>working tree"]
+
+  bases -- yes --> virtual --> collect
+  bases -- no --> collect
+  collect --> renames --> entries --> tree --> checkout
+
+  %% @title The ort strategy
+  %% @note `ort` is the default strategy for two branches. For more than two, the
+  %%   default is `octopus`, a shell script that gives up on conflicts that need
+  %%   manual work. See
+  %%   [builtin/merge.c](https://github.com/git/git/blob/b8df996a24/builtin/merge.c).
+  %%   .
+  %%   A path that is the same in all three trees is settled at once, and a
+  %%   directory that is the same is not opened. Some directories changed on one
+  %%   side only can be skipped too, if no rename needs them.
+  %%   .
+  %%   At the end the working tree moves from the tree of `HEAD` to the new tree,
+  %%   like switching branches. Only the files that differ are written.
+  %% @dive virtual ./virtual.fathom.mmd
+  %% @dive collect ../diff/trees.fathom.mmd
+  %% @dive entries ./entry.fathom.mmd
+  %% @dive renames ./renames.fathom.mmd
+  %% @dive checkout ./conflict.fathom.mmd
+  %% @info bases ORT stands for *Ostensibly Recursive's Twin*. It replaced the older recursive strategy, and
+  %%   `-s recursive` now runs it too. The code is in
+  %%   [merge-ort.c](https://github.com/git/git/blob/b8df996a24/merge-ort.c).
+  %% @info tree Everything up to here works on objects and memory. The index and the files are
+  %%   not touched, so `git merge-tree` and `git replay` can merge without a
+  %%   working tree.

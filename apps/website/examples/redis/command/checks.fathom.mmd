@@ -1,0 +1,40 @@
+flowchart TD
+  subgraph who ["1. Is it allowed?"]
+    direction LR
+    exists["Known command,<br/>argument count fits"] --> auth["Logged in, and<br/>the ACL permits it"]
+  end
+  subgraph place ["2. Is there a place for it?"]
+    direction LR
+    slot["Cluster: this node<br/>owns the slot"] --> memory["Under maxmemory,<br/>or able to evict"]
+  end
+  subgraph state ["3. Can it run now?"]
+    direction LR
+    disk["Write: disk healthy,<br/>not a read-only replica"] --> busy["Not loading,<br/>no busy script"]
+  end
+  runner["Run it with call()"]
+  queue["Inside MULTI:<br/>queue it"]
+
+  who --> place --> state
+  state --> runner
+  state --> queue
+
+  %% @title Checks before a command runs
+  %% @note Keys are evicted here, before the command runs. Only commands flagged
+  %%   `DENYOOM`, those that may use more memory, are refused when nothing can be
+  %%   freed.
+  %%   .
+  %%   While a slow script is being waited out, only a few commands get through,
+  %%   such as `SCRIPT KILL` and `SHUTDOWN`.
+  %% @dive auth ./acl.fathom.mmd
+  %% @dive slot ../cluster/redirect.fathom.mmd
+  %% @dive memory ../keyspace/evict.fathom.mmd
+  %% @dive busy ../scripting/busy.fathom.mmd
+  %% @dive queue ../scripting/multi.fathom.mmd
+  %% @dive runner ./call.fathom.mmd
+  %% @info exists The checks are in `processCommand()` in
+  %%   [server.c](https://github.com/redis/redis/blob/3e14ddad96/src/server.c), in this
+  %%   order. A command that fails one gets an error reply and never reaches its own
+  %%   code. The drawing leaves out a few.
+  %% @info disk Writes stop when the last background save or AOF write failed, so the
+  %%   problem is noticed before more data depends on it. They also stop when fewer
+  %%   than `min-replicas-to-write` replicas are in good shape, if that is set.

@@ -1,0 +1,37 @@
+flowchart LR
+  name(["Host name"])
+  onion{".onion?"}
+  cache{"In the<br/>cache?"}
+  local{"IP address or<br/>localhost?"}
+  doh["DNS over HTTPS"]
+  backend["Resolver backend<br/>threads or c-ares"]
+  store["Add to<br/>the cache"]
+  addrs(["Addresses"])
+  refuse(["Refused"])
+
+  name --> onion
+  onion -- yes --> refuse
+  onion -- no --> cache
+  cache -- yes --> addrs
+  cache -- no --> local
+  local -- "yes, no lookup" --> store
+  local -- "no, use DoH" --> doh
+  local -- no --> backend
+  doh --> store
+  backend --> store
+  store --> addrs
+
+  %% @title Name resolution
+  %% @note The DNS lookup runs in the background. The next step does not wait for all
+  %%   answers. It can begin with the first address.
+  %% @dive cache ./cache.fathom.mmd
+  %% @dive doh ./doh.fathom.mmd
+  %% @dive backend ./backends.fathom.mmd
+  %% @dive addrs ./filter.fathom.mmd
+  %% @info onion These names only have a meaning inside the Tor network. Asking a
+  %%   normal DNS server would tell others what the user is looking for.
+  %%   .
+  %%   See `hostip_resolv()` in [hostip.c](https://github.com/curl/curl/blob/460c958455/lib/vdns/hostip.c).
+  %% @info local `localhost` and names ending in `.localhost` become the loopback addresses. curl does
+  %%   not ask a resolver for them. Only the application can give another address, with
+  %%   `CURLOPT_RESOLVE`, because the cache is looked at first.

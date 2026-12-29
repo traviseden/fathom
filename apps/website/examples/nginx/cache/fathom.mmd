@@ -1,0 +1,37 @@
+flowchart LR
+  key["Make the key<br/>MD5 of the URL"]
+  find{"Is there a<br/>cached file?"}
+  fresh{"Still fresh?"}
+  hit(["HIT<br/>send the file"])
+  expired["EXPIRED<br/>or an old copy"]
+  lock["MISS<br/>one request fills it,<br/>if cache_lock is on"]
+  upstream["Ask the<br/>upstream server"]
+  store["Store it,<br/>if allowed"]
+  layout[("Files and index")]
+
+  key --> find
+  find -- yes --> fresh
+  find -- no --> lock --> upstream
+  fresh -- yes --> hit
+  fresh -- no --> expired --> upstream
+  upstream --> store
+  layout -.- find
+
+  %% @title How the cache decides
+  %% @dive expired ./stale.fathom.mmd
+  %% @dive lock ./lock.fathom.mmd
+  %% @dive upstream ../upstream
+  %% @dive store ./store.fathom.mmd
+  %% @dive layout ./layout.fathom.mmd
+  %% @info key By default the scheme, the host from `proxy_pass` and the URI with its arguments.
+  %%   `proxy_cache_key` changes it. Only `GET` and `HEAD` are looked up, unless
+  %%   `proxy_cache_methods` adds more.
+  %%   .
+  %%   `proxy_cache_bypass` skips the lookup, and the status is then `BYPASS`. The new response can
+  %%   still be stored.
+  %% @info find The index in shared memory says whether a file should exist, so a miss does not touch
+  %%   the disk once
+  %%   the cache is loaded. See
+  %%   [ngx_http_file_cache.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_file_cache.c).
+  %% @info fresh Decided from a time in the file's header, which was set when it was stored.
+  %% @info hit The names in capitals are the values of `$upstream_cache_status`.

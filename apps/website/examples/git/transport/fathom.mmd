@@ -1,0 +1,39 @@
+flowchart LR
+  clone["git clone"]
+  fetch["git fetch"]
+  push["git push"]
+  connect["Transport<br/>SSH, HTTP, local"]
+  upload["upload-pack<br/>on the server"]
+  receive["receive-pack<br/>on the server"]
+  check["Check that nothing<br/>is missing"]
+  partial["Partial clone<br/>some objects left out"]
+  shallow["Shallow clone<br/>old history left out"]
+
+  clone --> fetch
+  fetch & push --> connect
+  connect -- "asks for objects" --> upload
+  connect -- "sends objects" --> receive
+  fetch --> check
+  receive --> check
+  clone -. "--filter" .-> partial
+  clone -. "--depth" .-> shallow
+
+  %% @title Fetch and push
+  %% @note Both sides are Git programs that talk over a pair of streams. What carries
+  %%   the streams depends on the URL.
+  %%   .
+  %%   `upload-pack` and `receive-pack` are named from the server's view: it
+  %%   uploads a pack to the client that fetches, and receives one from the
+  %%   client that pushes. See
+  %%   [upload-pack.c](https://github.com/git/git/blob/b8df996a24/upload-pack.c)
+  %%   and
+  %%   [receive-pack.c](https://github.com/git/git/blob/b8df996a24/builtin/receive-pack.c).
+  %% @dive clone ./clone.fathom.mmd
+  %% @dive fetch ./fetch.fathom.mmd
+  %% @dive push ./push.fathom.mmd
+  %% @dive connect ./connect.fathom.mmd
+  %% @dive upload ./negotiate.fathom.mmd
+  %% @dive receive ./push.fathom.mmd
+  %% @dive check ./connected.fathom.mmd
+  %% @dive partial ./partial.fathom.mmd
+  %% @dive shallow ./shallow.fathom.mmd

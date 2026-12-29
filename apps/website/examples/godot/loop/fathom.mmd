@@ -1,0 +1,36 @@
+flowchart TD
+  subgraph begin["Start of the frame"]
+    direction LR
+    events["Collect OS events"] --> time["Measure the time,<br/>count physics ticks"]
+  end
+  subgraph ticks["Physics ticks: 0, 1 or more"]
+    direction LR
+    results["Hand physics results<br/>to nodes"] --> pnodes["_physics_process()"] --> step["Step the physics"]
+  end
+  subgraph idle["Once per frame"]
+    direction LR
+    process["_process() on the<br/>nodes that use it"] --> flush["Deferred calls<br/>and signals"]
+  end
+  subgraph finish["End of the frame"]
+    direction LR
+    sync["Wait for the<br/>render thread"] --> draw["Draw the viewports<br/>that need it"] --> audio["Audio bookkeeping"]
+  end
+  begin --> ticks --> idle --> finish
+  finish -. "next frame" .-> begin
+
+  %% @title One frame
+  %% @note Physics runs at a fixed rate, 60 ticks per second by default. Drawing runs
+  %%   as fast as the screen allows.
+  %%   .
+  %%   The whole frame is one function, `Main::iteration()` in
+  %%   [main.cpp](https://github.com/godotengine/godot/blob/b729a56c89/main/main.cpp).
+  %% @dive events ./platform.fathom.mmd
+  %% @dive time ./timer.fathom.mmd
+  %% @dive results ../physics/area.fathom.mmd
+  %% @dive pnodes ../scene
+  %% @dive step ../physics
+  %% @dive process ../scene
+  %% @dive flush ../core/signal.fathom.mmd
+  %% @dive sync ../servers/queue.fathom.mmd
+  %% @dive draw ../render
+  %% @dive audio ../audio

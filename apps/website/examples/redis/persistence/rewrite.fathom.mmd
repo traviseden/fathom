@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant server as Server process
+  participant child as Child process
+  participant dir as Files
+
+  Note over dir: 1.base.rdb, 1.incr.aof
+  server->>dir: flush to 1.incr.aof
+  server->>dir: open 2.incr.aof, new writes go here
+  server->>child: fork()
+  child->>dir: write all data to a temporary file
+  child-->>server: exit code 0
+  server->>dir: rename it to 2.base.rdb
+  server->>dir: replace the manifest
+  Note over dir: 2.base.rdb, 2.incr.aof
+  server->>dir: delete 1.base.rdb, 1.incr.aof
+
+  %% @title Keeping the AOF short
+  %% @info server A counter incremented a million times leaves a million commands in the
+  %%   log, but its value is one number. A rewrite replaces the log with the data it
+  %%   leads to. By default it starts when the log is at least 64 MB and twice as large
+  %%   as after the last rewrite.
+  %% @info child Writes the base in RDB format unless `aof-use-rdb-preamble` is off.
+  %%   It sees the data as it was at `fork()`. Everything later is in the new incremental
+  %%   file, so the two never overlap.
+  %% @info dir The files are in the directory `appendonlydir`. The manifest there lists which of them count, and in which order to
+  %%   load them. It is replaced with a rename, so a crash at any step leaves either
+  %%   the old set or the new one.
+  %%   .
+  %%   The names shown here leave out the prefix, `appendonly.aof`. See the comment on
+  %%   the manifest in
+  %%   [aof.c](https://github.com/redis/redis/blob/3e14ddad96/src/aof.c).

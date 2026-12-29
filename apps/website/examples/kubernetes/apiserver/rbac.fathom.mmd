@@ -1,0 +1,33 @@
+flowchart LR
+  who(["User, groups,<br/>service account"])
+  crb["ClusterRoleBindings"]
+  rb["RoleBindings<br/>in the namespace"]
+  cr["ClusterRole"]
+  role["Role"]
+  rules["Rules<br/>verbs, groups,<br/>resources, names"]
+  match{"Any rule<br/>matches?"}
+  yes["Allow"]
+  next["No opinion"]
+
+  who --> crb --> cr
+  who --> rb
+  rb --> cr
+  rb --> role
+  cr --> rules
+  role --> rules
+  rules --> match
+  match -- "yes" --> yes
+  match -- "no" --> next
+
+  %% @title Role-based access control
+  %% @info crb Apply in every namespace, and to objects outside any namespace. They are checked
+  %%   first.
+  %% @info rb Can point to a ClusterRole too. The rules then count only in this namespace, so one role
+  %%   such as `edit` can be defined once and granted separately in each.
+  %% @info rules Only ever allow. There is no rule that forbids something, so the order in which
+  %%   bindings are read does not change the answer.
+  %% @info match Stops at the first match. Subresources need their own entry: a rule for `pods` does not
+  %%   cover `pods/exec`. See
+  %%   [rbac.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/plugin/pkg/auth/authorizer/rbac/rbac.go).
+  %% @info next The next authorizer is asked. A user cannot grant more than they have: creating a binding
+  %%   requires holding all permissions in the role, or the `bind` verb on it.

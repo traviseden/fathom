@@ -1,0 +1,39 @@
+sequenceDiagram
+  participant push as git push
+  participant recv as receive-pack
+  participant tmp as Quarantine
+  participant hooks as Server hooks
+  participant refs as Server refs
+
+  push->>recv: connect
+  recv-->>push: its refs and their ids
+  push->>recv: old id, new id, ref name
+  push->>recv: a pack of what it lacks
+  recv->>tmp: unpack or index the pack
+  recv->>tmp: check that nothing is missing
+  recv->>hooks: pre-receive
+  tmp->>recv: move the objects to the repository
+  recv->>hooks: update, once for each ref
+  recv->>refs: old id to new id
+  recv-->>push: result for each ref
+  recv->>hooks: post-receive
+
+  %% @title Push
+  %% @note There is no negotiation by default, because the server has already listed
+  %%   its refs, apart from any it is set to hide. The client refuses to send an
+  %%   update that is not a fast-forward, unless forced. See
+  %%   [send-pack.c](https://github.com/git/git/blob/b8df996a24/send-pack.c).
+  %%   .
+  %%   Each update sends the old id of the ref, which makes it safe. If someone
+  %%   else pushed in between, the ref no longer has that value and the update is
+  %%   refused.
+  %%   .
+  %%   Each ref succeeds or fails alone, unless `--atomic` is used.
+  %% @dive push ../pack/delta.fathom.mmd
+  %% @dive refs ../refs/transaction.fathom.mmd
+  %% @info recv Push still uses the older protocol, even if version 2 is requested. See
+  %%   [receive-pack.c](https://github.com/git/git/blob/b8df996a24/builtin/receive-pack.c).
+  %% @info tmp A temporary object directory. The hook can read the new objects there, but other processes cannot
+  %%   see them. If `pre-receive` refuses the push, the directory is deleted and nothing is left over.
+  %%   The `update`
+  %%   hook runs later, so objects stay behind if it refuses.

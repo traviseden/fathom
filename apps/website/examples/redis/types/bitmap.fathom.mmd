@@ -1,0 +1,29 @@
+flowchart LR
+  cmd(["SETBIT seen 4000000000 1"])
+  string["String, the default<br/>byte 500000000, bit 0"]
+  zeros["500 MB of zeros<br/>before it"]
+  roaring["Roaring bitmap<br/>chunk 61035"]
+  subgraph kinds ["A chunk covers 65536 bits"]
+    direction TB
+    arr["Few bits set<br/>sorted positions"]
+    bits["Many bits set<br/>8 KB of plain bits"]
+    runs["Long stretches<br/>start and length"]
+  end
+
+  cmd --> string --> zeros
+  cmd -- "if enabled" --> roaring
+  roaring --> arr & bits & runs
+
+  %% @title Bitmaps, plain and compressed
+  %% @note A plain bitmap is an ordinary string. `SETBIT` makes it long enough for
+  %%   the highest bit. That is compact when most positions are used and wasteful
+  %%   when few are.
+  %% @dive string ./string.fathom.mmd
+  %% @info roaring A separate type that skips chunks without any bit set. New bitmaps use it
+  %%   if `bitmap-default-roaring` is on. It is off by default. See
+  %%   [bitroar.c](https://github.com/redis/redis/blob/3e14ddad96/src/bitroar.c).
+  %%   .
+  %%   A replica does not decide this by its own setting. The master sends the conversion
+  %%   as a command, so both hold the same type.
+  %% @info arr Each chunk takes the form that suits it. The library behind this is CRoaring,
+  %%   bundled in `deps`.

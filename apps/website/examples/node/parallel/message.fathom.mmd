@@ -1,0 +1,24 @@
+flowchart LR
+  post(["postMessage(value)"])
+  kind{"What is<br/>in it?"}
+  copy["Copied<br/>objects, arrays,<br/>maps, dates"]
+  move["Moved<br/>transfer list"]
+  share["Shared<br/>SharedArrayBuffer"]
+  queue[("Queue of the<br/>other port")]
+  wake["uv_async_send()<br/>wake its loop"]
+  read["Rebuild the value"]
+  event(["'message' event"])
+
+  post --> kind
+  kind --> copy & move & share --> queue
+  queue --> wake --> read --> event
+
+  %% @title Messages between threads
+  %% @dive wake ../loop/poll.fathom.mmd
+  %% @info copy V8 writes the value into a block of bytes, the structured clone format. A big object takes time on both sides. Functions cannot be copied, and an instance of a class arrives as
+  %%   a plain object.
+  %% @info move For an `ArrayBuffer` the memory changes owner and no bytes are copied. The sender's `ArrayBuffer` then has length 0. Ports, file handles and TCP sockets can be moved as well.
+  %% @info share Both threads see the same memory, and a write is visible to the other. Use `Atomics` to coordinate.
+  %% @info queue Protected by a mutex. It is one of the few places where two threads touch the same data. See
+  %%   [node_messaging.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_messaging.cc).
+  %% @info event One turn handles the messages that were there when it began, or up to 1000 if that is more. Then the event loop gets to do other things.

@@ -1,0 +1,26 @@
+flowchart LR
+  create["An operation<br/>is started"]
+  init["init<br/>id, type, trigger id"]
+  before["before"]
+  callback["Your callback"]
+  after["after"]
+  destroy["destroy"]
+  channel["diagnostics_channel<br/>'http.client.request.start'"]
+  als["AsyncLocalStorage"]
+  apm(["Tracing and<br/>monitoring tools"])
+
+  create --> init --> before --> callback --> after --> destroy
+  after -- "may run again" --> before
+  init & destroy --> apm
+  create --> channel --> apm
+  als --> apm
+
+  %% @title async_hooks and diagnostics channels
+  %% @dive als ./
+  %% @info init Called for every timer, promise and socket. The *trigger id* says which operation caused this one, so a tool can draw the chain.
+  %%   .
+  %%   These hooks cost a lot on every `await`, because V8 then has to call JavaScript for each promise. The documentation advises against using them. See
+  %%   [async_hooks.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/async_hooks.js).
+  %% @info channel Named places in Node's own code that publish a message: a request started, a socket was created. With no subscriber, `publish()` is an empty function, so they are always there and cost
+  %%   next to nothing. Libraries can add their own. See
+  %%   [diagnostics_channel.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/diagnostics_channel.js).

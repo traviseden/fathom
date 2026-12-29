@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant git as Transaction
+  participant head as HEAD
+  participant lock as refs/heads/main.lock
+  participant ref as refs/heads/main
+  participant log as logs/
+
+  Note over git,log: prepare
+  git->>head: lock, find it names main
+  git->>lock: create, fail if it exists
+  git->>ref: read, compare with expected id
+  git->>lock: write the new id
+  Note over git,log: finish
+  git->>log: add a line for HEAD and main
+  git->>ref: rename main.lock to main
+  git->>head: unlock
+
+  %% @title Moving a branch, files backend
+  %% @note A transaction first takes every lock and checks every old value, so most
+  %%   reasons to fail come up before anything changes. In the code this is
+  %%   `ref_transaction_prepare()`.
+  %% @info git This is the update made by `git commit`. It asks for `HEAD` to change, and the
+  %%   backend adds an update for the branch that `HEAD` names. See
+  %%   [files-backend.c](https://github.com/git/git/blob/b8df996a24/refs/files-backend.c).
+  %% @info lock The lock and the new content are the same file. The rename is what
+  %%   replaces the ref, so a reader sees the old id or the new one and never a part.
+  %% @info ref If there is no such file, the current value is read from `packed-refs`. A
+  %%   normal transaction locks that file only when it deletes a ref.
+  %% @info log The reflog is written before the ref. A failure between the two leaves an extra
+  %%   line in the log, and not a change that was never logged.

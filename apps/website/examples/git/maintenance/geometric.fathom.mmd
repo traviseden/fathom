@@ -1,0 +1,33 @@
+flowchart LR
+  sizes(["Objects per pack<br/>1000, 90, 60, 20"])
+  rule{"Each at least twice<br/>the next smaller?"}
+  loose{"Many loose<br/>objects?"}
+  nothing(["Nothing to do"])
+  choose["Choose small packs<br/>that break the rule"]
+  roll["Combine them and<br/>the loose objects"]
+  after(["1000, and 170<br/>plus the loose"])
+  midx["Write a<br/>multi-pack-index"]
+
+  sizes --> rule
+  rule -- yes --> loose
+  rule -- no --> choose --> roll
+  loose -- no --> nothing
+  loose -- yes --> roll
+  roll --> after --> midx
+
+  %% @title Geometric repacking
+  %% @note The largest pack is usually most of the repository, and it is rarely
+  %%   rewritten. The number of packs still stays small, because sizes at least
+  %%   double from one pack to the next.
+  %%   .
+  %%   If every pack would have to be combined, a full repack is done, which also
+  %%   moves unreachable objects to a cruft pack.
+  %%   .
+  %%   With a multi-pack-index, a lookup does not get slower for having several
+  %%   packs.
+  %% @dive midx ../pack/lookup.fathom.mmd
+  %% @dive roll ../pack/delta.fathom.mmd
+  %% @info rule 90 is less than twice 60, so the packs from 90 down are combined. 1000 is more than
+  %%   twice the new pack and is left alone. See `compute_pack_geometry_split()` in
+  %%   [repack-geometry.c](https://github.com/git/git/blob/b8df996a24/repack-geometry.c).
+  %% @info loose An estimate, compared with about 6700.

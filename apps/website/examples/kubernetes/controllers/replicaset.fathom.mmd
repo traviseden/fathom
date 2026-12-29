@@ -1,0 +1,40 @@
+flowchart LR
+  key(["ReplicaSet key"])
+  expect{"Seen the results<br/>of my last writes?"}
+  later["Create and delete<br/>nothing yet"]
+  count["Count its active pods"]
+  diff{"Compare with<br/>replicas"}
+  create["Create the missing<br/>1, 2, 4, 8 at a time"]
+  rank["Rank the pods<br/>least useful first"]
+  delete["Delete the extra"]
+  status["Update status"]
+
+  key --> expect
+  expect -- "no" --> later --> status
+  expect -- "yes" --> count --> diff
+  diff -- "too few" --> create
+  diff -- "too many" --> rank --> delete
+  diff -- "equal" --> status
+  create --> status
+  delete --> status
+
+  %% @title ReplicaSet controller
+  %% @note There is one ReplicaSet for each version of the pod template. Old ones
+  %%   stay at zero replicas so that a rollback has something to scale up.
+  %%   `revisionHistoryLimit` keeps 10 by default.
+  %%   .
+  %%   If a quota or a webhook refuses every Pod, the first batch of one finds
+  %%   out, and the other requests are never sent. One sync creates or deletes at
+  %%   most 500.
+  %% @dive key ./workqueue.fathom.mmd
+  %% @dive create ../apply/pod.fathom.mmd
+  %% @info expect The local copy of the Pods lags behind the server. Without this check the
+  %%   controller would not see the Pods it had created a moment ago, and would create them
+  %%   again. It records how many creations and deletions it expects to see, and waits for them.
+  %% @info later No Pod is created or deleted. The key comes back with the next Pod event or a retry.
+  %% @info rank Pods without a node go first, then pending ones, then ones that are not ready.
+  %%   After that come the `pod-deletion-cost` annotation, Pods that share a node with others,
+  %%   and Pods that became ready more recently.
+  %%   .
+  %%   See
+  %%   [replica_set.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/replicaset/replica_set.go).

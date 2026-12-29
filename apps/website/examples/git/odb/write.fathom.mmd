@@ -1,0 +1,32 @@
+flowchart LR
+  content(["Type and content"])
+  hash["Hash the header<br/>and the content"]
+  have{"Already<br/>stored?"}
+  fresh["Update its<br/>modification time"]
+  temp["Compress into a<br/>temporary file"]
+  check["Hash again<br/>while writing"]
+  link["Link it to its<br/>final name"]
+  done(["objects/ab/cdef..."])
+
+  content --> hash --> have
+  have -- yes --> fresh
+  have -- no --> temp --> check --> link --> done
+
+  %% @title Writing an object
+  %% @note The same steps store every kind of object, whether it comes from `git
+  %%   add`, a commit or a merge.
+  %% @info hash The header is the type, the size and a zero byte, such as `blob 12`. The
+  %%   hash of header and content is the object's id. SHA-1 is the default, and
+  %%   a repository can be created with SHA-256 instead.
+  %% @info have The id depends only on the content, so an object that exists already is
+  %%   the one being written. See `odb_write_object_ext()` in
+  %%   [odb.c](https://github.com/git/git/blob/b8df996a24/odb.c).
+  %% @info fresh For an object in a pack, this is the time of the pack file. Pruning spares unreachable objects that are recent. The new time
+  %%   protects an old object that is about to be used again.
+  %% @info temp The header is compressed together with the content by zlib. A loose object
+  %%   is always complete, never a difference from another object.
+  %% @info check The content could change in memory during the write. If the second hash
+  %%   differs from the first, Git stops with an error.
+  %% @info link Other processes see the whole file or no file. If hard links do
+  %%   not work, a rename is used. See `write_loose_object()` in
+  %%   [source-loose.c](https://github.com/git/git/blob/b8df996a24/odb/source-loose.c).

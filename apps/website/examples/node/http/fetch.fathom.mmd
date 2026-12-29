@@ -1,0 +1,45 @@
+flowchart LR
+  start(["fetch(url)"])
+  subgraph undici["Inside undici"]
+    direction TB
+    spec["Fetch standard<br/>redirects, headers"]
+    agent["Agent<br/>one per thread"]
+    pool["Pool<br/>one per origin"]
+    client["Client<br/>one per connection"]
+    spec --> agent --> pool --> client
+  end
+  alpn{"What did TLS<br/>agree on?"}
+  h1["HTTP/1.1<br/>llhttp in WebAssembly"]
+  h2["HTTP/2<br/>node:http2"]
+  response(["Response<br/>when headers arrive"])
+  body["Body<br/>a web stream"]
+
+  start --> undici --> alpn
+  alpn --> h1 & h2 --> response --> body
+
+  %% @title fetch()
+  %% @note `fetch()` does not use `http.Agent`, so agent settings have no effect on
+  %%   it.
+  %%   .
+  %%   Read the body or cancel it. With HTTP/1.1, a body you leave unread can
+  %%   keep its connection from being used again.
+  %% @dive client ../net/connect.fathom.mmd
+  %% @dive h2 ./http2.fathom.mmd
+  %% @dive body ../streams/web.fathom.mmd
+  %% @info start Provided by undici, a library kept in
+  %%   [deps/undici](https://github.com/nodejs/node/tree/56d3b8863d/deps/undici). It is loaded when you
+  %%   first use `fetch`.
+  %% @info spec Follows the steps of the web standard, function by function: `fetching()`,
+  %%   `httpFetch()`, `httpNetworkFetch()`. They are in
+  %%   [fetch/index.js](https://github.com/nodejs/node/blob/56d3b8863d/deps/undici/src/lib/web/fetch/index.js).
+  %% @info pool With HTTP/1.1, opens another connection when all of its clients are busy, without a
+  %%   limit by default. With HTTP/2, many requests share one.
+  %%   .
+  %%   For an `https:` origin the first client goes ahead alone. The others wait until TLS has settled
+  %%   which of the two it is. See
+  %%   [pool.js](https://github.com/nodejs/node/blob/56d3b8863d/deps/undici/src/lib/dispatcher/pool.js).
+  %% @info alpn During the TLS handshake the client offers `http/1.1` and `h2`, in that order, and the
+  %%   server picks. Plain `http:` uses HTTP/1.1.
+  %% @info response The promise is resolved before the body has arrived. A status such as 404 is still a
+  %%   response. Only a failure to get one, such as a refused connection, rejects the
+  %%   promise.

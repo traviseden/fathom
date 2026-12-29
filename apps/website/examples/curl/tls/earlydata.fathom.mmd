@@ -1,0 +1,28 @@
+stateDiagram-v2
+  direction LR
+  state "Normal handshake" as normal
+  state "Deferred<br/>looks connected" as deferred
+  state "Sending<br/>ticket and first data" as sending
+  state "Accepted" as accepted
+  state "Rejected" as rejected
+  [*] --> normal: no ticket, or not allowed
+  [*] --> deferred: ticket allows early data
+  deferred --> sending: the first bytes to send
+  sending --> accepted: server took the data
+  sending --> rejected: server ignored it
+  rejected --> connected: send the data again
+  accepted --> connected: skip what was sent
+  normal --> connected
+
+  %% @title Early data
+  %% @info deferred Only with `CURLSSLOPT_EARLYDATA` or `--tls-earlydata`. The filter
+  %%   says it is connected although nothing was sent yet. The HTTP request that
+  %%   follows then travels in the first packets, and a whole round trip is
+  %%   saved.
+  %%   .
+  %%   The ticket's ALPN protocol must be one that curl offers now, because the request has
+  %%   to be written before the server can choose. See [vtls.c](https://github.com/curl/curl/blob/460c958455/lib/vtls/vtls.c).
+  %% @info sending No more than the server's limit is sent this way. That limit came
+  %%   with the ticket.
+  %% @info accepted Someone who recorded this data can send it again, and the server
+  %%   may act on it twice. This is why the option is off by default.

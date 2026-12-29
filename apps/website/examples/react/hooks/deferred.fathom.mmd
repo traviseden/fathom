@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant input as Input
+  participant comp as Component
+  participant screen as Screen
+
+  input->>comp: query is now "ab"
+  Note over comp: useDeferredValue returns "a"
+  comp->>screen: new input, old results
+  comp->>comp: start a deferred render with "ab"
+  input->>comp: query is now "abc"
+  Note over comp: The deferred render is dropped
+  comp->>screen: new input, old results
+  comp->>comp: start a deferred render with "abc"
+  comp->>screen: new results
+
+  %% @title useDeferredValue
+  %% @note During an urgent render `useDeferredValue` returns the old value and asks
+  %%   for a second render in a transition lane. See `updateDeferredValueImpl` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %%   .
+  %%   If the render is already a transition, the hook returns the new value
+  %%   right away.
+  %% @dive comp ../render/interrupt.fathom.mmd
+  %% @info input Each keystroke is an urgent update.
+  %% @info screen There is no fixed delay. The second render starts when the first is committed, and
+  %%   takes as long as it takes.
+  %%   .
+  %%   To save work, the slow part has to be wrapped in `memo` or compiled. Otherwise it also renders in the
+  %%   urgent pass, with the old value.

@@ -1,0 +1,30 @@
+flowchart LR
+  schema["FlowSchema<br/>first match wins"]
+  exempt["exempt<br/>never waits"]
+  level["Priority level<br/>its own seats"]
+  hand["Choose a queue<br/>least work of a few"]
+  full{"Queue full and<br/>all seats taken?"}
+  wait["Wait for a turn"]
+  run["Execute<br/>occupies seats"]
+  e429["429 with<br/>Retry-After"]
+
+  schema -- "system:masters,<br/>health checks" --> exempt --> run
+  schema --> level --> hand --> full
+  full -- "no" --> wait --> run
+  full -- "yes" --> e429
+  wait -- "too long" --> e429
+
+  %% @title Priority and fairness
+  %% @info schema Matches on who asks and for what, in order of precedence. Leader election, node
+  %%   heartbeats, controllers and ordinary service accounts have separate schemas by default,
+  %%   listed in
+  %%   [default.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/apis/flowcontrol/bootstrap/default.go).
+  %% @info level The server's total, 600 seats by default, is divided between the levels by their
+  %%   shares. Idle seats can be lent to other levels, and the division is adjusted every 10
+  %%   seconds.
+  %% @info hand A flow is usually one user or one namespace. It is always dealt the same small hand of
+  %%   queues, for example 6 of 128. A noisy flow fills its own, and most others have at least one
+  %%   queue that it does not share.
+  %% @info run A large list takes several seats, because it costs more. A watch gives up its seat once it
+  %%   has started. The queues are in
+  %%   [queueset](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/staging/src/k8s.io/apiserver/pkg/util/flowcontrol/fairqueuing/queueset).

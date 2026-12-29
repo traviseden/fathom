@@ -1,0 +1,29 @@
+flowchart LR
+  pairs(["Files deleted and<br/>added on one side"])
+  exact["Pair files with<br/>the same id"]
+  base["Pair files with<br/>the same base name"]
+  many{"Too many<br/>left?"}
+  inexact["Compare every<br/>remaining pair"]
+  dirs["Infer renamed<br/>directories"]
+  apply["Move the three versions<br/>to the new path"]
+
+  pairs --> exact --> base --> many
+  many -- no --> inexact --> dirs
+  many -- yes --> dirs
+  dirs --> apply
+
+  %% @title Detecting renames
+  %% @dive apply ./entry.fathom.mmd
+  %% @info pairs Commits do not record renames. Git works them out each time by comparing
+  %%   the base with one side, and so do `git diff` and `git log --follow`. See
+  %%   [diffcore-rename.c](https://github.com/git/git/blob/b8df996a24/diffcore-rename.c).
+  %% @info exact Compares ids only, so no file is read.
+  %% @info base `src/a.c` and `lib/a.c` are likely to be the same file, so they are compared first. This
+  %%   step asks for 75% similarity. A pair that misses it can still match in the full comparison, which
+  %%   asks for 50%.
+  %% @info many The work grows with deleted files times added files. The limit for a merge is
+  %%   about 7000 of each, set by `merge.renameLimit`.
+  %% @info dirs If one side moved the files of `src/` to `lib/` and left no `src/` behind, a file the
+  %%   other side added in `src/`
+  %%   probably belongs in `lib/`. By default Git moves it and reports a conflict,
+  %%   so that you can check. `merge.directoryRenames` changes this.

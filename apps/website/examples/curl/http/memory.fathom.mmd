@@ -1,0 +1,32 @@
+flowchart LR
+  setcookie["Set-Cookie"]
+  sts["Strict-Transport-<br/>Security"]
+  alt["Alt-Svc"]
+  jar[("Cookie jar")]
+  hsts[("HSTS list")]
+  altsvc[("Alt-Svc list")]
+  url["Next URL"]
+  upgrade["Turn http://<br/>into https://"]
+  where["Choose server<br/>and version"]
+  cookie["Add the<br/>Cookie header"]
+
+  setcookie --> jar
+  sts -- "HTTPS only" --> hsts
+  alt -- "HTTPS only" --> altsvc
+  url --> upgrade --> where --> cookie
+  hsts -.-> upgrade
+  altsvc -.-> where
+  jar -.-> cookie
+
+  %% @title What curl remembers
+  %% @note All of these are off until the application turns them on. Each can be
+  %%   loaded from a file and saved to one.
+  %% @dive jar ./cookies.fathom.mmd
+  %% @dive where ../filters/versions.fathom.mmd
+  %% @info hsts The server says that it only wants to be used over HTTPS, and for how
+  %%   long. A later `http://` URL for it is changed before anything is sent. See
+  %%   [hsts.c](https://github.com/curl/curl/blob/460c958455/lib/hsts.c).
+  %% @info altsvc The server says that the same site is also available elsewhere, for
+  %%   example with HTTP/3 on the same port. curl may use that for the next
+  %%   connection. The certificate must still be valid for the original name. See
+  %%   [altsvc.c](https://github.com/curl/curl/blob/460c958455/lib/altsvc.c).

@@ -1,0 +1,27 @@
+flowchart LR
+  closed["Terminating:<br/>nothing new accepted"]
+  types["Ask the API server<br/>for all types"]
+  pods["Delete all pods"]
+  gone{"Pods gone?"}
+  rest["Delete everything else<br/>type by type"]
+  left{"Anything left?"}
+  fin["Remove the namespace's<br/>own finalizer"]
+  retry["Try again later"]
+
+  closed --> types --> pods --> gone
+  gone -- "yes" --> rest --> left
+  gone -- "no" --> retry
+  left -- "yes" --> retry
+  left -- "no" --> fin
+  retry --> types
+
+  %% @title Deleting a namespace
+  %% @dive rest ../apiserver/delete.fathom.mmd
+  %% @info closed The admission plugin `NamespaceLifecycle` refuses new objects. Otherwise the cleanup might never
+  %%   catch up.
+  %% @info types The list comes from discovery, so custom resources and aggregated APIs are included. If one
+  %%   aggregated API does not answer, the namespace cannot be finished.
+  %% @info pods Pods go first, so that nothing keeps running after its secrets or network policies are gone.
+  %% @info left The namespace's conditions name the types and finalizers that remain, which is the place to look when it
+  %%   is stuck. See
+  %%   [namespaced_resources_deleter.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/namespace/deletion/namespaced_resources_deleter.go).

@@ -1,0 +1,40 @@
+flowchart TD
+  draw(["RenderingServer.draw()"])
+  view["Each viewport"]
+  scene["3D scene<br/>find what is visible"]
+  canvas["2D canvases<br/>sort and batch"]
+  fplus["Forward+"]
+  mobile["Mobile"]
+  compat["Compatibility"]
+  rd["RenderingDevice<br/>command graph"]
+  drivers["Vulkan, Direct3D 12,<br/>Metal"]
+  gl["OpenGL"]
+  screen(["Window"])
+
+  draw --> view
+  view -- "first" --> scene
+  view -- "then on top" --> canvas
+  scene --> fplus & mobile & compat
+  canvas --> rd
+  canvas -- "with Compatibility" --> gl
+  fplus & mobile --> rd --> drivers --> screen
+  compat --> gl --> screen
+
+  %% @title Rendering
+  %% @note Drawing is normally skipped when no window can draw. In low processor
+  %%   mode, which the editor uses, it is also skipped when nothing has changed.
+  %%   .
+  %%   Forward+ is the default on desktop systems. On phones it is Mobile, on the
+  %%   web Compatibility.
+  %% @dive scene ./cull.fathom.mmd
+  %% @dive canvas ./canvas.fathom.mmd
+  %% @dive fplus ./passes.fathom.mmd
+  %% @dive mobile ./mobile.fathom.mmd
+  %% @dive compat ./compat.fathom.mmd
+  %% @dive rd ./graph.fathom.mmd
+  %% @info view A window is a viewport, and a `SubViewport` is another one that draws into a
+  %%   texture. Each is drawn into its own render target, and the ones that belong to a window
+  %%   are then copied to it. See
+  %%   [renderer_viewport.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_viewport.cpp).
+  %% @info drivers Vulkan by default, except on Apple systems, where it is Metal. The
+  %%   editor sets new projects to Direct3D 12 on Windows.

@@ -1,0 +1,42 @@
+flowchart LR
+  config(["Your file<br/>and manager name"])
+  live[("Live object with<br/>managedFields")]
+  merge["Merge the file<br/>into the object"]
+  prune["Remove fields you<br/>owned and dropped"]
+  conflict{"Changed a field<br/>others own?"}
+  force{"force set?"}
+  own["Record the fields<br/>as yours"]
+  c409["409 Conflict<br/>names the managers"]
+  write["Continue to<br/>admission and storage"]
+
+  config --> merge
+  live --> merge
+  merge --> prune --> conflict
+  conflict -- "no" --> own
+  conflict -- "yes" --> force
+  force -- "yes, take them" --> own
+  force -- "no" --> c409
+  own --> write
+
+  %% @title Server-side apply
+  %% @note Without `--server-side`, kubectl does the merge itself. It reads the
+  %%   object first. If the server answers "not found", kubectl creates it.
+  %%   Otherwise it computes a patch from your file, the live object and a copy
+  %%   of the last file you applied, kept in an annotation.
+  %%   .
+  %%   With `--server-side` it sends the whole file and the server does the
+  %%   merge. See
+  %%   [apply.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/kubectl/pkg/cmd/apply/apply.go).
+  %% @dive write ./write.fathom.mmd
+  %% @info config The file states only the fields you care about. With `kubectl apply --server-side`
+  %%   the manager is called `kubectl` unless `--field-manager` says otherwise.
+  %% @info live `metadata.managedFields` lists, for each manager, the fields it set. Ordinary updates
+  %%   are recorded there too, not only applies.
+  %% @info prune This is how leaving a line out of your file deletes it from the object. A field that
+  %%   another manager also owns stays.
+  %% @info conflict Setting a field to the value it already has is no conflict. Both managers then
+  %%   share it.
+  %% @info force Controllers usually force, since they are the authority on the fields they apply.
+  %%   For people the conflict is a warning that something else manages that field.
+  %%   .
+  %%   See [fieldmanager](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/staging/src/k8s.io/apimachinery/pkg/util/managedfields).

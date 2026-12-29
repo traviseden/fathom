@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant C as Client
+  participant N as nginx
+  participant S as OpenSSL
+  participant V as Server blocks
+
+  C->>N: first bytes
+  Note over N: peeks at one byte, sees that it is TLS
+  N->>S: SSL_do_handshake()
+  S->>N: callback with the server name
+  N->>V: look the name up
+  V-->>N: settings and certificate to use
+  N->>S: switch SSL_CTX
+  S->>N: callback to choose a protocol
+  N-->>S: h2 or http/1.1
+  S-->>N: handshake done
+  Note over N: recv and send now go through TLS
+
+  %% @title The TLS handshake
+  %% @note OpenSSL does the cryptography. When it needs more bytes from the client it
+  %%   returns, and nginx calls it again after the next read event. See
+  %%   [ngx_event_openssl.c](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event_openssl.c).
+  %% @dive V ../http/server.fathom.mmd
+  %% @dive S ./sessions.fathom.mmd
+  %% @info C Sends the name of the site in the first message. Without it nginx could not tell which
+  %%   certificate to use, since many sites can share one address.
+  %% @info N The first byte of a TLS connection is `0x16`. A plain HTTP request starts with a letter, so
+  %%   nginx can tell them apart and answer with a readable error when someone uses `http://` on a TLS port. See
+  %%   [ngx_http_request.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_request.c).

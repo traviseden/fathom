@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant Script as Script on peer A
+  participant Send as SceneMultiplayer A
+  participant Peer as MultiplayerPeer
+  participant Recv as SceneMultiplayer B
+  participant Node as Same node on peer B
+
+  Script->>Send: jump.rpc(3)
+  Send->>Send: @rpc settings of that method
+  Send->>Peer: node, method number, arguments
+  Peer->>Recv: over the network
+  Note over Recv: Read in SceneTree.process(), before the nodes
+  Recv->>Recv: find the node by id or path
+  alt the sender may call it
+    Recv->>Node: jump(3)
+  else not allowed
+    Recv->>Recv: print an error, drop it
+  end
+  Note over Script,Node: With call_local, A also runs it itself
+
+  %% @title A remote procedure call
+  %% @dive Node ./sync.fathom.mmd
+  %% @info Script The node must have the same path on both sides, and the script the same `@rpc` methods.
+  %% @info Send The first packets carry the node's path as text. When the other side has confirmed it, a
+  %%   number of one, two or four bytes takes its place. See
+  %%   [scene_rpc_interface.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/multiplayer/scene_rpc_interface.cpp).
+  %% @info Peer Moves packets, reliably or not, and knows nothing about nodes. There is one for ENet, one for
+  %%   WebSocket and one for WebRTC, and an extension can add another.
+  %% @info Recv Each node has an authority, which is peer 1, the server, unless the game changes it. By
+  %%   default only the authority may call an `@rpc` method. `any_peer` opens it to everyone, and then the
+  %%   method has to check what it is sent.

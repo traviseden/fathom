@@ -1,0 +1,37 @@
+sequenceDiagram
+  actor A as Admin
+  participant O as Old master
+  participant W as Old workers
+  participant N as New master
+
+  A->>O: USR2
+  O->>O: rename the pid file, adding .oldbin
+  O->>N: run the binary with NGINX set to socket numbers
+  N->>N: load configuration, start workers
+  Note over W,N: both generations accept connections
+  A->>O: WINCH
+  O->>W: quit
+  alt keep the new version
+    A->>O: QUIT
+    O-->>A: exits
+  else go back
+    A->>O: HUP
+    O->>W: start workers again
+    A->>N: QUIT
+  end
+
+  %% @title Replacing the running binary
+  %% @note The `NGINX` environment variable is set when a running nginx starts a new
+  %%   binary. It lists the listening sockets by file descriptor number, so the
+  %%   new process can use them without binding again.
+  %%   .
+  %%   If the new master exits, the old one gives the pid file its name back. If
+  %%   the old master's workers had been stopped with `WINCH`, it starts them
+  %%   again.
+  %% @dive W ./worker.fathom.mmd
+  %% @dive N ../startup
+  %% @info O Listening sockets survive `execve()`, so passing their numbers is enough. See
+  %%   `ngx_exec_new_binary()` in [nginx.c](https://github.com/nginx/nginx/blob/410864a114/src/core/nginx.c).
+  %%   .
+  %%   While a new binary is running, `HUP` starts workers with the configuration the old
+  %%   master already has, instead of reading the file again.

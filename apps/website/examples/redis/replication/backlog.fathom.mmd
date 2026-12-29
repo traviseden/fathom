@@ -1,0 +1,33 @@
+flowchart LR
+  write["A write"]
+  subgraph blocks ["Shared list of blocks"]
+    b1["Block<br/>offset 1000"]
+    b2["Block<br/>offset 17384"]
+    b3["Block<br/>offset 33768"]
+  end
+  backlog["Backlog<br/>keeps recent history"]
+  r1["Replica 1<br/>up to date"]
+  r2["Replica 2<br/>slow"]
+  trim["Old blocks nobody<br/>needs are freed"]
+
+  write -- "append" --> b3
+  b1 --> b2 --> b3
+  backlog -- "starts at" --> b1
+  r1 -- "reads at" --> b3
+  r2 -- "reads at" --> b2
+  b1 -.-> trim
+
+  %% @title The backlog and replica buffers
+  %% @info write The command is stored once, whatever the number of replicas. Each
+  %%   replica only remembers how far it has read. See `feedReplicationBuffer()` in
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).
+  %% @info backlog This is what makes a partial sync possible after a short
+  %%   disconnection. `repl-backlog-size` is 1 MB by default. A master with many writes and an
+  %%   unreliable network needs more.
+  %% @info r2 A slow replica keeps its blocks alive. If it falls too far behind, it is
+  %%   disconnected by the limit in `client-output-buffer-limit`.
+  %%   .
+  %%   A replica with replicas of its own passes on the bytes it receives
+  %%   unchanged, so the same offsets are valid all the way down.
+  %% @info trim Blocks are counted by reference. The first block can go when the backlog
+  %%   would still be large enough without it and no replica is reading it.

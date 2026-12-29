@@ -1,0 +1,50 @@
+classDiagram
+  direction LR
+  class zone["Shared zone"] {
+    rbtree by key
+    queue by last use
+    size
+    cold
+  }
+  class ngx_http_file_cache_node_t {
+    key
+    uses
+    count
+    exists, updating
+    expire
+  }
+  class file["Cache file"] {
+    name is the key in hex
+  }
+  class header["Fixed header"] {
+    valid_sec
+    last_modified, etag
+    vary, variant
+    crc32
+  }
+  class response["Response"] {
+    key text
+    headers as received
+    body
+  }
+
+  zone "1" --> "*" ngx_http_file_cache_node_t
+  ngx_http_file_cache_node_t --> file : exists
+  file *-- header
+  file *-- response
+
+  %% @title The index and the files
+  %% @dive zone ../memory/shared.fathom.mmd
+  %% @info ngx_http_file_cache_node_t Kept small, so that one zone can index many files. It
+  %%   does not hold the URL or the headers. See
+  %%   [ngx_http_cache.h](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_cache.h).
+  %%   .
+  %%   `count` is how many requests are using it. A node in use is not deleted.
+  %% @info file `levels` in `proxy_cache_path` puts files in subdirectories named after the last
+  %%   characters of the key, so that no directory gets too large.
+  %% @info header Read in one go with the start of the response, so opening the file is enough to know
+  %%   whether it is fresh.
+  %%   .
+  %%   If the response has a `Vary` header and this request's headers do not match, nginx works out a second
+  %%   key for the variant and opens that file.
+  %% @info response The full key is stored and compared, in case two keys have the same MD5.

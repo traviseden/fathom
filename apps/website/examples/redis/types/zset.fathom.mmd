@@ -1,0 +1,40 @@
+flowchart TD
+  zscore(["ZSCORE or ZRANK<br/>board ada"])
+  zrange(["ZRANGE by score"])
+  index["Member index<br/>hash table, 8 entries a bucket"]
+  ids["Leaf number<br/>to leaf address"]
+  inner["Inner pages<br/>highest score and count<br/>below each child"]
+  leaf1["Leaf<br/>scores 1 to 40"]
+  leaf2["Leaf<br/>scores 41 to 90"]
+  leaf3["Leaf<br/>scores 91 to 200"]
+
+  zscore -- "hash of ada" --> index -- "leaf 2" --> ids --> leaf2
+  zrange -- "walk down" --> inner
+  inner --> leaf1 & leaf2 & leaf3
+  leaf1 <--> leaf2 <--> leaf3
+  leaf2 -. "ZRANK adds up<br/>the counts" .-> inner
+
+  %% @title A large sorted set
+  %% @info zscore A sorted set has to answer two questions: what is the score of this
+  %%   member, and which members are in this range? Each has its own way in, and both end
+  %%   at the same leaves.
+  %%   .
+  %%   Up to 128 members of at most 64 bytes, all of this is replaced by one
+  %%   sorted listpack.
+  %%   .
+  %%   Releases before this design kept large sorted sets in a skiplist. The skiplist is still in
+  %%   [t_zset.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_zset.c), but only
+  %%   as a temporary structure for commands such as `ZUNION`.
+  %% @info index An entry holds one byte of the member's hash and the number of
+  %%   its leaf. It does not repeat the member or the score. A matching byte is only a hint,
+  %%   so the real member is then compared in the leaf.
+  %% @info inner Pages have up to 32 children. `ZRANK` finds the leaf through the index, then walks up
+  %%   and adds the counts of the pages before it, so it does not visit every member.
+  %% @info leaf2 Holds up to 96 members, in at most 4095 bytes, ordered by score and then by
+  %%   member. Scores are packed as differences from a base value.
+  %%   .
+  %%   The design is explained at the top of
+  %%   [zset_btree.c](https://github.com/redis/redis/blob/3e14ddad96/src/zset_btree.c).
+  %% @info ids A leaf moves in memory when it grows. Because the index refers to a number, only this
+  %%   table has to change then. When a leaf splits, the right half gets a new number, and the index
+  %%   entries of the members in it are updated.

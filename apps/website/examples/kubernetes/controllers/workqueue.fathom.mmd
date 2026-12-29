@@ -1,0 +1,29 @@
+stateDiagram-v2
+  direction LR
+  state "Queued" as queued
+  state "Being processed" as processing
+  state "Processed, and dirty" as redo
+  state "Waiting to retry" as waiting
+  [*] --> queued: Add
+  queued --> queued: Add again, no effect
+  queued --> processing: a worker takes it
+  processing --> redo: Add, changed meanwhile
+  redo --> queued: Done
+  processing --> [*]: Done, sync worked
+  processing --> waiting: sync failed
+  waiting --> queued: delay is over
+
+  %% @title The work queue
+  %% @note A controller is told which object to look at, not what happened to it. It
+  %%   compares what should exist with what does and fixes the difference. That
+  %%   is why a missed event or a restart does no lasting harm.
+  %% @info queued Ten changes to one object before a worker is free cause one sync, not ten. The
+  %%   worker reads the latest state anyway.
+  %% @info processing A key is never given to two workers at the same time, so the code that handles
+  %%   one object needs no lock around it.
+  %% @info redo The key is remembered as dirty and only goes back in the queue when the current
+  %%   worker finishes. See
+  %%   [queue.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/client-go/util/workqueue/queue.go).
+  %% @info waiting The default delay for a key starts at 5 milliseconds and doubles with each failure
+  %%   up to 1000 seconds. A shared limit of 10 retries a second, with bursts of 100, applies too.
+  %%   The longer of the two is used. `Forget` resets a key after a success.

@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant client as Client
+  participant main as Main thread
+  participant fn as Module function
+  participant thread as Module thread
+
+  client->>main: VSIM docs ...
+  main->>fn: RedisModuleCommandDispatcher()
+  fn->>main: BlockClient(), returns a handle
+  fn->>thread: start with the handle
+  fn-->>main: return, nothing replied yet
+  main->>main: serve other clients
+  thread->>thread: long computation
+  thread->>main: UnblockClient(handle), wake through a pipe
+  main->>main: copy the reply to the client's buffer
+  main-->>client: reply
+
+  %% @title Slow work in a module
+  %% @note Slow work can move to a thread while the client waits and others are
+  %%   served. The main thread holds a global lock while it works and gives it up
+  %%   when it goes to sleep, which is when module threads can use the data.
+  %% @dive fn ./vector.fathom.mmd
+  %% @info client Sees an ordinary command that takes a while. Its next commands wait, but other
+  %%   clients are not held up.
+  %% @info thread Can prepare the reply itself, in a buffer of its own that is attached to the
+  %%   client later. To use the keyspace it must take the global lock first.
+  %% @info main Writing one byte to a pipe ends the event loop's sleep. See
+  %%   `moduleHandleBlockedClients()` in
+  %%   [module.c](https://github.com/redis/redis/blob/3e14ddad96/src/module.c).

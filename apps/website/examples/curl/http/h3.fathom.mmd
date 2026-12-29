@@ -1,0 +1,27 @@
+flowchart TB
+  subgraph send["Sending"]
+    direction LR
+    xfer(["Transfer"]) -- "request text" --> open["Open a stream"] --> h3out["nghttp3<br/>headers to frames"] --> quicout["ngtcp2<br/>frames to packets"]
+    timer["Timer<br/>EXPIRE_QUIC"] -- "resend, acknowledge" --> quicout
+  end
+  udp["UDP socket"]
+  subgraph receive["Receiving"]
+    direction LR
+    quicin["ngtcp2<br/>decrypt, order"] --> h3in["nghttp3<br/>frames to headers"] --> client(["Client writers"])
+  end
+  send --> udp --> receive
+
+  %% @title HTTP/3 over QUIC
+  %% @note Received data goes to the application's callbacks directly, without a
+  %%   buffer in between.
+  %% @dive client ../transfer/receive.fathom.mmd
+  %% @info open The request is translated from HTTP/1 text, as for HTTP/2. Each transfer
+  %%   has its own QUIC stream, and a lost packet only holds up the streams that
+  %%   had data in it.
+  %%   .
+  %%   See [cf-ngtcp2.c](https://github.com/curl/curl/blob/460c958455/lib/vquic/cf-ngtcp2.c).
+  %% @info timer With TCP the operating system resends lost data. QUIC runs inside curl,
+  %%   so curl has to be called at the right time even when no packet arrives.
+  %%   ngtcp2 says when, and curl sets one of its timers.
+  %% @info quicin A TLS library does the encryption and the handshake, together with
+  %%   ngtcp2. The certificate is checked as for any `https://` URL.

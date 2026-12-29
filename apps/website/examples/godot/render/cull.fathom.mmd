@@ -1,0 +1,31 @@
+flowchart LR
+  all(["Every instance<br/>in the scenario"])
+  range{"In the view, right<br/>layer and distance?"}
+  occ{"Hidden behind<br/>an occluder?"}
+  skip["Not drawn"]
+  lists["Lists of meshes,<br/>lights, probes, decals"]
+  shadow["Shadow casters<br/>for each light"]
+  render["Render the scene"]
+
+  all --> range
+  range -- yes --> occ
+  occ -- no --> lists --> shadow --> render
+  range -- no --> skip
+  occ -- yes --> skip
+  skip -. "can still cast" .-> shadow
+
+  %% @title Finding what is visible
+  %% @note Shadows need a second look. Each light has its own view of the world, so
+  %%   objects are tested again for it. An object behind the camera can throw a
+  %%   shadow into the picture.
+  %% @dive shadow ./shadow.fathom.mmd
+  %% @dive render ./passes.fathom.mmd
+  %% @info all Kept as a flat array with the bounds of each object, which a CPU can run through
+  %%   quickly. Above 1000 instances the array is split over worker threads. See
+  %%   [renderer_scene_cull.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_scene_cull.cpp).
+  %% @info range Compares the object's layers with the camera's, then its box with the planes of the
+  %%   camera's view, and its visibility range with the distance.
+  %% @info occ Off unless `use_occlusion_culling` is turned on. The `OccluderInstance3D` shapes
+  %%   are drawn on the CPU into a tiny depth buffer, and boxes are compared with that.
+  %% @info lists Meshes are also paired with the lights and probes that touch them, for the
+  %%   renderers and features that need it.

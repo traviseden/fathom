@@ -1,0 +1,29 @@
+flowchart LR
+  metrics["Every 15 seconds,<br/>read the metrics"]
+  tol{"usage / target<br/>within 10% of 1?"}
+  each["Ready pods x ratio,<br/>rounded up"]
+  max["Take the highest<br/>of all metrics"]
+  limit["Limit the speed<br/>and min, max"]
+  scale["Update the scale<br/>subresource"]
+  dep["Deployment"]
+  stay["Keep the count<br/>for this metric"]
+
+  metrics --> tol
+  tol -- "yes" --> stay --> max
+  tol -- "no" --> each --> max --> limit --> scale --> dep
+
+  %% @title Horizontal Pod Autoscaler
+  %% @dive dep ./deployment.fathom.mmd
+  %% @info metrics Comes from the metrics APIs, which are served by separate programs through the API server's
+  %%   aggregator. Without one installed the autoscaler does nothing.
+  %% @info tol 10% is the default, and each autoscaler can set its own. For CPU the target is a
+  %%   percentage of the request. Pods with no request cannot be measured this way.
+  %% @info each Pods that lack metrics are assumed to be idle when scaling up and busy when scaling down.
+  %%   Both guesses make the change smaller. See
+  %%   [replica_calculator.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/podautoscaler/replica_calculator.go).
+  %% @info max One metric that cannot be read stops the count from going down, but others can still raise it.
+  %% @info limit Down uses the highest result of the last 5 minutes, so a short dip changes nothing. Up
+  %%   goes to at most twice the count, or to 4 Pods if that is more, in each round. `behavior` changes
+  %%   both.
+  %% @info scale Many types have this subresource, custom resources included. The autoscaler needs to know only
+  %%   about `replicas`.

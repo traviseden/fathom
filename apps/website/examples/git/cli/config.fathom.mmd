@@ -1,0 +1,34 @@
+flowchart LR
+  system[("System<br/>/etc/gitconfig")]
+  xdg[("~/.config/git/config")]
+  user[("~/.gitconfig")]
+  local[("Repository<br/>.git/config")]
+  worktree[("Worktree<br/>config.worktree")]
+  cmd["Command line<br/>git -c key=value"]
+  set["config_set<br/>key to list of values"]
+  value(["Last value wins"])
+
+  system -- "1" --> set
+  xdg -- "2" --> set
+  user -- "3" --> set
+  local -- "4" --> set
+  worktree -. "5, if enabled" .-> set
+  cmd -- "6" --> set
+  set --> value
+
+  %% @title Reading configuration
+  %% @info set The files are read in this order into a hash table that keeps
+  %%   every value of a key. See `do_git_config_sequence()` in
+  %%   [config.c](https://github.com/git/git/blob/b8df996a24/config.c).
+  %% @info value A setting with one value uses the last one read, so the more specific place overrides the
+  %%   more general. Some settings, such as `remote.origin.fetch`, are lists
+  %%   and use all their values.
+  %% @info system The path depends on how Git was built, and `GIT_CONFIG_SYSTEM` can
+  %%   change it.
+  %% @info user A file can pull in another with `include.path`, or with `includeIf` only when a condition holds,
+  %%   such as the place of the repository. The contents are treated as if they
+  %%   stood at that line.
+  %% @info worktree Read only when `extensions.worktreeConfig` is on. It lets linked worktrees
+  %%   differ in settings that they otherwise share.
+  %% @info cmd Child processes receive these values in the environment, so they apply
+  %%   to commands that Git starts as well.

@@ -1,0 +1,36 @@
+flowchart TD
+  subgraph engine["Prepare the engine"]
+    direction LR
+    pack[("project.godot<br/>or a PCK file")] --> setup["Main::setup()<br/>core types, settings"] --> setup2["Main::setup2()<br/>servers and window"] --> types["Scene types<br/>and extensions"] --> langs["Script languages"]
+  end
+  subgraph game["Start the game"]
+    direction LR
+    start["Main::start()<br/>make a SceneTree"] --> autoload["Add autoloads<br/>to the root"] --> main["Load and add<br/>the main scene"] --> enter["Tree starts<br/>nodes become ready"] --> frame(["First frame"])
+  end
+  engine --> game
+
+  %% @title Startup
+  %% @note An exported game looks for a pack inside its own executable first, and
+  %%   then for a `.pck` file with the same name beside it. Without one,
+  %%   `project.godot` is read from the project directory.
+  %%   .
+  %%   Extensions and modules are initialized in levels: core, servers, scene,
+  %%   then editor. Each level can use everything registered before it.
+  %%   .
+  %%   The nodes of the first scene are attached to a root that is not in a tree
+  %%   yet. When the platform starts its loop, `SceneTree::initialize()` puts the
+  %%   root in the tree, and everything below it enters at once.
+  %% @dive pack ../editor/export.fathom.mmd
+  %% @dive types ../scripting/extension.fathom.mmd
+  %% @dive langs ../scripting
+  %% @dive main ../resources/instantiate.fathom.mmd
+  %% @dive enter ../scene/ready.fathom.mmd
+  %% @dive frame .
+  %% @info setup Registers the core classes, reads the command line and opens the project. All
+  %%   three functions are in [main.cpp](https://github.com/godotengine/godot/blob/b729a56c89/main/main.cpp).
+  %% @info setup2 Creates the display server, the rendering server and the audio server, and
+  %%   shows the boot logo. The physics servers come later, after the scene types.
+  %% @info start Creates the main loop object. That is a `SceneTree` unless the project names
+  %%   another class.
+  %% @info autoload They are added before the main scene, so a scene can count on them in its
+  %%   `_ready()`.

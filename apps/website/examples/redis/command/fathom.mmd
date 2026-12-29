@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant client as Client
+  participant events as Event loop
+  participant net as Networking
+  participant server as Checks
+  participant runner as call()
+  participant set as setCommand()
+
+  client->>events: SET name Ada
+  events->>net: socket is readable
+  net->>server: read and parsed
+  server->>runner: it may run
+  runner->>set: c->cmd->proc(c)
+  set->>net: addReply() fills a buffer
+  set-->>runner: one key changed
+  runner->>runner: queue for AOF, replicas
+  events->>events: write the AOF, if enabled
+  events->>net: send pending replies
+  net-->>client: +OK
+
+  %% @title One command
+  %% @note One thread runs all ordinary commands, one after another. By default it
+  %%   also does the reading and writing. I/O threads change who does that part.
+  %%   .
+  %%   Each command has one C function, found through a table of commands. The
+  %%   one for `SET` is in
+  %%   [t_string.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_string.c).
+  %%   .
+  %%   It stores the argument as the key's value and adds one to `server.dirty`.
+  %%   That counter is how `call()` learns that the data changed.
+  %% @dive client ./connect.fathom.mmd
+  %% @dive events ./loop.fathom.mmd
+  %% @dive net ./parse.fathom.mmd
+  %% @dive server ./checks.fathom.mmd
+  %% @dive runner ./call.fathom.mmd
+  %% @dive set ../keyspace/change.fathom.mmd

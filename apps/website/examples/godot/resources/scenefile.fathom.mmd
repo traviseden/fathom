@@ -1,0 +1,49 @@
+erDiagram
+  direction LR
+  SCENE ||--o{ EXT_RESOURCE : "uses other files"
+  SCENE ||--o{ SUB_RESOURCE : "contains"
+  SCENE ||--|{ NODE : "lists in tree order"
+  SCENE ||--o{ CONNECTION : "connects signals"
+  NODE }o--o| EXT_RESOURCE : "is an instance of"
+  NODE ||--o{ PROPERTY : "changed values"
+  SUB_RESOURCE ||--o{ PROPERTY : "changed values"
+  CONNECTION }o--|| NODE : "from, to"
+  SCENE {
+    int format
+    string uid
+  }
+  EXT_RESOURCE {
+    string type
+    string uid
+    string path
+    string id
+  }
+  SUB_RESOURCE {
+    string type
+    string id
+  }
+  NODE {
+    string name
+    string type
+    path parent
+  }
+  CONNECTION {
+    string signal
+    path from
+    path to
+    string method
+  }
+
+  %% @title Inside a .tscn file
+  %% @note The first node is the root and has no parent. For the others the parent is
+  %%   a path from the root. An instanced scene has `instance` in place of a
+  %%   type.
+  %% @dive NODE ./instantiate.fathom.mmd
+  %% @info SCENE A text file with a line in square brackets for each part, so changes can be read in
+  %%   version control. See
+  %%   [resource_format_text.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/resources/resource_format_text.cpp).
+  %% @info EXT_RESOURCE A texture, a script or another scene. The `uid` still finds the file after it
+  %%   has moved, and the path is there as well.
+  %% @info SUB_RESOURCE A resource that has no file of its own, such as a collision shape made in the
+  %%   inspector. Others point to it with `SubResource("id")`.
+  %% @info CONNECTION The signals connected in the editor's Node dock.

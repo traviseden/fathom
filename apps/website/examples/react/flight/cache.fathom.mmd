@@ -1,0 +1,24 @@
+flowchart LR
+  a["Header calls<br/>getUser(7)"]
+  b["Sidebar calls<br/>getUser(7)"]
+  wrap["cache(getUser)"]
+  req[("Cache of<br/>this request")]
+  hit{"Same function and<br/>same arguments?"}
+  run["Run it once and<br/>store the result"]
+  out(["Both get the<br/>same promise"])
+
+  a & b --> wrap --> req --> hit
+  hit -- no --> run --> out
+  hit -- yes --> out
+
+  %% @title Sharing work with cache()
+  %% @info wrap In Server Components, data is loaded in the component that needs it. `cache` keeps that from
+  %%   loading the same thing twice. See
+  %%   [ReactCacheServer.js](https://github.com/react/react/blob/599f5cd016/packages/react/src/ReactCacheServer.js).
+  %%   .
+  %%   In the browser's version of React, `cache` calls the function every time.
+  %% @info req A new cache for each request. One user's data cannot end up in another's page this way.
+  %% @info hit A tree with one level per argument. Objects are compared by identity, so an
+  %%   object literal as an argument never matches. See
+  %%   [ReactCacheNode.js](https://github.com/react/react/blob/599f5cd016/packages/shared/ReactCacheNode.js).
+  %% @info run Errors are stored too, and thrown again for the next caller.

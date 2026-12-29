@@ -1,0 +1,21 @@
+flowchart LR
+  signal(["SIGTERM"])
+  listener{"process.on<br/>('SIGTERM')?"}
+  default["The system's default:<br/>end the process"]
+  handler["Signal handler<br/>writes to a pipe"]
+  pipe[("Pipe inside<br/>the process")]
+  loop["Event loop<br/>reads the pipe"]
+  event(["Your listener"])
+
+  signal --> listener
+  listener -- no --> default
+  listener -- yes --> handler --> pipe --> loop --> event
+
+  %% @title Signals
+  %% @dive loop ../loop/poll.fathom.mmd
+  %% @info listener Adding the first listener for a signal is what installs the handler. It replaces the default, so a `SIGTERM` listener has to end the process itself. See
+  %%   [process/signal.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/signal.js).
+  %% @info default For `SIGINT` and `SIGTERM`, Node first puts the terminal settings back. Then it raises the signal again, and the default ends the process.
+  %% @info handler A signal can arrive in the middle of any instruction, where almost nothing is safe to do. So the handler only writes a few bytes. See
+  %%   [signal.c](https://github.com/nodejs/node/blob/56d3b8863d/deps/uv/src/unix/signal.c).
+  %% @info event An ordinary callback. If your code is in an endless loop, it never runs, and `SIGTERM` has no effect. `SIGKILL` cannot be caught.

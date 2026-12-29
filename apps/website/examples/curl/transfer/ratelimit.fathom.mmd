@@ -1,0 +1,28 @@
+flowchart LR
+  rate["CURLOPT_MAX_RECV_<br/>SPEED_LARGE"]
+  refill["Add tokens as<br/>time passes"]
+  bucket[("Tokens<br/>one per byte")]
+  check{"Any left?"}
+  read["Receive, but not<br/>more than that"]
+  take["Take tokens for<br/>what arrived"]
+  wait["RATELIMITING<br/>wait on a timer"]
+
+  rate --> refill --> bucket --> check
+  check -- yes --> read --> take --> bucket
+  check -- no --> wait --> check
+
+  %% @title Limiting the speed
+  %% @note A transfer is paced when `CURLOPT_MAX_RECV_SPEED_LARGE` or its sending
+  %%   counterpart is exceeded. It reads and writes nothing until enough time has
+  %%   passed.
+  %%   .
+  %%   The socket is not watched during this time, except with HTTP/3, which has
+  %%   to keep its connection going. Data that arrives stays in the system's
+  %%   buffers. When those are full, TCP tells the server to slow down.
+  %% @dive wait ./states.fathom.mmd
+  %% @info bucket This is known as a token bucket. Sending and receiving have one each.
+  %%   A pause from the application uses it too: a blocked bucket counts as
+  %%   empty.
+  %%   .
+  %%   See [ratelimit.h](https://github.com/curl/curl/blob/460c958455/lib/ratelimit.h).
+  %% @info rate `--limit-rate` for the command.

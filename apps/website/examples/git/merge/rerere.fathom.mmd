@@ -1,0 +1,31 @@
+flowchart LR
+  conflict(["File with<br/>conflict markers"])
+  id["Hash both sides of<br/>each conflict"]
+  known{"Resolution<br/>recorded?"}
+  pre["Save as<br/>preimage"]
+  you["You resolve it<br/>and commit"]
+  post["Save as<br/>postimage"]
+  replay["Merge preimage,<br/>postimage and file"]
+  done(["File without<br/>conflicts"])
+
+  conflict --> id --> known
+  known -- no --> pre --> you --> post
+  known -- yes --> replay -- "clean" --> done
+  replay -- "does not fit" --> pre
+  post -. "next time" .-> known
+
+  %% @title Reusing a resolution
+  %% @note `rerere` means "reuse recorded resolution". It runs after a conflict, and
+  %%   again at commit, if `rerere.enabled` is true, or if it is not set and
+  %%   `.git/rr-cache` exists.
+  %% @dive conflict ./conflict.fathom.mmd
+  %% @info id The two sides are put in a fixed order first, so the same conflict is
+  %%   recognized when the branches are merged the other way round. The base is not included in the
+  %%   hash. See `handle_conflict()` in
+  %%   [rerere.c](https://github.com/git/git/blob/b8df996a24/rerere.c).
+  %% @info pre Both files are in a directory of `.git/rr-cache` named after the hash.
+  %% @info replay A three-way merge with the preimage as base, so it works even if other
+  %%   lines of the file have changed since.
+  %%   .
+  %%   The path is still marked as in conflict, for you to check and `git add`, unless
+  %%   `rerere.autoUpdate` is on.

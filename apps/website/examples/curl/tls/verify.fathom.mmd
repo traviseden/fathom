@@ -1,0 +1,37 @@
+flowchart LR
+  native[("System store<br/>--ca-native")]
+  cafile[("CA file or blob<br/>and CA directory")]
+  chain{"Chain leads to<br/>a trusted CA?"}
+  host{"Certificate is<br/>for this host?"}
+  status{"Stapled OCSP<br/>answer good?"}
+  pin{"Public key is<br/>the pinned one?"}
+  good(["Connected"])
+  bad(["Fail"])
+
+  native --> chain
+  cafile --> chain
+  chain -- yes --> host
+  host -- yes --> status
+  status -- yes --> pin
+  pin -- yes --> good
+  chain -- no --> bad
+  host -- no --> bad
+  status -- no --> bad
+  pin -- no --> bad
+
+  %% @title Checking the certificate
+  %% @info chain `CURLOPT_SSL_VERIFYPEER`, on by default. OpenSSL does this during the
+  %%   handshake with the certificates curl gave it. With `--ca-native` on Apple
+  %%   systems, the system does this check after the handshake.
+  %% @info host `CURLOPT_SSL_VERIFYHOST`, on by default. A valid certificate for
+  %%   another site proves nothing about this one. `--insecure` turns this check
+  %%   and the one before it off.
+  %% @info status Only with `CURLOPT_SSL_VERIFYSTATUS`. The server sends a recent
+  %%   statement from its CA that the certificate has not been revoked.
+  %% @info pin Only with `CURLOPT_PINNEDPUBLICKEY`. It is checked in addition to the
+  %%   others and is not turned off by `--insecure`.
+  %%   .
+  %%   See `Curl_ossl_check_peer_cert()` in [openssl.c](https://github.com/curl/curl/blob/460c958455/lib/vtls/openssl.c).
+  %% @info cafile The default location is chosen when curl is built. Loading this file
+  %%   is slow, so the result is kept for a day and used again for later
+  %%   connections. This is not done for a blob.

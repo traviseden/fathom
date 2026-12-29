@@ -1,0 +1,37 @@
+flowchart LR
+  start(["git rebase main"])
+  list["List commits not<br/>in main"]
+  todo[("git-rebase-todo")]
+  detach["Check out main,<br/>detached HEAD"]
+  next{"Next line?"}
+  pick["pick"]
+  other["exec, label, reset,<br/>merge, update-ref"]
+  stop(["Stop for you,<br/>--continue"])
+  finish["Move the branch,<br/>reattach HEAD"]
+
+  start --> list --> todo --> detach --> next
+  next -- "pick, reword,<br/>edit, squash" --> pick --> next
+  next -- "others" --> other --> next
+  pick -- "conflict<br/>or edit" --> stop --> next
+  next -- "none left" --> finish
+
+  %% @title Rebase
+  %% @note The branch still names the old commits until the end, so `git rebase
+  %%   --abort` only has to go back to it.
+  %%   .
+  %%   If the first commits in the list are already on top of `main`, they are
+  %%   skipped and the work starts after them.
+  %%   .
+  %%   The old commits are still in the object database, and the reflog and
+  %%   `ORIG_HEAD` can lead you back to them.
+  %% @dive list ./todo.fathom.mmd
+  %% @dive pick ./pick.fathom.mmd
+  %% @dive detach ../checkout
+  %% @dive finish ../refs/transaction.fathom.mmd
+  %% @info todo The same file whether or not `-i` is given. With `-i` it is opened in your editor first.
+  %%   Everything needed to continue is in `.git/rebase-merge`, because each
+  %%   `--continue` is a new process.
+  %% @info other `exec` runs a command, and the rebase stops if it fails. The rest exist for `--rebase-merges` and
+  %%   `--update-refs`. The loop is `pick_commits()` in
+  %%   [sequencer.c](https://github.com/git/git/blob/b8df996a24/sequencer.c), and
+  %%   `git cherry-pick` and `git revert` use it too, for more than one commit.

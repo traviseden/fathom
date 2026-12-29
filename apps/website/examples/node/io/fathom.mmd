@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph api["What you call"]
+    direction TB
+    sync["readFileSync()"]
+    callback["readFile()"]
+    promise["fs/promises"]
+    stream["createReadStream()"]
+    log["console.log()"]
+  end
+  main["The main thread<br/>waits for the disk"]
+  pool["Thread pool"]
+  kernel[("Operating<br/>system")]
+  buffer["Buffer<br/>bytes outside<br/>the V8 heap"]
+
+  sync --> main --> kernel
+  callback & promise --> pool
+  stream -- "64 KiB<br/>at a time" --> pool
+  pool --> kernel
+  log -- "files and<br/>terminals" --> main
+  kernel --> buffer
+
+  %% @title Files, buffers and output
+  %% @note `createReadStream()` is the way to handle a file that is too big to hold
+  %%   in memory. Each `_read()` is one trip to the thread pool, in
+  %%   [fs/streams.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/fs/streams.js).
+  %% @dive callback ./readfile.fathom.mmd
+  %% @dive stream ../streams
+  %% @dive log ./stdio.fathom.mmd
+  %% @dive pool ../loop/threadpool.fathom.mmd
+  %% @dive buffer ./buffer.fathom.mmd
+  %% @info sync Calls the same libuv functions without a callback, which makes libuv do the work on the
+  %%   spot. No other JavaScript on that thread gets a turn until it is done. That is fine while
+  %%   starting up, and bad in a server.
+  %% @info promise Uses the same C++ code as the callback API, with JavaScript of its own. It is in
+  %%   [fs/promises.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/fs/promises.js).

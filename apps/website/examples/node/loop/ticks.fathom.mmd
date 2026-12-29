@@ -1,0 +1,36 @@
+flowchart LR
+  callback["A callback<br/>from C++ returns"]
+  outer{"The outermost<br/>one?"}
+  back(["Back to C++"])
+  tick["Run all<br/>process.nextTick()"]
+  micro["Run all microtasks<br/>promises, await,<br/>queueMicrotask()"]
+  more{"New<br/>ticks?"}
+  reject{"Rejections with<br/>no handler?"}
+  report["Report them"]
+
+  callback --> outer
+  outer -- no --> back
+  outer -- yes --> tick --> micro --> more
+  more -- yes --> tick
+  more -- no --> reject
+  reject -- yes --> report --> tick
+  reject -- no --> back
+
+  %% @title nextTick and promises
+  %% @note The queues are emptied every time a callback from C++ returns. A rejected
+  %%   promise is only judged after that, not at the moment it is rejected.
+  %% @dive report ../exit/errors.fathom.mmd
+  %% @info callback Your main script counts as one, so its ticks and promises run before the event loop starts. The queues are also drained between
+  %%   two timers and between two immediates.
+  %%   .
+  %%   The C++ side is `InternalCallbackScope::Close()` in
+  %%   [callback.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/api/callback.cc).
+  %% @info tick The queue is emptied completely, including ticks added meanwhile. A function that keeps adding itself will starve the
+  %%   event loop, and no I/O or timer gets a turn.
+  %%   .
+  %%   When no ticks are waiting, C++ runs the microtasks itself. It skips this JavaScript if they leave no ticks or rejections behind. The loop is
+  %%   `processTicksAndRejections()` in
+  %%   [task_queues.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/task_queues.js).
+  %% @info micro This queue belongs to V8, which also empties it completely. A tick added by a promise callback has to wait
+  %%   until all promise callbacks have run.
+  %% @info reject Checked only after the queues are empty. That gives code in the same turn time to add a `catch()`.

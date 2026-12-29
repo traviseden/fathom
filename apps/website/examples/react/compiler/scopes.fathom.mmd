@@ -1,0 +1,22 @@
+flowchart TD
+  l1["items = [z]<br/>items.push(x)"]
+  l2["items2 = [ ]<br/>if (x) items2.push(y)"]
+  l3["return items2"]
+  s1["Scope 1<br/>makes items"]
+  s2["Scope 2<br/>makes items2"]
+  drop(["Never leaves the<br/>function: not cached"])
+  deps(["One cached block<br/>depends on x and y"])
+
+  l1 --> s1 --> drop
+  l2 --> s2 --> deps
+  l3 -. "items2 leaves here" .-> s2
+
+  %% @title Finding reactive scopes
+  %% @dive deps ./cache.fathom.mmd
+  %% @info l1 Shortened from the compiler's own test
+  %%   [dependencies](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/src/__tests__/fixtures/compiler/dependencies.expect.md).
+  %% @info s2 A value is not finished where it is created but where it is changed for the last time. All the
+  %%   code in between has to be in one block, or a cached array could be pushed to again. See
+  %%   [inferReactiveScopeVariables](https://github.com/react/react/blob/599f5cd016/compiler/packages/babel-plugin-react-compiler/docs/passes/11-inferReactiveScopeVariables.md).
+  %% @info drop Caching is only useful if someone compares the value later. That means values that are returned or
+  %%   passed to a hook, and what those are made from.

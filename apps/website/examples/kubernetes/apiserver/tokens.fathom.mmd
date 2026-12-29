@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant k as Kubelet
+  participant api as API server
+  participant pod as Container
+  participant sa as Token check
+
+  Note over api: admission added a token volume to the Pod
+  k->>api: TokenRequest for the Pod's service account
+  api-->>k: signed JWT, bound to this Pod
+  k->>pod: write it to a file in memory
+  loop before it gets old
+    k->>api: ask for a new one
+    k->>pod: replace the file
+  end
+  pod->>api: request with the token
+  api->>sa: signature, issuer, expiry, audience
+  sa->>sa: do the account and the Pod still exist?
+  sa-->>api: system:serviceaccount:ns:name
+
+  %% @title Service account tokens
+  %% @note The kubelet asks for a new token after 80% of its lifetime, or after 24
+  %%   hours, whichever is first. The code is in
+  %%   [token_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/token/token_manager.go).
+  %% @dive api ./authn.fathom.mmd
+  %% @dive k ../kubelet/volumes.fathom.mmd
+  %% @info pod Finds the token, the cluster's CA certificate and its namespace in
+  %%   `/var/run/secrets/kubernetes.io/serviceaccount`. A program has to read the file again
+  %%   from time to time.
+  %% @info sa Because the token names the Pod by UID, it stops working soon after the Pod is deleted,
+  %%   even if it has not expired. See
+  %%   [claims.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/serviceaccount/claims.go).

@@ -1,0 +1,54 @@
+classDiagram
+  direction LR
+  class ngx_listening_t {
+    sockaddr
+    handler
+    servers
+  }
+  class ngx_connection_t {
+    fd
+    data
+    recv, send
+    reusable
+  }
+  class ngx_event_t {
+    handler
+    active
+    ready
+    timedout
+    timer
+  }
+  class ngx_pool_t {
+    freed on close
+  }
+  class ngx_http_connection_t {
+    addr_conf
+    conf_ctx
+  }
+  class ngx_http_request_t {
+    uri
+    phase_handler
+    loc_conf
+  }
+
+  ngx_listening_t --> ngx_connection_t : accepts
+  ngx_connection_t --> "2" ngx_event_t : read and write
+  ngx_connection_t --> ngx_pool_t : allocates from
+  ngx_connection_t --> ngx_http_connection_t : data, between requests
+  ngx_connection_t --> ngx_http_request_t : data, during a request
+
+  %% @title A connection and its events
+  %% @dive ngx_pool_t ../memory
+  %% @dive ngx_http_request_t ../http
+  %% @info ngx_connection_t One socket, either from a client or to an upstream server. The
+  %%   `recv` and `send` pointers hide whether the bytes go through TLS. See
+  %%   [ngx_connection.h](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_connection.h).
+  %%   .
+  %%   `data` belongs to whoever is handling the connection at the moment.
+  %% @info ngx_event_t `active` means the kernel has been asked to report this event. `ready`
+  %%   means a read or write can be tried now. It stays set until the system call says there
+  %%   is nothing more. See [ngx_event.h](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event.h).
+  %% @info ngx_http_connection_t Remembers which address was connected to and which server's
+  %%   settings apply until a request names one.
+  %% @info ngx_listening_t `servers` is where a protocol keeps the list of server blocks behind
+  %%   this port.

@@ -1,0 +1,42 @@
+flowchart LR
+  url(["import './a.mjs'"])
+  subgraph find["For every file in the graph"]
+    direction TB
+    resolve["Resolve<br/>to a URL"]
+    map[("Load cache<br/>URL to job")]
+    load["Load<br/>source and format"]
+    translate["Translate<br/>to a V8 module"]
+    link["Find its imports"]
+    resolve --> map
+    map -- "new" --> load --> translate --> link
+    link -- "each one" --> resolve
+  end
+  subgraph run["Once for the whole graph"]
+    direction TB
+    instantiate["Instantiate<br/>connect names"]
+    tla{"Top-level<br/>await?"}
+    sync["Evaluate<br/>in one go"]
+    async["Evaluate, wait<br/>for the promise"]
+    instantiate --> tla
+    tla -- no --> sync
+    tla -- yes --> async
+  end
+
+  url --> find -- "all loaded" --> run
+
+  %% @title What import does
+  %% @note There is a translator for each format: `module`, `commonjs`, `json`,
+  %%   `wasm` and others, in
+  %%   [translators.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/esm/translators.js).
+  %%   Everything ends up as a module that V8 can link.
+  %% @dive load ./hooks.fathom.mmd
+  %% @dive resolve ./resolve.fathom.mmd
+  %% @dive translate ./interop.fathom.mmd
+  %% @info map Each URL, together with its import `type`, has one job. A second import of the same URL finds
+  %%   it here. Adding a query such as `?v=2` makes it a different module.
+  %% @info link The whole graph is found and loaded before any of it runs. Reading files here is synchronous.
+  %% @info instantiate V8 connects every imported name to the variable that is exported. An import that does not exist
+  %%   fails here, before any code has run. The steps are in
+  %%   [module_job.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/esm/module_job.js).
+  %% @info tla The question is about the whole graph. One `await` in a dependency makes all of it asynchronous.
+  %% @info sync A call to `import()` still returns a promise and does not run the module before it returns.

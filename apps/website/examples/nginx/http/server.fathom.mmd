@@ -1,0 +1,28 @@
+flowchart LR
+  address["Address and port<br/>of the connection"]
+  host["Host name from<br/>the request"]
+  exact{"Exact name"}
+  head{"Wildcard first<br/>*.example.com"}
+  tail{"Wildcard last<br/>www.example.*"}
+  regex{"Regexes in<br/>config order"}
+  chosen["Use that server"]
+  default["Use the<br/>default server"]
+
+  address & host --> exact
+  exact -- no --> head -- no --> tail -- no --> regex
+  regex -- "none match" --> default
+  exact & head & tail & regex -- match --> chosen
+
+  %% @title Which server block handles a request
+  %% @info address Narrows the choice first. Only server blocks that listen on this address and
+  %%   port are considered, whatever their names are.
+  %% @info host Taken from the request line if it has a full URL, otherwise from the `Host` header.
+  %%   With TLS, the name sent in the handshake is looked up the same way, to pick a certificate.
+  %% @info exact Exact names are in a hash table, so many servers cost no more than a few. The hash
+  %%   is built when the configuration loads.
+  %% @info head The longest matching wildcard wins. Both kinds of wildcard have a hash of
+  %%   their own. See
+  %%   [ngx_hash.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_hash.c).
+  %% @info default The one marked `default_server` for this address and port, or else the first one
+  %%   in the file. See
+  %%   [ngx_http_request.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_request.c).

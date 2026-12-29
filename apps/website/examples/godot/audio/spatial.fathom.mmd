@@ -1,0 +1,28 @@
+flowchart LR
+  player["AudioStreamPlayer3D<br/>position, speed"]
+  listener["AudioListener3D,<br/>or the camera"]
+  rel["Position seen<br/>from the listener"]
+  dist["Volume by distance"]
+  pan["Volume for each<br/>speaker by direction"]
+  dull["Fewer high tones<br/>far away"]
+  pitch["Pitch by speed<br/>Doppler, if on"]
+  area["Area3D around it<br/>other bus, reverb"]
+  mix(["Volumes and pitch<br/>for the mixer"])
+
+  player & listener --> rel
+  rel --> dist & pan & dull & pitch --> mix
+  area --> mix
+
+  %% @title Sound in a 3D scene
+  %% @note The 2D and 3D players work out a volume for each speaker from where the
+  %%   sound is and where the listener is.
+  %% @dive mix .
+  %% @info player Everything here is worked out on the main thread in the physics tick, in
+  %%   [audio_stream_player_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/audio_stream_player_3d.cpp).
+  %%   The audio thread only gets the results.
+  %% @info listener With several viewports that listen, each speaker gets the loudest result.
+  %% @info dist By default the volume falls with the distance divided by `unit_size`. Beyond `max_distance`,
+  %%   if it is set, the sound is not heard.
+  %% @info pan Works for stereo and for surround sound with up to seven speakers.
+  %% @info dull Air takes away high tones first. A filter copies that, by up to 24 dB.
+  %% @info area An area can send the sounds inside it to another bus, to a reverb bus, or to both.

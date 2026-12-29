@@ -1,0 +1,39 @@
+sequenceDiagram
+  participant C as Client
+  participant N as nginx
+  participant B as Balancer
+  participant U as Upstream server
+
+  C->>N: POST /orders, with a body
+  N->>N: create_request()
+  N->>B: which server?
+  B-->>N: an address
+  N->>U: connect()
+  Note over N: serves other clients while it waits
+  N->>U: request headers and body
+  U-->>N: status line and headers
+  N->>C: headers, through the filters
+  loop until the response ends
+    U-->>N: part of the body
+    N->>C: part of the body
+  end
+  N->>B: done, it worked
+
+  %% @title One proxied request
+  %% @note nginx reads the whole request body first, by default. `create_request()`
+  %%   then writes the upstream request.
+  %%   .
+  %%   Every wait has a timer: `proxy_connect_timeout`, `proxy_send_timeout` and
+  %%   `proxy_read_timeout`, 60 seconds each. The last two measure the gap
+  %%   between two operations, not the whole transfer.
+  %%   .
+  %%   The upstream is spoken to in HTTP/1.1 by default, whatever the client
+  %%   uses. With an `https://` address there is a TLS handshake after
+  %%   connecting.
+  %% @dive B ./balance.fathom.mmd
+  %% @dive N ../event
+  %% @dive U ./relay.fathom.mmd
+  %% @info C Its `Host` header is not passed on by default. `Host` is set to the name in
+  %%   `proxy_pass`, and headers that belong to one connection, such as `Connection` and
+  %%   `Upgrade`, are dropped. See
+  %%   [ngx_http_proxy_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_proxy_module.c).

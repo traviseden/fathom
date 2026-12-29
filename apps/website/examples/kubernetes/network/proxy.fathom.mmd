@@ -1,0 +1,31 @@
+flowchart LR
+  watch["Watch Services<br/>and EndpointSlices"]
+  pending["Collect changes"]
+  runner["Sync at most<br/>once a second"]
+  choose["Choose endpoints<br/>for this node"]
+  mode{"Mode"}
+  ipt["iptables<br/>default on Linux"]
+  nft["nftables"]
+  ipvs["ipvs<br/>deprecated"]
+
+  watch --> pending --> runner --> choose --> mode
+  mode --> ipt
+  mode --> nft
+  mode --> ipvs
+
+  %% @title kube-proxy
+  %% @note The `iptables` mode is used on Linux if no mode is configured. A packet
+  %%   for a Service is compared with one rule after another, so it costs more
+  %%   with more Services.
+  %% @dive ipt ./packet.fathom.mmd
+  %% @info runner Many changes in one second become one update of the rules. Usually only
+  %%   the Services that changed are rewritten.
+  %% @info choose Takes the ready endpoints, and prefers ones hinted for this zone or node if the
+  %%   slices carry hints. With a `Local` traffic policy only Pods on this node count. If no
+  %%   endpoint is ready, those still serving while they shut down are used. See
+  %%   [topology.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/proxy/topology.go).
+  %% @info nft Looks up the address and port in a map, so the cost stays about the same however many
+  %%   Services there are. The design is explained in its
+  %%   [README](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/proxy/nftables/README.md).
+  %% @info ipvs Uses the kernel's own load balancer, with iptables for the rest. Deprecated since 1.35,
+  %%   and due to be removed in 1.43.

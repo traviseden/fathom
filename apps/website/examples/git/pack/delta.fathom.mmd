@@ -1,0 +1,32 @@
+flowchart LR
+  list["Collect the<br/>objects to pack"]
+  reuse{"Usable delta in<br/>an existing pack?"}
+  keep["Reuse it"]
+  sort["Sort by type, file name,<br/>then largest first"]
+  window["Try a delta against<br/>the last 10 objects"]
+  best["Keep the smallest,<br/>prefer short chains"]
+  write["Write objects,<br/>then the index"]
+
+  list --> reuse
+  reuse -- yes --> keep --> write
+  reuse -- no --> sort --> window --> best --> write
+
+  %% @title Choosing deltas
+  %% @note A fetch or push may send deltas against objects the other side already
+  %%   has, leaving the base out. That is called a thin pack.
+  %% @dive write ./lookup.fathom.mmd
+  %% @info list `git pack-objects` does this for repacking, fetch and push. See
+  %%   [pack-objects.c](https://github.com/git/git/blob/b8df996a24/builtin/pack-objects.c).
+  %% @info reuse Most objects in a repack were packed before. Copying their deltas avoids
+  %%   searching again. `git gc --aggressive` turns this off.
+  %% @info sort A delta is small when the two objects are similar, and versions of one file
+  %%   usually are. The sort uses a hash of the path in which the last
+  %%   characters count most, so files with the same name end up close together
+  %%   even in different directories.
+  %%   .
+  %%   Files usually grow, so putting the larger first tends to store the newest
+  %%   version whole and older ones as deltas.
+  %% @info window `pack.window` sets the 10. Objects smaller than 50 bytes are not tried.
+  %%   A delta has to be less than about half the size of the object it replaces.
+  %% @info best A chain can be at most 50 deltas long, set by `pack.depth`. The size
+  %%   allowed for a delta shrinks as its base gets deeper, since long chains are slow to read.

@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant react as React
+  participant browser as Browser
+  participant dom as DOM
+
+  react->>dom: name the ViewTransition boundaries
+  react->>browser: document.startViewTransition()
+  browser->>browser: take a picture of the old page
+  browser->>react: update callback
+  react->>dom: mutation phase, then layout effects
+  react->>dom: measure, and unname what did not change
+  browser->>browser: take a picture of the new page
+  browser->>browser: animate between the pictures
+  browser->>react: finished
+  react->>react: run useEffect effects
+
+  %% @title View transitions
+  %% @info react Used only when a `<ViewTransition>` is affected, and only for transitions,
+  %%   Suspense reveals and idle work. An urgent update is never animated, as it should not
+  %%   wait. See
+  %%   [ReactFiberCommitViewTransitions.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCommitViewTransitions.js).
+  %%   .
+  %%   `useEffect` effects wait for the animation, unless another render or a flush needs
+  %%   them done sooner.
+  %% @info browser This is a browser feature. An element with a `view-transition-name` gets its own
+  %%   picture and moves separately from the rest. If the browser does not have it, the commit
+  %%   goes ahead without animation.
+  %% @info dom Names are added for the length of the transition and removed again. A boundary can have different
+  %%   classes for entering, leaving, updating and moving between two places.
+  %%   .
+  %%   The DOM side is `startViewTransition` in
+  %%   [ReactFiberConfigDOM.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js).

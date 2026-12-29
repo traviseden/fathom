@@ -1,0 +1,41 @@
+flowchart TD
+  client(["Client"])
+  command["One command<br/>socket to reply"]
+  scripting["Transactions<br/>and scripts"]
+  modules["Modules<br/>add commands and types"]
+  keyspace["Keyspace<br/>find, expire, evict"]
+  types["Data types<br/>and their encodings"]
+  pubsub["Pub/Sub and<br/>client side caching"]
+  persist["Persistence<br/>RDB and AOF"]
+  repl["Replication"]
+  cluster["Cluster<br/>16384 slots"]
+  sentinel["Sentinel<br/>failover without<br/>Cluster"]
+
+  client <--> command
+  command --> scripting & modules
+  command --> keyspace
+  scripting --> keyspace
+  modules --> keyspace
+  keyspace --> types
+  keyspace -- "key changed" --> pubsub
+  command -- "writes" --> persist & repl
+  cluster -- "promotes a replica" --> repl
+  sentinel -- "promotes a replica" --> repl
+
+  %% @title Redis
+  %% @note One thread runs all ordinary commands, one after another. Most of the
+  %%   other parts are shaped by that: whatever takes long is cut into small
+  %%   steps, given to a background thread, or done in a forked child process.
+  %% @dive command ./command
+  %% @dive scripting ./scripting
+  %% @dive modules ./modules
+  %% @dive keyspace ./keyspace
+  %% @dive types ./types
+  %% @dive pubsub ./pubsub
+  %% @dive persist ./persistence
+  %% @dive repl ./replication
+  %% @dive cluster ./cluster
+  %% @dive sentinel ./sentinel
+  %% @info client Any program that speaks RESP, the Redis protocol. The bundled
+  %%   `redis-cli` is one. Its source is
+  %%   [redis-cli.c](https://github.com/redis/redis/blob/3e14ddad96/src/redis-cli.c).

@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant xfer as Your transfer
+  participant multi as Multi handle
+  participant a6 as Hidden transfer, AAAA
+  participant a4 as Hidden transfer, A
+  participant server as DoH server
+
+  xfer->>multi: add a transfer for AAAA
+  xfer->>multi: add a transfer for A
+  a6->>server: POST, a DNS question
+  a4->>server: POST, a DNS question
+  server-->>a6: 200, a DNS answer
+  a6->>xfer: wake up, one is done
+  server-->>a4: 200, a DNS answer
+  a4->>xfer: wake up, both are done
+  xfer->>multi: remove both, store the addresses
+
+  %% @title DNS over HTTPS
+  %% @note The lookup copies some settings from your transfer, such as the CA file.
+  %%   Whether to verify the DoH server has its own options, such as
+  %%   `CURLOPT_DOH_SSL_VERIFYPEER`.
+  %% @dive a6 ../transfer
+  %% @info xfer With `CURLOPT_DOH_URL` curl looks up names through an HTTPS server.
+  %%   Others on the network cannot see or change the question.
+  %%   .
+  %%   libcurl uses itself for this. The lookup is made of normal transfers that
+  %%   it adds next to yours. See [doh.c](https://github.com/curl/curl/blob/460c958455/lib/vdns/doh.c).
+  %% @info server The two requests prefer HTTP/2 and wait to share a connection. The
+  %%   server's own name is looked up in the normal way.

@@ -1,0 +1,47 @@
+classDiagram
+  class index_state {
+    cache_entry[] cache
+    cache_nr
+    cache_tree
+    resolve_undo
+    untracked
+    timestamp
+  }
+  class cache_entry {
+    name
+    oid
+    ce_mode
+    stage 0 to 3
+  }
+  class stat_data {
+    sd_ctime, sd_mtime
+    sd_ino, sd_dev
+    sd_uid, sd_gid
+    sd_size
+  }
+  class cache_tree {
+    entry_count
+    oid
+    subtrees
+  }
+  class untracked_cache {
+    known untracked files
+  }
+
+  index_state --> cache_entry : sorted by name
+  cache_entry --> stat_data : last seen on disk
+  index_state --> cache_tree : trees already written
+  index_state --> untracked_cache : optional
+
+  %% @title Index
+  %% @note The index is the file `.git/index`, loaded in memory. It lists every
+  %%   tracked file, not only the changed ones. The format is in
+  %%   [gitformat-index](https://github.com/git/git/blob/b8df996a24/Documentation/gitformat-index.adoc)
+  %%   and the code in
+  %%   [read-cache.c](https://github.com/git/git/blob/b8df996a24/read-cache.c).
+  %% @dive cache_entry ./add.fathom.mmd
+  %% @dive stat_data ./changed.fathom.mmd
+  %% @dive index_state ./status.fathom.mmd
+  %% @dive cache_tree ../commit/trees.fathom.mmd
+  %% @info untracked_cache Remembers which files in each directory are untracked, so that
+  %%   `git status` can skip directories that did not change.

@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant ui as Component
+  participant ref as Reference
+  participant fw as Framework
+  participant server as Server
+  participant fn as Server function
+
+  ui->>ref: call save(data)
+  ref->>fw: callServer(id, args)
+  fw->>fw: encodeReply(args)
+  fw->>server: POST
+  server->>server: decodeReply(), find the function by id
+  server->>fn: save(data)
+  fn-->>server: result
+  server-->>fw: row stream
+  fw-->>ui: promise resolves
+
+  %% @title Calling a server function
+  %% @info ref Created when the reference arrives in a prop, or when a client file imports from a
+  %%   `use server` file. Calling it does nothing except hand the id and arguments over. See
+  %%   [ReactFlightReplyClient.js](https://github.com/react/react/blob/599f5cd016/packages/react-client/src/ReactFlightReplyClient.js).
+  %% @info fw React does not define the request. `callServer` is supplied by the framework, which decides on
+  %%   the URL and headers, and may ask for a refreshed page in the same response.
+  %% @info server Arguments arrive from the network, so they are untrusted. The function has to
+  %%   check them and the user's permission, as with any endpoint. See
+  %%   [ReactFlightReplyServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFlightReplyServer.js).
+  %%   .
+  %%   A form can also be submitted before JavaScript has loaded. `decodeAction` finds
+  %%   the function from hidden form fields.

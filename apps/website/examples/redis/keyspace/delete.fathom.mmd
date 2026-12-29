@@ -1,0 +1,30 @@
+flowchart LR
+  del["DEL key"]
+  unlink["UNLINK key"]
+  remove["Take the key out<br/>of the tables"]
+  sync["Free it now"]
+  effort{"More than 64<br/>allocations?"}
+  bio["Background thread<br/>frees the value"]
+  flush["FLUSHALL ASYNC"]
+  swap["Swap in empty tables"]
+
+  del --> remove
+  unlink --> remove
+  remove -- "DEL" --> sync
+  remove -- "UNLINK" --> effort
+  effort -- no --> sync
+  effort -- yes --> bio
+  flush --> swap -- "the old tables" --> bio
+
+  %% @title Deleting without a pause
+  %% @info del A set with millions of members takes a while to free, one allocation after
+  %%   another. With `DEL` every client waits for that. `lazyfree-lazy-user-del`
+  %%   makes it act like `UNLINK`.
+  %% @info remove From here on no command can reach the value, so another thread can
+  %%   have it without a lock.
+  %% @info effort The estimate is cheap: the number of nodes in a list or members in a
+  %%   set. For small values, passing them to another thread would cost more than freeing
+  %%   them. See `lazyfreeGetFreeEffort()` in
+  %%   [lazyfree.c](https://github.com/redis/redis/blob/3e14ddad96/src/lazyfree.c).
+  %% @info bio Expiry, eviction and overwriting free in the main thread by default. Each has a
+  %%   setting of its own to use this thread, all starting with `lazyfree-lazy-`.

@@ -1,0 +1,34 @@
+flowchart LR
+  play["AudioStreamPlayer<br/>play()"]
+  playback["Playback<br/>a position in a stream"]
+  driver(["Audio driver thread<br/>needs samples"])
+  mix["Mix 512 frames<br/>from each playback"]
+  bus["Buses, last to first"]
+  fx["Effects, then volume"]
+  send["Add to the bus<br/>it sends to"]
+  master["Master bus"]
+  out(["Sound card"])
+
+  play -- "main thread" --> playback --> mix
+  driver --> mix --> bus --> fx --> send
+  send -. "next bus" .-> bus
+  send --> master --> out
+
+  %% @title Audio
+  %% @note The nodes only do bookkeeping. The sound itself is mixed on the audio
+  %%   driver's thread and does not wait for frames. Only web builds without
+  %%   threads mix on the main thread.
+  %% @dive play ./spatial.fathom.mmd
+  %% @info playback The stream holds the sound, and can be shared. A playback is one run through
+  %%   it. The list of playbacks can be changed without stopping the audio thread, because a lock
+  %%   there could be heard as a click.
+  %% @info driver Asks when it is running out, whatever the game is doing. A slow frame does not stop
+  %%   the music, except in web builds without threads. Drivers include WASAPI, CoreAudio, PulseAudio
+  %%   and ALSA.
+  %% @info mix Volume changes are spread over the block, and a sound that stops is faded out,
+  %%   because a sudden jump makes a pop. See `_mix_step()` in
+  %%   [audio_server.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/audio/audio_server.cpp).
+  %% @info bus A bus may only send to one that is before it in the list. If it names another, it
+  %%   goes to Master. So one pass from the last to the first is always enough.
+  %% @info fx A bus that has been silent for a while is switched off until something plays on
+  %%   it.

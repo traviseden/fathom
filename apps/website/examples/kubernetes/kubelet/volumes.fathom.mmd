@@ -1,0 +1,29 @@
+flowchart LR
+  pods(["Pods on<br/>this node"])
+  populator["Populator<br/>every 100 ms"]
+  desired[("Desired state")]
+  reconciler["Reconciler<br/>every 100 ms"]
+  actual[("Actual state")]
+  attach["Attach/detach<br/>controller"]
+  mount["Mount or unmount<br/>by volume plugin"]
+  worker["Pod worker<br/>waits here"]
+
+  pods --> populator --> desired
+  desired --> reconciler
+  actual --> reconciler
+  reconciler -- "wait for it<br/>to be attached" --> attach
+  reconciler --> mount
+  mount -- "record" --> actual
+  actual -- "all mounted?" --> worker
+
+  %% @title Volume manager
+  %% @note The pod worker waits for the volumes, gives up after about two minutes and
+  %%   is retried. No container starts before its Pod's volumes are mounted.
+  %% @dive attach ../storage/attach.fathom.mmd
+  %% @dive worker ./syncpod.fathom.mmd
+  %% @info desired Which volume each Pod needs. The two states are only in memory. After a restart,
+  %%   the kubelet rebuilds the actual state from the directories it finds on disk.
+  %% @info reconciler The controller pattern again, inside one process: compare, and start whatever
+  %%   operation closes the gap. Unmounts go first, so that a volume that moves from one Pod to
+  %%   another is free. See
+  %%   [reconciler.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/volumemanager/reconciler/reconciler.go).

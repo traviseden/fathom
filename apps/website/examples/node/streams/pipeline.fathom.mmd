@@ -1,0 +1,25 @@
+flowchart LR
+  subgraph chain["pipeline(file, gzip, socket, done)"]
+    direction LR
+    file["File"] --> gzip["gzip"] --> socket["Socket"]
+  end
+  fail["One of them fails<br/>or closes early"]
+  destroy["Destroy those that<br/>are not finished"]
+  finish["Last one<br/>has finished"]
+  callback(["done(error)<br/>called once"])
+
+  chain --> fail --> destroy --> callback
+  chain --> finish --> callback
+
+  %% @title pipeline()
+  %% @dive file ./read.fathom.mmd
+  %% @dive socket ./backpressure.fathom.mmd
+  %% @info chain Each step can be a stream, a web stream, or an async generator function. They are
+  %%   connected with the same backpressure as `pipe()`.
+  %% @info destroy `pipe()` does not do this. If the client disconnects halfway through
+  %%   `file.pipe(socket)`, the file stays open, and a server that does this often runs out of file
+  %%   descriptors. That is the main
+  %%   reason to use `pipeline()`.
+  %% @info callback The first real error is reported. An error saying that a stream closed too early is
+  %%   replaced if a better one follows. The code is in
+  %%   [pipeline.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/streams/pipeline.js).

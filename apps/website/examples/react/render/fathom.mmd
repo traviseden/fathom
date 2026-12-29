@@ -1,0 +1,35 @@
+flowchart TD
+  start["New copy of the root<br/>prepareFreshStack()"]
+  begin["beginWork()<br/>on the way down"]
+  run["Call the component"]
+  match["Match its elements<br/>to existing fibers"]
+  next{"What is<br/>next?"}
+  complete["completeWork()<br/>on the way up"]
+  done(["Finished tree"])
+
+  start --> begin
+  begin -- "has work" --> run --> match --> next
+  begin -- "nothing to do" --> next
+  next -- "first child" --> begin
+  next -- "no child to visit" --> complete
+  complete -- "sibling" --> begin
+  complete -- "parent" --> complete
+  complete -- "at the root" --> done
+
+  %% @title Render phase
+  %% @note Nothing on the page has changed yet, and this work may be thrown away and
+  %%   done again. That is why components have to be pure.
+  %%   .
+  %%   `performUnitOfWork` handles one fiber and then moves on. There is a loop
+  %%   that never stops early and one that checks the clock before each fiber.
+  %%   See
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %%   .
+  %%   When a component is skipped and nothing below it has work either, its
+  %%   whole subtree is left out.
+  %% @dive next ./interrupt.fathom.mmd
+  %% @dive begin ./bailout.fathom.mmd
+  %% @dive run ../hooks
+  %% @dive match ./keys.fathom.mmd
+  %% @dive complete ./complete.fathom.mmd
+  %% @dive done ../commit

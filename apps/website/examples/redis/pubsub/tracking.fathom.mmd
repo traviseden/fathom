@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant a as Client A
+  participant server as Server
+  participant table as TrackingTable
+  participant b as Client B
+
+  a->>server: CLIENT TRACKING on
+  a->>server: GET user:1
+  server->>table: A has read user:1
+  server-->>a: Ada
+  a->>a: keep it in local memory
+  b->>server: SET user:1 Eve
+  server->>table: who has read user:1?
+  table-->>server: A, now forgotten
+  server-->>a: invalidate user:1
+  a->>a: drop the local copy
+
+  %% @title Client side caching
+  %% @info a Reads of the same key now need no network at all until the key changes. With RESP3
+  %%   the message arrives on the same connection. A RESP2 client needs a second
+  %%   connection for it.
+  %% @info table A radix tree from keys to client IDs. An entry is removed once its message is
+  %%   sent, so a client is told once and must read again to be told again.
+  %%   .
+  %%   At most a million keys by default. Beyond that, random keys are invalidated early to
+  %%   make room, which is always safe. See
+  %%   [tracking.c](https://github.com/redis/redis/blob/3e14ddad96/src/tracking.c).
+  %% @info server In broadcast mode the table is not used. The client names prefixes, and hears
+  %%   about every change to a key that starts with one of them, read or not.

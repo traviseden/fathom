@@ -1,0 +1,33 @@
+flowchart LR
+  request["Request<br/>key: client address"]
+  lookup[("Entry in the<br/>shared zone")]
+  drain["excess - rate * time + 1,<br/>but not below 0"]
+  over{"Above<br/>burst?"}
+  reject(["503"])
+  delay{"Above the<br/>delay setting?"}
+  wait["Set a timer until<br/>it has drained"]
+  go(["Continue"])
+
+  request --> lookup --> drain --> over
+  over -- yes --> reject
+  over -- no --> delay
+  delay -- yes --> wait --> go
+  delay -- no --> go
+
+  %% @title How limit_req slows requests down
+  %% @note Each key has one small record in shared memory: its excess and when it was
+  %%   last seen. All workers use the same one. When the zone is full, the least
+  %%   recently used go first. See
+  %%   [ngx_http_limit_req_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/modules/ngx_http_limit_req_module.c).
+  %% @dive lookup ../memory/shared.fathom.mmd
+  %% @info request The key is any text with variables. `$binary_remote_addr` limits each client
+  %%   address. Requests with an empty key are not limited.
+  %% @info drain A leaky bucket. Each request pours one in, and it drains at the configured rate.
+  %%   Nothing runs in the background: the draining is worked out from the time that has
+  %%   passed. Counts are kept in thousandths of a request. The first request for a key starts at 0.
+  %% @info over `burst` is 0 unless set, so a request that comes too early is refused. The
+  %%   status can be changed with `limit_req_status`.
+  %% @info delay 0 by default, so every request above the rate waits. `nodelay` lets the whole
+  %%   burst through at once.
+  %% @info wait The time is how long the part of the excess above `delay` takes to drain at the
+  %%   configured rate. The request waits on a timer, so it costs a connection but no worker time.

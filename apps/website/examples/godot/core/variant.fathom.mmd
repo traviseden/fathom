@@ -1,0 +1,32 @@
+flowchart LR
+  assign(["var b = a"])
+  small["Numbers, vectors,<br/>colours"]
+  big["Transform3D, AABB,<br/>Projection"]
+  text["String"]
+  coll["Array, Dictionary"]
+  packed["Packed arrays"]
+  object["Objects"]
+  copy(["Two separate values"])
+  cow(["Shared until one<br/>is changed"])
+  shared(["Both names mean<br/>the same data"])
+
+  assign --> small & big & text & coll & packed & object
+  small & big --> copy
+  text --> cow
+  coll & packed & object --> shared
+
+  %% @title Copied or shared?
+  %% @note Putting a `RefCounted` object in a `Variant` also adds one to its counter.
+  %% @dive object ./ids.fathom.mmd
+  %% @info assign A `Variant` holds a type and up to 16 bytes of data. What happens on assignment
+  %%   depends on what those bytes are. See
+  %%   [variant.h](https://github.com/godotengine/godot/blob/b729a56c89/core/variant/variant.h).
+  %% @info small The value fits inside the variant, so it is copied with it.
+  %% @info big Too large to fit. The variant points to a block of its own, and an assignment makes
+  %%   a second block.
+  %% @info cow Both point to one buffer with a counter. A write first looks at the counter. If
+  %%   someone else uses the buffer, the writer makes its own copy. To the script it looks like a
+  %%   copy. See [cowdata.h](https://github.com/godotengine/godot/blob/b729a56c89/core/templates/cowdata.h).
+  %% @info coll Adding to `b` also changes `a`. Use `duplicate()` for a separate copy.
+  %% @info packed Shared between variables in a script, like an `Array`. They hold plain values one
+  %%   after another and not variants, so they take less memory.

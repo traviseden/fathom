@@ -1,0 +1,30 @@
+flowchart LR
+  pull["pull(controller)<br/>in the source"]
+  enqueue["controller<br/>.enqueue(chunk)"]
+  waiting{"Is a read()<br/>waiting?"}
+  queue[("Queue")]
+  read(["reader.read()"])
+  result(["Its promise<br/>resolves"])
+  room{"Room below the<br/>highWaterMark?"}
+  stop["Wait for<br/>the next read()"]
+
+  pull --> enqueue --> waiting
+  waiting -- yes --> result
+  waiting -- no --> queue --> room
+  room -- yes --> pull
+  room -- no --> stop
+  read -- "takes a chunk" --> queue
+  queue -- "chunk" --> result
+  read -- "empty: waits" --> pull
+
+  %% @title Web streams
+  %% @info pull Called when there is room or somebody is waiting. Taking a chunk out of the queue makes
+  %%   room. If it returns a promise, it is not called again until that promise is settled.
+  %% @info queue Holds one chunk by default, because the `highWaterMark` counts chunks and is 1. In
+  %%   `stream.Readable` it counts bytes. See
+  %%   [readablestream.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/webstreams/readablestream.js).
+  %% @info read Always gives a promise. There are no `data` events and no flowing mode, and a stream has
+  %%   one reader at a time. `for await` works on both kinds of stream.
+  %% @info result These streams follow the web standard, so the same code runs in a browser.
+  %%   `Readable.toWeb()` and `Readable.fromWeb()` convert between the two kinds, with the code in
+  %%   [adapters.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/webstreams/adapters.js).

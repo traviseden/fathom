@@ -1,0 +1,39 @@
+flowchart LR
+  key(["Deployment key"])
+  claim["Find its ReplicaSets<br/>adopt or release"]
+  deleted{"Being deleted?"}
+  scale{"Paused, or only<br/>scaled?"}
+  strategy{"Strategy"}
+  recreate["Recreate<br/>old pods go first"]
+  rolling["Rolling update<br/>one step"]
+  sync["Resize the<br/>ReplicaSets"]
+  status["Update status<br/>and conditions"]
+
+  key --> claim --> deleted
+  deleted -- "yes" --> status
+  deleted -- "no" --> scale
+  scale -- "yes" --> sync --> status
+  scale -- "no" --> strategy
+  strategy --> recreate --> status
+  strategy --> rolling --> status
+
+  %% @title Deployment controller
+  %% @note A Deployment does not create Pods itself. It manages ReplicaSets, and they
+  %%   create the Pods.
+  %%   .
+  %%   Changes to its ReplicaSets lead back to the Deployment's key. That is what
+  %%   drives a rollout forward: each new ready Pod updates a ReplicaSet's
+  %%   status, which queues the Deployment again.
+  %% @dive key ./workqueue.fathom.mmd
+  %% @dive rolling ./rollout.fathom.mmd
+  %% @info claim ReplicaSets that match the selector and have no owner are adopted. Owned ones that
+  %%   no longer match are released.
+  %% @info sync A scale during a rollout is shared between the old and new ReplicaSets in
+  %%   proportion to their size.
+  %% @info recreate Waits until no old Pods are running before it creates new ones. Use it when two
+  %%   versions must not run together.
+  %% @info status Sets `Progressing` to false after 600 seconds without progress, by default. That
+  %%   only reports the problem. Nothing is rolled back.
+  %%   .
+  %%   See `syncDeployment()` in
+  %%   [deployment_controller.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/deployment/deployment_controller.go).

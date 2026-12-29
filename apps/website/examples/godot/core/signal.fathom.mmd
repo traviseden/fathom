@@ -1,0 +1,39 @@
+sequenceDiagram
+  participant Button as Emitter
+  participant Slots as Connected callables
+  participant Queue as Message queue
+  participant Main as Main loop
+
+  Button->>Button: emit_signal("pressed")
+  Note over Button: Copy the list of connections
+  Button->>Button: Disconnect the one-shot ones
+  loop each connection, in order
+    alt normal connection
+      Button->>Slots: call now
+      Slots-->>Button: return
+    else CONNECT_DEFERRED
+      Button->>Queue: push the call
+    end
+  end
+  Note over Button: emit_signal() returns
+  Main->>Queue: flush
+  Queue->>Slots: call the waiting ones
+  Slots->>Queue: call_deferred() adds more
+  Note over Queue: These run in the same flush
+
+  %% @title A signal is emitted
+  %% @note The queue of deferred calls is emptied at several points in the frame,
+  %%   including after the nodes' physics work.
+  %% @info Button A signal is a list of callables on the emitting object. Emitting is an ordinary
+  %%   function call that returns when all the direct receivers are done. Only
+  %%   deferred receivers are called later.
+  %%   .
+  %%   The list is copied first, so a receiver can connect or disconnect while it runs. See
+  %%   `emit_signalp()` in [object.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/object/object.cpp).
+  %% @info Slots Each is an object id and a method, or a lambda. If the object has been freed the
+  %%   connection is skipped.
+  %% @info Queue Shared with `call_deferred()` and `set_deferred()`. Use it when something can't
+  %%   be done right now, such as changing the tree while the tree is being walked. See
+  %%   [message_queue.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/object/message_queue.cpp).
+  %% @info Main Empties the queue several times per frame: after the physics nodes ran, after
+  %%   the physics step, and after `_process()`.

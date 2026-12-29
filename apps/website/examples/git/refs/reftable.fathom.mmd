@@ -1,0 +1,30 @@
+flowchart LR
+  update(["Update refs"])
+  lock["Lock<br/>tables.list"]
+  table["Write a new table<br/>with refs and reflogs"]
+  list["Rename the new<br/>list into place"]
+  ratio{"Is each table twice<br/>the next one's size?"}
+  compact["Merge the tables<br/>that break the rule"]
+  done(["Done"])
+  read(["Read a ref"])
+  merged["Search the tables,<br/>newest value wins"]
+
+  update --> lock --> table --> list --> ratio
+  ratio -- yes --> done
+  ratio -- no --> compact --> done
+  read --> merged
+  list -. "names the tables" .-> merged
+
+  %% @title Reftable backend
+  %% @info lock Different refs cannot be updated at the same time, unlike with the files
+  %%   backend. Git waits 100 milliseconds for the lock by default.
+  %% @info table Existing tables are never edited. A table is sorted and split into
+  %%   blocks, so one ref can be found without reading it all. The format is in
+  %%   [reftable.adoc](https://github.com/git/git/blob/b8df996a24/Documentation/technical/reftable.adoc).
+  %% @info list `tables.list` names the tables that count. Replacing it publishes every ref and
+  %%   reflog change of the transaction at once. A linked worktree has a second list for its private
+  %%   refs, and that one is replaced separately.
+  %% @info compact Small new tables are merged often and large old ones rarely. The number
+  %%   of tables to search stays small, and an update does not rewrite everything. See
+  %%   `suggest_compaction_segment()` in
+  %%   [stack.c](https://github.com/git/git/blob/b8df996a24/reftable/stack.c).

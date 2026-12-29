@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant Game as Game script
+  participant Loader as ResourceLoader
+  participant Worker as Worker thread
+
+  Game->>Loader: load_threaded_request("level.tscn")
+  Loader->>Worker: add a load task
+  Loader-->>Game: OK, at once
+  Worker->>Worker: read the scene file
+  loop each file it refers to
+    Worker->>Worker: load it, or join a running load
+  end
+  loop every frame
+    Game->>Loader: load_threaded_get_status()
+    Loader-->>Game: in progress, 60 percent
+  end
+  Worker->>Loader: put it in the cache, mark as loaded
+  Game->>Loader: load_threaded_get()
+  Loader-->>Game: the PackedScene
+
+  %% @title Loading in the background
+  %% @note By default one worker does the file and everything it needs. With
+  %%   `use_sub_threads` the files are spread over several workers.
+  %% @dive Worker ../core/workers.fathom.mmd
+  %% @info Game Goes on drawing a loading screen. `load()` would stop the game until everything is
+  %%   read.
+  %% @info Loader Keeps one task for each path. If two scenes need the same texture, the second waits
+  %%   for the first load. See
+  %%   [resource_loader.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/io/resource_loader.cpp).
+  %%   .
+  %%   `load_threaded_get()` waits if the load is not finished, so ask for the status first.

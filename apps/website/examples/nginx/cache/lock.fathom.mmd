@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant A as Request A
+  participant I as Shared index
+  participant B as Request B
+  participant U as Upstream server
+
+  A->>I: look up the key
+  I-->>A: not there, you fetch it
+  A->>U: request
+  B->>I: look up the same key
+  I-->>B: being fetched, wait
+  loop every 500 ms
+    B->>I: finished yet?
+  end
+  U-->>A: response
+  A->>I: file is in place, unlock
+  B->>I: finished yet?
+  I-->>B: yes, open the file
+  Note over B: sent as a HIT
+
+  %% @title One request fills the cache
+  %% @note If A fails, the next request to check takes over as the one that fetches.
+  %%   The same happens if A takes longer than `proxy_cache_lock_age`, also 5
+  %%   seconds. See `ngx_http_file_cache_lock()` in
+  %%   [ngx_http_file_cache.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_file_cache.c).
+  %% @dive I ./layout.fathom.mmd
+  %% @dive U ../upstream
+  %% @info A With `proxy_cache_lock on`, a popular page that is missing does not send every
+  %%   client's request to the upstream server at once. It is off by default.
+  %% @info B Waits on a timer without holding up the worker. After `proxy_cache_lock_timeout`, 5
+  %%   seconds, it goes to the upstream server itself, and its response is not stored.

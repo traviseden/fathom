@@ -1,0 +1,41 @@
+flowchart LR
+  sources["Pod sources<br/>API server, files"]
+  loop["Sync loop<br/>one goroutine"]
+  workers["Pod workers<br/>one per pod"]
+  runtime["Container runtime<br/>over CRI"]
+  pleg["PLEG<br/>notices container changes"]
+  probes["Probes"]
+  volumes["Volume manager"]
+  eviction["Eviction manager"]
+  status["Status manager"]
+  api["API server"]
+  server["Kubelet server<br/>exec, logs"]
+
+  sources -- "add, update, delete" --> loop
+  loop --> workers
+  workers --> volumes
+  workers -- "start and stop" --> runtime
+  runtime --> pleg
+  pleg -- "events" --> loop
+  probes -- "results" --> loop
+  eviction -- "kill a pod" --> workers
+  workers --> status --> api
+  server --> runtime
+
+  %% @title Kubelet
+  %% @dive workers ./worker.fathom.mmd
+  %% @dive runtime ./syncpod.fathom.mmd
+  %% @dive server ./exec.fathom.mmd
+  %% @dive pleg ./pleg.fathom.mmd
+  %% @dive probes ./probes.fathom.mmd
+  %% @dive volumes ./volumes.fathom.mmd
+  %% @dive eviction ./eviction.fathom.mmd
+  %% @info sources The API server is asked only for Pods whose `spec.nodeName` is this node. Pods from
+  %%   a directory of files are called static Pods. They need no API server, and that is how
+  %%   the control plane itself can be started.
+  %% @info loop Waits on several channels and hands each event to the right Pod's worker. Slow work,
+  %%   such as starting containers, is left to the workers. See `syncLoopIteration()` in
+  %%   [kubelet.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/kubelet.go).
+  %% @info status Keeps the latest status of each Pod and patches the API server when it changed. When
+  %%   a deleted Pod has stopped completely, this is also what removes the object. See
+  %%   [status_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/status/status_manager.go).

@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant js as Your code
+  participant server as net.Server
+  participant wrap as TCPWrap<br/>C++
+  participant kernel as Kernel
+
+  js->>server: listen(3000)
+  server->>wrap: bind to port 3000
+  server->>wrap: listen(511)
+  wrap->>kernel: listen
+  server-->>js: 'listening', on the next tick
+  Note over kernel: completes TCP handshakes by itself
+  kernel->>wrap: poll: a connection is waiting
+  wrap->>kernel: accept()
+  wrap->>server: onconnection(handle)
+  alt maxConnections reached
+    server->>wrap: emit 'drop', close the handle
+  else
+    server->>server: new Socket({ handle })
+    server->>js: 'connection' event
+  end
+
+  %% @title Listening and accepting
+  %% @note Finished connections wait in the kernel until the event loop accepts them.
+  %%   The 511 is how many may wait, unless the system has a lower limit. If the
+  %%   event loop is busy for long, this queue fills up and new clients are not
+  %%   answered.
+  %% @dive js ../http
+  %% @dive kernel ../loop/poll.fathom.mmd
+  %% @info server Without a host, it first tries the IPv6 address `::`, which usually accepts IPv4 as well, and falls back to `0.0.0.0`.
+  %%   .
+  %%   In a cluster worker, `listen()` asks the primary process for the port instead. See `setupListenHandle()` and `onconnection()` in
+  %%   [net.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/net.js).

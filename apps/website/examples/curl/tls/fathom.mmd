@@ -1,0 +1,37 @@
+sequenceDiagram
+  participant ssl as SSL filter
+  participant cache as Session cache
+  participant lib as TLS library
+  participant server as Server
+
+  ssl->>lib: step 1, set versions, ciphers, ALPN
+  ssl->>cache: a session for this server?
+  cache-->>ssl: a ticket, if there is one
+  ssl->>lib: step 2, handshake
+  lib->>server: ClientHello
+  ssl->>lib: load the CA certificates
+  server-->>lib: ServerHello, certificate, finished
+  lib->>lib: check the certificate chain
+  lib->>server: finished
+  ssl->>ssl: step 3, check host name and pinned key
+  server-->>lib: new session tickets
+  lib-->>cache: keep them for next time
+
+  %% @title A TLS handshake
+  %% @note These are the steps with OpenSSL and TLS 1.3. The TLS filter is entered
+  %%   again each time the socket is ready, and continues with the step it was
+  %%   in. See
+  %%   [vtls.c](https://github.com/curl/curl/blob/460c958455/lib/vtls/vtls.c) and
+  %%   [openssl.c](https://github.com/curl/curl/blob/460c958455/lib/vtls/openssl.c).
+  %%   .
+  %%   OpenSSL reads and writes through functions that curl gives it, which pass
+  %%   the bytes to the next filter. It never sees a socket. This is how TLS can
+  %%   run inside a proxy tunnel.
+  %%   .
+  %%   The CA certificates are loaded after the first message is sent. Parsing
+  %%   them takes time, and this way it overlaps with waiting for the server.
+  %% @dive ssl ./verify.fathom.mmd
+  %% @dive cache ./sessions.fathom.mmd
+  %% @dive lib ./backends.fathom.mmd
+  %% @info server The ALPN list in the ClientHello names the HTTP versions curl can
+  %%   use. The server's choice decides if an HTTP/2 filter is added on top.

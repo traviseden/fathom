@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant tools as DevTools
+  participant io as Inspector thread
+  participant main as Main thread
+  participant v8 as V8 debugger
+
+  tools->>io: WebSocket: set a breakpoint
+  io->>main: put it in a queue, interrupt
+  main->>v8: dispatch
+  Note over main,v8: your code reaches the breakpoint
+  v8->>main: runMessageLoopOnPause()
+  main->>io: paused, with the call stack
+  io->>tools: show it
+  Note over main: waits here, only for the debugger
+  tools->>io: evaluate x
+  io->>main: wakes it up
+  main->>v8: run it in this frame
+  tools->>io: resume
+  io->>main: leave the inner loop
+
+  %% @title Debugging with --inspect
+  %% @info io Has its own event loop and server, on port 9229 by default. The main thread cannot do this, because it stands still at a breakpoint. See
+  %%   [inspector_io.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/inspector_io.cc).
+  %% @info main An interrupt gets through even while JavaScript is busy, so you can also pause an endless loop.
+  %%   .
+  %%   While paused, no timers or I/O run. The inner loop is in
+  %%   [inspector_agent.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/inspector_agent.cc).
+  %% @info tools On Linux and macOS, sending `SIGUSR1` to a running process starts the inspector without a restart. Anyone who can reach the port can run code in the process, so keep it on
+  %%   `127.0.0.1`.

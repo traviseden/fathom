@@ -1,0 +1,41 @@
+flowchart LR
+  dead{"Reused connection<br/>gave no answer?"}
+  target{"Is there a<br/>next URL?"}
+  limit{"Under 30<br/>redirects?"}
+  method["Change POST<br/>to GET?"]
+  creds["Same server?<br/>Keep the login"]
+  again(["SETUP state<br/>next request"])
+  toomany(["Error"])
+  done(["DONE state"])
+
+  dead -- "yes, retry" --> again
+  dead -- no --> target
+  target -- no --> done
+  target -- "Location,<br/>401 or 407" --> limit
+  limit -- no --> toomany
+  limit -- yes --> method --> creds --> again
+
+  %% @title What comes after a response
+  %% @note `FOLLOW` prepares the next request after a redirect or a login. `RETRY` is
+  %%   mostly for a reused connection that the server had closed before the
+  %%   request reached it. The request is sent again on another connection. Both
+  %%   can also end the transfer, for example when a redirect is not to be
+  %%   followed.
+  %%   .
+  %%   The body of a redirect response is read and ignored, so the connection can
+  %%   be used for the next request.
+  %% @dive again ../transfer/states.fathom.mmd
+  %% @info dead The server may have closed an idle connection at the same moment the
+  %%   request was sent. If not one byte came back, the same request is sent on a
+  %%   new connection, up to five times.
+  %%   .
+  %%   See `Curl_should_retry_request()` in [transfer.c](https://github.com/curl/curl/blob/460c958455/lib/transfer.c).
+  %% @info target Set while the headers were read. `Location` only counts with
+  %%   `CURLOPT_FOLLOWLOCATION`, which is `--location` for the command.
+  %% @info limit This is the default in libcurl. The command allows 50, which
+  %%   `--max-redirs` changes. A new request for a login counts as well.
+  %% @info method After 301, 302 and 303 a POST becomes a GET. This is what browsers do.
+  %%   `CURLOPT_POSTREDIR` keeps the POST. After 303 a PUT becomes a GET too. After 307 and 308 the method and the
+  %%   body stay the same.
+  %% @info creds Another host, port or scheme does not get the user name and password,
+  %%   unless `CURLOPT_UNRESTRICTED_AUTH` is set.

@@ -1,0 +1,29 @@
+flowchart LR
+  a["Response on<br/>stream 1"]
+  b["Response on<br/>stream 3"]
+  split["Cut into<br/>DATA frames"]
+  stream{"Room in the<br/>stream window?"}
+  conn{"Room in the<br/>connection window?"}
+  wait["Wait for<br/>WINDOW_UPDATE"]
+  queue["One queue<br/>of frames"]
+  socket(["Socket"])
+
+  a & b --> stream
+  stream -- yes --> conn
+  stream -- no --> wait
+  conn -- no --> wait
+  conn -- yes --> split --> queue --> socket
+  wait -- "client has room" --> stream
+
+  %% @title Sharing one connection between streams
+  %% @dive socket ../filters/write.fathom.mmd
+  %% @info stream The client says how many bytes it will accept. The window shrinks with every
+  %%   frame sent, and `WINDOW_UPDATE` makes it larger. Both windows start at 65535 bytes.
+  %% @info split A frame holds at most `http2_chunk_size`, 8 KB by default. Small frames let
+  %%   several responses take turns.
+  %% @info queue Frames from all streams are sent together in one `send_chain()` call. Control frames such as
+  %%   `SETTINGS` go through the same queue. Where a frame is inserted depends on the priority of
+  %%   its stream. See
+  %%   [ngx_http_v2_filter_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/v2/ngx_http_v2_filter_module.c).
+  %% @info wait Streams that wait for the connection window are kept in a list, also in priority
+  %%   order.

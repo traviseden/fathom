@@ -1,0 +1,29 @@
+flowchart LR
+  alloc["Buffer.alloc(n)"]
+  unsafe["Buffer.allocUnsafe(n)"]
+  from["Buffer.from(string)"]
+  small{"Under<br/>32 KiB?"}
+  pool[("Shared pool<br/>one 64 KiB<br/>ArrayBuffer")]
+  own[("Its own<br/>ArrayBuffer")]
+  zero["Filled with zeros"]
+  object["Buffer object<br/>a Uint8Array view"]
+
+  alloc --> zero --> own
+  unsafe --> small
+  from --> small
+  small -- yes --> pool
+  small -- no --> own
+  pool --> object
+  own --> object
+
+  %% @title Where a Buffer lives
+  %% @info alloc The safe choice. It never uses the pool.
+  %% @info unsafe Skips the zeros, so the buffer can contain whatever was in that memory before, such as part of an earlier message.
+  %%   Only use it when you are about to overwrite all of it.
+  %% @info pool Handed out in slices from front to back, and replaced by a new one when the rest is too small. Creating a slice is much cheaper than asking for memory
+  %%   each time.
+  %%   .
+  %%   A slice keeps the whole pool alive. If you hold on to a few small buffers for a long time, copy them with `Buffer.allocUnsafeSlow()`. The code is in
+  %%   [buffer.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/buffer.js).
+  %% @info object `buffer.buffer` is the ArrayBuffer below, and for a pooled buffer it holds other data as well. Use `byteOffset` and `length` with it.
+  %% @info own The bytes are outside the V8 heap, except for very small buffers of up to 64 bytes from `Buffer.alloc()`. `process.memoryUsage()` counts them under `arrayBuffers`.

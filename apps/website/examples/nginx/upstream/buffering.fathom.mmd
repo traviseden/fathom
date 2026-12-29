@@ -1,0 +1,36 @@
+flowchart LR
+  readable(["Upstream has<br/>more bytes"])
+  free{"A free<br/>buffer?"}
+  limit{"Fewer than 8<br/>so far?"}
+  ready{"Can the client<br/>take some now?"}
+  file{"Room in the<br/>temporary file?"}
+  read["Read into it"]
+  write["Send to the<br/>client first"]
+  spill["Move buffers<br/>to the file"]
+  stop["Stop reading"]
+
+  readable --> free
+  free -- yes --> read
+  free -- no --> limit
+  limit -- "yes, add one" --> read
+  limit -- no --> ready
+  ready -- yes --> write
+  ready -- no --> file
+  file -- yes --> spill
+  file -- no --> stop
+  spill -- "frees them" --> free
+
+  %% @title Buffering a response
+  %% @note When nginx stops reading, bytes pile up in the kernel's socket buffers,
+  %%   and TCP slows the upstream server down. Reading goes on when the client
+  %%   has taken something.
+  %% @dive write ../filters
+  %% @dive stop ../event
+  %% @info readable The aim is to take the response as fast as the upstream server can give it, so
+  %%   that a slow client does not keep that server busy. See
+  %%   [ngx_event_pipe.c](https://github.com/nginx/nginx/blob/410864a114/src/event/ngx_event_pipe.c).
+  %% @info limit `proxy_buffers`, by default 8 of one memory page each.
+  %% @info ready This choice is skipped when the response is being cached, since every byte has to
+  %%   reach the file.
+  %% @info file `proxy_max_temp_file_size`, 1 GB by default. It does not apply to a response that is
+  %%   being cached.

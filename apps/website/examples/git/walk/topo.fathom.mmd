@@ -1,0 +1,28 @@
+flowchart LR
+  tips(["Starting commits"])
+  explore["Explore ahead:<br/>mark excluded commits"]
+  count["Count the children<br/>of each commit"]
+  ready["Ready: commits with<br/>no child left to show"]
+  show(["Show one"])
+  parents["Take one off the<br/>count of each parent"]
+  deeper{"Parents older than<br/>counted so far?"}
+  more["Explore and count<br/>down to them"]
+
+  tips --> explore --> count --> ready
+  ready --> show --> deeper
+  deeper -- yes --> more --> parents
+  deeper -- no --> parents
+  parents --> ready
+
+  %% @title Parents after all their children
+  %% @note A commit can only have children with higher numbers, so once everything
+  %%   down to its number has been counted, its own count is final.
+  %%   .
+  %%   Without a commit-graph there are no such numbers. Git then walks the whole
+  %%   range before it shows the first commit. See `expand_topo_walk()` in
+  %%   [revision.c](https://github.com/git/git/blob/b8df996a24/revision.c).
+  %% @dive deeper ./graph.fathom.mmd
+  %% @info tips `git log --graph` and `--topo-order` need this order. Dates cannot give it, because a
+  %%   commit can carry an earlier date than its parent.
+  %% @info explore Stays ahead of the counting, so that a commit is known to be excluded
+  %%   before it is counted.

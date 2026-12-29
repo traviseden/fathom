@@ -1,0 +1,31 @@
+flowchart LR
+  set(["set_cell()"])
+  cell["Cell table<br/>position to tile"]
+  dirty["List of changed cells"]
+  update["One update, deferred"]
+  tileset[("TileSet<br/>picture, shapes, regions")]
+  draw["Canvas items<br/>for 16x16 cells"]
+  body["Physics bodies<br/>for 16x16 cells"]
+  nav["Navigation regions"]
+  scenes["Child scenes"]
+
+  set --> cell --> dirty --> update
+  tileset --> update
+  update --> draw & body & nav & scenes
+
+  %% @title A layer of tiles
+  %% @note Tiles are drawn in squares of 16x16 cells. The square is a compromise. One
+  %%   item per tile would be slow to draw, and one item for the whole layer
+  %%   would be slow to change. The size is `rendering_quadrant_size`.
+  %%   .
+  %%   Neighbouring tiles in a square have their shapes merged, so a straight
+  %%   floor is one shape and not a row of boxes. The size is
+  %%   `physics_quadrant_size`.
+  %% @dive draw ../render/canvas.fathom.mmd
+  %% @dive body ../physics
+  %% @dive nav ../navigation
+  %% @dive scenes ../resources/instantiate.fathom.mmd
+  %% @info cell A tile is not a node. A layer with thousands of tiles is one node with one table. See
+  %%   [tile_map_layer.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/tilemap/tile_map_layer.cpp).
+  %% @info update Changing many cells in one function gives one update. Only the squares that contain
+  %%   a changed cell are made again.

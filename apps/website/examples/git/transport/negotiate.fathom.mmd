@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant client as Client
+  participant server as Server
+
+  Note over client: refs are at C5, wants S9
+  client->>server: want S9, have C5, C4, C3...
+  Note over server: knows C3 and older
+  server-->>client: ACK C3
+  alt what it knows is enough
+    server-->>client: ready, then the pack
+  else more could help
+    client->>server: want S9, have C3, and more
+    server-->>client: ACK, or NAK
+  else nothing left to offer, or enough tried
+    client->>server: want S9, have C3, done
+    server-->>client: the pack
+  end
+
+  %% @title Deciding what to send
+  %% @note The server says `ready` when every wanted commit leads back to one that
+  %%   both sides have. The pack then holds what the wants can reach and the
+  %%   haves cannot.
+  %%   .
+  %%   The server keeps no memory between requests, so the client repeats the
+  %%   wants and the common commits every time.
+  %% @dive server ../pack/delta.fathom.mmd
+  %% @info client Neither side knows the other's history. The client offers its commits, newest
+  %%   first, and does not offer ancestors of one the server has acknowledged,
+  %%   since having a commit means having all that it leads to.
+  %%   .
+  %%   The first request offers 16 commits, and the number doubles each time, up to 16384. After that it grows by a tenth. Once the server has
+  %%   acknowledged a commit, the first request that offers 256 or more is the last one. See
+  %%   [fetch-pack.c](https://github.com/git/git/blob/b8df996a24/fetch-pack.c).
+  %%   .
+  %%   With `fetch.negotiationAlgorithm=skipping` it leaves growing gaps between the commits
+  %%   it offers. It finishes sooner but may receive more than it needs.

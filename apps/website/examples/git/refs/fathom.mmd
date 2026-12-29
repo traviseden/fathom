@@ -1,0 +1,42 @@
+flowchart TD
+  callers(["Commands"])
+  api["refs.c"]
+  tx["Transaction"]
+  files["files backend<br/>the default"]
+  reftable["reftable backend"]
+  loose[("refs/heads/main<br/>one file per ref")]
+  packed[("packed-refs<br/>one sorted file")]
+  logs[("logs/<br/>one reflog per ref")]
+  tables[("reftable/<br/>a stack of tables")]
+
+  callers -- "read" --> api
+  callers -- "update" --> tx --> api
+  api --> files
+  api --> reftable
+  files -- "first" --> loose
+  files -- "if no loose file" --> packed
+  files --> logs
+  reftable -- "refs and reflogs" --> tables
+
+  %% @title Refs
+  %% @note A ref is a name for an object.
+  %%   .
+  %%   `HEAD` normally names a branch, so a commit changes the branch and `HEAD`
+  %%   does not.
+  %% @dive callers ./names.fathom.mmd
+  %% @dive tx ./transaction.fathom.mmd
+  %% @dive files ./files.fathom.mmd
+  %% @dive reftable ./reftable.fathom.mmd
+  %% @info api A ref holds an object id, or the name of another ref. `HEAD` is usually the
+  %%   second kind.
+  %%   .
+  %%   A repository uses one backend, chosen when it is created. `git refs migrate` can change it later. Each is a struct of
+  %%   functions named `ref_storage_be`, declared in
+  %%   [refs-internal.h](https://github.com/git/git/blob/b8df996a24/refs/refs-internal.h).
+  %% @info loose A small text file with the id. Creating a branch writes only this file and its reflog.
+  %% @info packed One line for each ref. Thousands of small files are slow to list, so
+  %%   maintenance moves refs in here. A loose file wins if both
+  %%   exist, so an update does not have to rewrite this file.
+  %% @info logs One line for each change: old id, new id, who, when and why. `HEAD@{1}` is looked up
+  %%   here. By default a reflog is kept for `HEAD`, branches, remote-tracking branches and notes,
+  %%   and bare repositories keep none.

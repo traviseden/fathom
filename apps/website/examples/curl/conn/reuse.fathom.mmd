@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph where["Does it lead to the same place?"]
+    direction LR
+    pool[("Connections to<br/>this destination")] --> dest["Same host, port<br/>and local address"] --> ready["Connected"] --> free["Idle, or can<br/>multiplex"]
+  end
+  subgraph how["Is it set up the same way?"]
+    direction LR
+    proxy["Same TLS use<br/>and proxy"] --> tls["Same TLS<br/>options"] --> creds["Same login, if the<br/>protocol ties it"] --> http["HTTP version<br/>is allowed"]
+  end
+  subgraph now["Can it be used now?"]
+    direction LR
+    streams["Room for one<br/>more stream"] --> age["Not too<br/>old"] --> alive{"Still<br/>healthy?"}
+    alive -- yes --> reuse(["Reuse it"])
+    alive -- no --> drop["Close it,<br/>try the next"]
+  end
+  where --> how --> now
+
+  %% @title When a connection is reused
+  %% @note Two transfers to the same host do not share a connection if one checks
+  %%   certificates and the other does not, or if they use different client
+  %%   certificates.
+  %% @dive tls ../tls
+  %% @info pool Every candidate goes through these tests in this order. The first one
+  %%   that fails rules it out, and the next is tried.
+  %%   .
+  %%   See `url_match_conn()` in [url.c](https://github.com/curl/curl/blob/460c958455/lib/url.c).
+  %% @info free A connection with HTTP/1.1 carries one transfer at a time. With HTTP/2
+  %%   or HTTP/3 it can take more while it is busy.
+  %% @info creds An FTP login belongs to the connection. A plain HTTP password is sent
+  %%   with each request, so it does not matter there. Negotiate authentication
+  %%   is checked separately, because it does tie a login to the connection.
+  %% @info streams The server says how many streams it allows. The application can set
+  %%   a lower limit, which is 100 by default.
+  %% @info alive Servers close idle connections without asking. An idle connection is
+  %%   checked first. If it is closed, or if it holds data nobody asked for, it is not used. HTTP/2 may
+  %%   send such data, so there curl reads it first.
+  %% @info age By default at most 24 hours since it was opened, and for an idle one at most 118 seconds
+  %%   since it was last used.

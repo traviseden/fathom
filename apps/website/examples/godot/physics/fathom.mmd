@@ -1,0 +1,34 @@
+flowchart LR
+  body["RigidBody3D<br/>CollisionShape3D"]
+  server["PhysicsServer3D<br/>the interface"]
+  manager["Engine chosen in the<br/>project settings"]
+  godot["Godot Physics"]
+  jolt["Jolt Physics"]
+  other["An extension"]
+  step["Step at a fixed rate"]
+  state["Bodies that moved,<br/>areas that changed"]
+  char["CharacterBody3D<br/>move_and_slide()"]
+
+  body -- "shapes, forces" --> server --> manager
+  manager --> godot & jolt & other --> step --> state
+  state -- "at the next tick" --> body
+  char -- "test a motion" --> server
+
+  %% @title Physics
+  %% @note Each server is an interface with several implementations. The project
+  %%   settings choose one.
+  %%   .
+  %%   The nodes have their turn before the step, so forces applied in
+  %%   `_physics_process()` count in it.
+  %% @dive godot ./step.fathom.mmd
+  %% @dive jolt ./jolt.fathom.mmd
+  %% @dive state ./area.fathom.mmd
+  %% @dive char ./slide.fathom.mmd
+  %% @dive step ../loop/timer.fathom.mmd
+  %% @dive server ../servers
+  %% @info body The node and the body in the server are two things. The server simulates the body,
+  %%   and the node copies its position. Setting the position of a rigid body by hand works
+  %%   against that.
+  %% @info manager `physics/3d/physics_engine`. The value `DEFAULT` means Godot Physics. The
+  %%   editor sets new projects to Jolt. 2D has its own
+  %%   server and its own setting.

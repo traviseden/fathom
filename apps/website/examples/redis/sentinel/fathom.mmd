@@ -1,0 +1,30 @@
+flowchart LR
+  client(["Client"])
+  subgraph sentinels ["Sentinels"]
+    direction TB
+    s1["Sentinel 1"]
+    s2["Sentinel 2"]
+    s3["Sentinel 3"]
+  end
+  master["Master"]
+  r1["Replica 1"]
+  r2["Replica 2"]
+  fail["Failover, if the<br/>master is down"]
+
+  client -- "where is mymaster?" --> s1
+  client -- "commands" --> master
+  s1 & s2 & s3 -- "PING" --> master
+  master --> r1 & r2
+  sentinels -- "vote" --> fail -- "promotes" --> r1
+
+  %% @title Sentinel
+  %% @dive fail ./failover.fathom.mmd
+  %% @dive s3 ./hello.fathom.mmd
+  %% @dive r1 ../replication
+  %% @info client Sentinel is not a proxy. The client asks it for the current address with
+  %%   `SENTINEL GET-MASTER-ADDR-BY-NAME`, then connects to Redis itself.
+  %% @info s1 The same program as the server, started in another mode. It holds no data and is
+  %%   an alternative to Cluster for setups with a single master. See
+  %%   [sentinel.c](https://github.com/redis/redis/blob/3e14ddad96/src/sentinel.c).
+  %% @info master Only the master has to be configured, since `INFO` lists its replicas. Sentinels
+  %%   watch the replicas as well, which this drawing leaves out.

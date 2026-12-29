@@ -1,0 +1,38 @@
+sequenceDiagram
+  participant socket as Socket<br/>usually TLS
+  participant session as Http2Session<br/>C++, nghttp2
+  participant stream as Http2Stream<br/>JavaScript
+  participant js as Your handler
+
+  socket->>session: bytes, with frames of many streams
+  session->>stream: stream 1: headers
+  session->>stream: stream 3: headers
+  session->>js: 'stream' event for 1, then for 3
+  js->>stream: 3 is ready first: respond(), end()
+  session->>socket: frames of stream 3
+  js->>stream: 1: respond(), write(chunk)
+  session->>socket: frames of stream 1
+  socket->>session: stream 5: body data
+  session->>stream: chunk
+  Note over session,stream: paused: no more credit for stream 5
+  Note over socket,session: the other streams go on
+
+  %% @title One connection, many streams
+  %% @note Each request and its response share one duplex stream. Unlike in HTTP/1.1,
+  %%   responses can be sent in any order. The code is in
+  %%   [http2/core.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/http2/core.js).
+  %%   .
+  %%   A secure server chooses the protocol during the TLS handshake. With
+  %%   `allowHTTP1: true`, a client that does not speak HTTP/2 is passed to the
+  %%   ordinary HTTP code.
+  %% @dive socket ../net/tls.fathom.mmd
+  %% @dive stream ../streams
+  %% @info session Takes the bytes from the socket in C++, as the HTTP/1 parser does. nghttp2 splits
+  %%   them into frames and unpacks the headers. Outgoing frames are collected
+  %%   and usually written together on the next immediate. See
+  %%   [node_http2.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_http2.cc).
+  %%   .
+  %%   Each stream may only send as much as the receiver has given it credit for, so one slow reader
+  %%   does not block the rest. If unread data for all streams together passes
+  %%   `maxSessionMemory`, 10 MB by default, Node stops reading the socket.
+  %% @info js If you listen for `request` instead, you get `req` and `res` objects much like those of `http`.

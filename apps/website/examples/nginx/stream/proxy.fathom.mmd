@@ -1,0 +1,30 @@
+flowchart LR
+  client["Client<br/>connection"]
+  up["Buffer<br/>16 KB"]
+  down["Buffer<br/>16 KB"]
+  upstream["Upstream<br/>connection"]
+  balance["Balancer"]
+  pause["Stop reading that<br/>side until it drains"]
+  done(["End the<br/>session"])
+
+  client -- read --> up -- write --> upstream
+  upstream -- read --> down -- write --> client
+  balance -- chose --> upstream
+  up & down -- "when full" --> pause
+  upstream -- "a side closes" --> done
+
+  %% @title Copying bytes both ways
+  %% @note The balancing methods are mostly the same as for HTTP, in modules of their
+  %%   own. `ip_hash` and `sticky` are missing. If connecting fails, the next
+  %%   server is tried.
+  %% @dive balance ../upstream/balance.fathom.mmd
+  %% @info up One buffer for each direction, for the life of the connection. The size is
+  %%   `proxy_buffer_size`. See
+  %%   [ngx_stream_proxy_module.c](https://github.com/nginx/nginx/blob/410864a114/src/stream/ngx_stream_proxy_module.c).
+  %% @info pause A slow receiver slows the sender down, since TCP stops accepting its data. Nothing is
+  %%   written to disk.
+  %% @info done When one side closes, what it sent is delivered first. With `proxy_half_close` on, the
+  %%   other side may go on sending.
+  %%   .
+  %%   `proxy_timeout`, 10 minutes by default, ends a connection on which neither side
+  %%   sends anything.

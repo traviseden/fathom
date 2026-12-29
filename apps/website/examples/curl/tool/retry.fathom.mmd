@@ -1,0 +1,33 @@
+flowchart LR
+  result(["Transfer finished"])
+  why{"Worth<br/>retrying?"}
+  code["Timeout, or name<br/>not resolved"]
+  status["HTTP 408, 429,<br/>500, 502, 503,<br/>504, 522, 524"]
+  ftp["FTP reply 4xx"]
+  opt["Any other error if<br/>--retry-all-errors"]
+  delay["Pick a delay<br/>1 s, then double"]
+  cut["Drop what was<br/>written to the file"]
+  again(["Run it again"])
+  finish(["Report the result"])
+
+  result --> why
+  why --> code & status & ftp & opt
+  code --> delay
+  status --> delay
+  ftp --> delay
+  opt --> delay
+  delay --> cut --> again
+  why -- no --> finish
+
+  %% @title How --retry decides
+  %% @info why Only asked when `--retry` was given and there are tries left. This is
+  %%   the command's own logic. libcurl separately retries a request by itself
+  %%   when a reused connection turns out to be dead.
+  %%   .
+  %%   See `retrycheck()` in [tool_operate.c](https://github.com/curl/curl/blob/460c958455/src/tool_operate.c).
+  %% @info code A refused connection is only retried with `--retry-connrefused` or `--retry-all-errors`.
+  %% @info delay A `Retry-After` header from the server wins over the computed
+  %%   delay. Without one the delay doubles each time and stops growing at ten
+  %%   minutes. `--retry-delay` sets a fixed delay.
+  %% @info cut The file is cut back to where this transfer began writing. With
+  %%   `--continue-at -` a download can often go on where it stopped instead.

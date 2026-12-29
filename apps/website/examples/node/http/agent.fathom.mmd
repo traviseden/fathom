@@ -1,0 +1,32 @@
+flowchart LR
+  request(["http.request()<br/>key: host, port, options"])
+  free{"A free<br/>socket?"}
+  limit{"Under<br/>maxSockets?"}
+  connect["Open a new<br/>connection"]
+  wait[("Waiting<br/>requests")]
+  use["Send and receive"]
+  keep[("Free sockets<br/>newest used first")]
+
+  request --> free
+  free -- yes --> use
+  free -- no --> limit
+  limit -- yes --> connect --> use
+  limit -- no --> wait
+  wait -- "a socket is released" --> use
+  use -- "nobody waiting" --> keep
+  keep -.-> free
+
+  %% @title http.Agent
+  %% @dive connect ../net/connect.fathom.mmd
+  %% @info request Sockets are only shared between requests with the same key. For HTTPS it includes the
+  %%   TLS options.
+  %% @info limit There is no limit by default. Set `maxSockets` to avoid opening thousands of
+  %%   connections to one host.
+  %% @info use The socket is released when the response has been read to the end. If you handle the
+  %%   `response` event but never read the body, it may never be released. Without a handler Node
+  %%   discards the body.
+  %% @info keep The global agent keeps them for 5 seconds. If the server announced a shorter time, that
+  %%   time minus a second is used. A free socket does not keep the process running.
+  %%   .
+  %%   An agent that you create yourself does not keep sockets unless you pass `keepAlive: true`. See
+  %%   [http/agent.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/http/agent.js).

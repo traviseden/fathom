@@ -1,0 +1,37 @@
+flowchart TD
+  start["renderToPipeableStream()"]
+  task["Task<br/>call components"]
+  segment["Segments<br/>pieces of HTML"]
+  waiting["New task for<br/>what suspended"]
+  ready["Shell complete<br/>onShellReady"]
+  rest["Send each boundary<br/>when it is done"]
+  saved["Prerender and<br/>resume later"]
+  browser(["Browser"])
+
+  start --> task
+  task --> segment
+  task -- "suspends" --> waiting
+  waiting -- "promise resolves" --> task
+  segment --> ready --> rest
+  ready --> browser
+  rest --> browser
+  start -. "or" .-> saved
+
+  %% @title Server rendering
+  %% @note If a boundary throws an error on the server, its fallback is sent and the
+  %%   browser tries to render the content.
+  %% @dive task ./tasks.fathom.mmd
+  %% @dive segment ./tasks.fathom.mmd
+  %% @dive rest ./reveal.fathom.mmd
+  %% @dive saved ./prerender.fathom.mmd
+  %% @dive browser ../dom/hydration.fathom.mmd
+  %% @info start This renderer is called Fizz in the code and is separate from the reconciler. It has no
+  %%   fibers, and a component that has produced its output is not updated later. Only state set while
+  %%   the component itself renders makes Fizz call it again. Effects are not run. See
+  %%   [ReactFizzServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFizzServer.js).
+  %% @info ready The shell is everything outside Suspense boundaries, plus the fallbacks of boundaries
+  %%   that are not
+  %%   done. No HTML is sent before it is complete, so an error up to here can still
+  %%   become an error page.
+  %%   .
+  %%   With `renderToReadableStream`, the returned promise resolves at this point.

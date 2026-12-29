@@ -1,0 +1,33 @@
+flowchart LR
+  connection(["Client connection"])
+  read["Read the request<br/>line and headers"]
+  server["Choose the<br/>server block"]
+  phases["Phase engine"]
+  location["Choose the<br/>location"]
+  content{"Content"}
+  static["Static file"]
+  proxy["Upstream"]
+  filters["Output filters"]
+  finish["Finalize<br/>log, then reuse or close"]
+
+  connection --> read --> server --> phases
+  phases <--> location
+  phases --> content
+  content --> static & proxy
+  static & proxy --> filters --> finish
+  finish -- "next request" --> read
+
+  %% @title One HTTP request
+  %% @note The phase engine is the heart of request handling. Modules add functions
+  %%   to named phases, and the engine calls them in order. Most of it is in
+  %%   [ngx_http_core_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_core_module.c).
+  %% @dive read ./read.fathom.mmd
+  %% @dive server ./server.fathom.mmd
+  %% @dive phases ./phases.fathom.mmd
+  %% @dive location ./location.fathom.mmd
+  %% @dive static ./static.fathom.mmd
+  %% @dive proxy ../upstream
+  %% @dive filters ../filters
+  %% @dive finish ./finish.fathom.mmd
+  %% @info content Exactly one thing produces the response. A directive such as `proxy_pass`
+  %%   settles it for its location, otherwise nginx looks for a file.

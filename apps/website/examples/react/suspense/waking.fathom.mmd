@@ -1,0 +1,31 @@
+flowchart TD
+  promise["Pending promise"]
+  ping["Ping listener<br/>added while rendering"]
+  retry["Retry listener<br/>added at the commit"]
+  nofall["Nothing was<br/>committed yet"]
+  fell["The fallback is<br/>on the screen"]
+  root["Suspended lanes<br/>may be tried again"]
+  lane["Boundary gets<br/>a retry lane"]
+  sched(["Schedule a render"])
+
+  promise --> ping & retry
+  ping --> nofall --> root --> sched
+  retry --> fell --> lane --> sched
+
+  %% @title Waking up after a promise
+  %% @note A render made only of retries is held until about 300 ms after a boundary
+  %%   last switched between content and fallback, so that boundaries that finish
+  %%   close together appear together. See `FALLBACK_THROTTLE_MS` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %% @dive sched ../schedule
+  %% @info ping The data may arrive before a fallback is shown, and in a transition none may ever be.
+  %%   The listener is
+  %%   remembered per set of lanes, so rendering again does not add it twice. See
+  %%   `attachPingListener` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).
+  %% @info root A lane whose render could not be committed is marked as suspended and passed over. A
+  %%   ping makes it a candidate again, and the same update is rendered from the start.
+  %% @info lane The original update is done, since its fallback was committed. Only the boundary is left to fill
+  %%   in, with one of the lanes kept for retries.
+  %% @info retry See `attachSuspenseRetryListeners` in
+  %%   [ReactFiberCommitWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCommitWork.js).

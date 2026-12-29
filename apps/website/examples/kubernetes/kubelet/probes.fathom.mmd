@@ -1,0 +1,35 @@
+flowchart LR
+  worker["Probe worker<br/>one per probe"]
+  startup{"Startup probe"}
+  live{"Liveness probe"}
+  ready{"Readiness probe"}
+  begin["Container counts<br/>as started"]
+  restart["Kill the container<br/>restart by policy"]
+  yes["Container is ready"]
+  no["Not ready<br/>keeps running"]
+  slices["Service endpoints"]
+
+  worker --> startup
+  startup -- "passes" --> begin
+  startup -- "fails" --> restart
+  begin --> live
+  begin --> ready
+  live -- "fails" --> restart
+  ready -- "passes" --> yes
+  ready -- "fails" --> no
+  yes --> slices
+  no --> slices
+
+  %% @title Probes
+  %% @dive slices ../network/endpointslices.fathom.mmd
+  %% @info worker A goroutine that runs one probe of one container at its `periodSeconds`. A result
+  %%   counts only after `failureThreshold` failures or `successThreshold` successes in a row.
+  %%   See [worker.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/prober/worker.go).
+  %% @info startup The other two wait until this one passes. It gives a slow program time to start
+  %%   without making its liveness probe lenient forever. It stops after its first success.
+  %% @info live Before the first result the container counts as alive. After a failure the worker
+  %%   pauses until it sees a new container.
+  %% @info ready Before the first result the container counts as not ready. A container with no
+  %%   readiness probe is ready as soon as it has started.
+  %% @info no Never restarts anything. The Pod is only taken out of the ready endpoints of its
+  %%   Services.

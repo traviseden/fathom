@@ -1,0 +1,40 @@
+flowchart LR
+  title["title, meta"]
+  sheet["link stylesheet<br/>with precedence"]
+  css["style with href<br/>and precedence"]
+  script["async script<br/>with src"]
+  hint["preload(), preinit()"]
+  key{"Seen this URL<br/>already?"}
+  head[("document.head")]
+  wait["New content waits<br/>until it has loaded"]
+  same(["Reuse it"])
+
+  title --> head
+  sheet & css & script --> key
+  hint --> key
+  key -- yes --> same
+  key -- no --> head
+  sheet -.-> wait
+
+  %% @title Styles, scripts and metadata
+  %% @note A stylesheet that new content needs is treated like data that has not
+  %%   arrived. A transition that would hide content already on the page is held
+  %%   back, and so is any update with no Suspense boundary around the
+  %%   stylesheet. Otherwise the nearest fallback is shown.
+  %%   .
+  %%   A held commit goes ahead after a minute at the latest, whether or not the
+  %%   stylesheet has loaded.
+  %% @dive wait ../suspense
+  %% @info title Can be rendered by any component. React puts it in the head and removes it when the
+  %%   component is removed.
+  %% @info sheet `precedence` opts in to this treatment. Sheets with the same value are kept
+  %%   together, and the groups are in the order in which their values were first seen. See
+  %%   `insertStylesheet` and `getResource` in
+  %%   [ReactFiberConfigDOM.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js).
+    %%   .
+  %%   A stylesheet or script with `onLoad` or `onError` is left where you put it, and so is a
+  %%   stylesheet with `disabled`.
+  %% @info key Styles are identified by `href` and scripts by `src`. Two components can ask
+  %%   for the same file and it is added once.
+  %% @info hint Functions from `react-dom` that start a download early. They can be called while rendering
+  %%   on the server too.

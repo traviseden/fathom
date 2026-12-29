@@ -1,0 +1,36 @@
+flowchart LR
+  timeout{"How long<br/>may it sleep?"}
+  now["Not at all"]
+  until["Until the<br/>next timer"]
+  forever["Until something<br/>happens"]
+  wait["epoll, kqueue or<br/>completion port"]
+  socket["Socket is ready"]
+  async["Another thread<br/>calls uv_async_send()"]
+  pool["Thread pool<br/>files, DNS, crypto"]
+  worker["Message from<br/>a worker"]
+  callback(["Callbacks"])
+
+  timeout -- "immediate or other<br/>work waiting" --> now
+  timeout -- "only a timer" --> until
+  timeout -- "neither" --> forever
+  now & until & forever --> wait
+  socket --> wait
+  pool & worker --> async --> wait
+  wait --> callback
+
+  %% @title Waiting for I/O
+  %% @note Sockets are watched here. File reads run on the thread pool, and only
+  %%   their results arrive here.
+  %% @dive socket ../io/socket.fathom.mmd
+  %% @dive pool ./threadpool.fathom.mmd
+  %% @dive worker ../parallel/message.fathom.mmd
+  %% @dive callback ./ticks.fathom.mmd
+  %% @info timeout Decided by `uv__backend_timeout()` in
+  %%   [core.c](https://github.com/nodejs/node/blob/56d3b8863d/deps/uv/src/unix/core.c). This is the
+  %%   only place an idle Node process
+  %%   sleeps, and it uses no CPU while it does.
+  %% @info wait One system call that watches every open socket: `epoll` on Linux, `kqueue` on macOS and
+  %%   the BSDs, an I/O completion port on
+  %%   Windows. This is how one thread serves thousands of connections.
+  %% @info async Safe to call from any thread, which almost nothing else in libuv is. It wakes the loop,
+  %%   which then collects the finished work itself.

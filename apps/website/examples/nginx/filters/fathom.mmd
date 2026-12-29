@@ -1,0 +1,38 @@
+flowchart TB
+  handler["Handler's response"]
+  subgraph head["Header filters"]
+    notmod["not_modified: answer 304?"] --> hdrs["headers: add_header, expires"]
+    hdrs --> gziph["gzip: will it compress?"] --> rangeh["range: answer 206?"]
+    rangeh --> chunkedh["chunked: length unknown?"] --> header["header: write them as text"]
+  end
+  subgraph body["Body filters"]
+    rangeb["range: cut out a part"] --> copy["copy: read files if needed"]
+    copy --> ssi["ssi, postpone: includes, in order"] --> gzipb["gzip: compress"]
+    gzipb --> chunkedb["chunked: add sizes"] --> write["write: to the socket"]
+  end
+  handler -- "status and headers" --> head
+  handler -- "each piece of body" --> body
+
+  %% @title Output filters
+  %% @note Handlers do not write to the client. They pass headers and buffers down a
+  %%   chain that compresses, splits and finally sends them.
+  %% @dive copy ./copy.fathom.mmd
+  %% @dive write ./write.fathom.mmd
+  %% @dive ssi ../http/subrequest.fathom.mmd
+  %% @dive gzipb ./gzip.fathom.mmd
+  %% @dive handler ./buffers.fathom.mmd
+  %% @info notmod Compares `If-None-Match` and `If-Modified-Since` with the response. It runs first, so
+  %%   the filters after it see the 304, and no body is sent.
+  %% @info gziph A header filter decides and a body filter does the work. Deciding to compress
+  %%   means removing `Content-Length`, since the final size is not known yet.
+  %% @info header Turns the status and header list into text. For HTTP/2 and HTTP/3 a filter earlier
+  %%   in the chain does this instead, and stops there. The text goes to the write filter,
+  %%   like the body.
+  %% @info chunkedb Frames the body for HTTP/1.1 clients when there is no `Content-Length`.
+  %% @info rangeb Runs early, so that it counts bytes of the original content. When gzip compresses a
+  %%   response, it turns ranges off.
+  %%   .
+  %%   Each filter saves the previous first filter in a variable and puts itself in front. So the
+  %%   last to be installed runs first, and the order is fixed in
+  %%   [auto/modules](https://github.com/nginx/nginx/blob/410864a114/auto/modules). Some less common
+  %%   filters are not shown.

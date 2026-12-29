@@ -1,0 +1,43 @@
+flowchart TD
+  startup(["node app.js<br/>startup"])
+  modules["Module loaders<br/>CommonJS and ESM"]
+  script["Your code"]
+  network["Network<br/>TCP, HTTP, fetch()"]
+  files["Files, buffers<br/>and output"]
+  parallel["Threads<br/>and processes"]
+  context["Async context<br/>and hooks"]
+  streams["Streams"]
+  bindings["C++ bindings<br/>JavaScript to native"]
+  permission["Permission model"]
+  loop["Event loop<br/>libuv"]
+  exit(["Exit and errors"])
+
+  startup --> modules --> script
+  script --> network & files & parallel & context
+  network --> streams --> bindings
+  files --> bindings
+  parallel --> bindings
+  context --> bindings
+  bindings -. "may I?" .-> permission
+  bindings --> loop
+  loop -- "callbacks" --> script
+  loop -- "nothing left" --> exit
+
+  %% @title Node.js
+  %% @dive startup ./startup
+  %% @dive modules ./modules
+  %% @dive network ./net
+  %% @dive files ./io
+  %% @dive parallel ./parallel
+  %% @dive context ./context
+  %% @dive streams ./streams
+  %% @dive bindings ./bindings
+  %% @dive permission ./permission
+  %% @dive loop ./loop
+  %% @dive exit ./exit
+  %% @info script Runs on one thread, together with the event loop. While your function is
+  %%   running, no other callback on that thread can.
+  %%   .
+  %%   Most of the API you call is JavaScript too, in
+  %%   [lib](https://github.com/nodejs/node/tree/56d3b8863d/lib). It is compiled into the `node`
+  %%   binary, so loading it reads no files.

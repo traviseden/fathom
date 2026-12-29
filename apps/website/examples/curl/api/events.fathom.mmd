@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant app as Event loop
+  participant multi as Multi handle
+  participant ev as Socket table
+  participant xfer as Transfer
+
+  app->>multi: add a transfer
+  multi-->>app: timer callback, run me now
+  app->>multi: socket_action(timeout)
+  multi->>xfer: run
+  xfer->>ev: I wait for these sockets
+  ev-->>app: socket callback, watch socket 7
+  Note over app: socket 7 is readable
+  app->>multi: socket_action(7)
+  multi->>ev: who uses socket 7?
+  ev-->>multi: mark those transfers dirty
+  multi->>xfer: run the dirty ones
+  multi-->>app: timer callback, if the timeout changed
+
+  %% @title Driven by events
+  %% @note The application only hears about a socket when what to watch for has
+  %%   changed. curl remembers what each transfer waited for the last time and
+  %%   compares. See
+  %%   [multi_ev.c](https://github.com/curl/curl/blob/460c958455/lib/multi_ev.c).
+  %% @dive xfer ../transfer/states.fathom.mmd
+  %% @dive ev ../transfer/waiting.fathom.mmd
+  %% @info app Any event library will do: libuv, libevent or the application's own.
+  %%   libcurl leaves the waiting to the application. It says what to wait for through two callbacks,
+  %%   `CURLMOPT_SOCKETFUNCTION` and `CURLMOPT_TIMERFUNCTION`. A few things can still hold up the loop,
+  %%   such as a build without threaded name lookup.
+  %% @info multi `curl_multi_perform()` looks at every running transfer on each call.
+  %%   `curl_multi_socket_action()` only runs the ones that have something to do,
+  %%   which matters with thousands of transfers.
+  %%   .
+  %%   See [multi.c](https://github.com/curl/curl/blob/460c958455/lib/multi.c).

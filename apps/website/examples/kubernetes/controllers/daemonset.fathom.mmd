@@ -1,0 +1,35 @@
+flowchart LR
+  key(["DaemonSet key"])
+  nodes["For every node"]
+  should{"Selector, affinity<br/>and taints fit?"}
+  has{"Has a pod?"}
+  stay{"May a running<br/>pod stay?"}
+  leave["Leave it"]
+  remove["Delete its pod"]
+  create["Create a pod<br/>pinned to the node"]
+  failed["Failed: delete it<br/>with backoff"]
+  sched["Scheduler<br/>checks and binds"]
+  update["Rolling update<br/>of old pods"]
+
+  key --> nodes --> should
+  should -- "no" --> stay
+  stay -- "no" --> remove
+  stay -- "yes" --> leave
+  should -- "yes" --> has
+  has -- "no" --> create --> sched
+  has -- "failed" --> failed
+  has -- "running" --> update
+
+  %% @title DaemonSet controller
+  %% @dive sched ../scheduler
+  %% @info nodes There is no replica count. A new node is an event that queues the DaemonSet, and gets its Pod
+  %%   that way.
+  %% @info create The Pod gets a node affinity that names one node. The ordinary scheduler then places it, so
+  %%   resources, priority and preemption work as for other Pods.
+  %% @info should Tolerations are added for not ready, unreachable, cordoned and pressured nodes. Agents
+  %%   for logs
+  %%   or networking have to run there too, and they are not evicted when a node is lost.
+  %%   A `NoSchedule` taint added later keeps new Pods away and leaves a running one in place.
+  %% @info update Deletes old Pods, one node at a time by default, and lets the next sync create new ones. With
+  %%   `maxSurge` the new Pod starts first. See
+  %%   [daemon_controller.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/daemon/daemon_controller.go).

@@ -1,0 +1,31 @@
+flowchart LR
+  read(["read()"])
+  source["_read()<br/>fetch some more"]
+  push["push(chunk)"]
+  direct{"Flowing, and<br/>buffer empty?"}
+  data(["'data' event"])
+  buffer[("Buffer<br/>a list of chunks")]
+  readable(["'readable' event"])
+  full["push() returns false:<br/>stop the source"]
+
+  read -- "buffer is low" --> source
+  source -- "now or later" --> push --> direct
+  direct -- yes --> data
+  direct -- no --> buffer --> readable
+  buffer -- "at the mark" --> full
+  buffer -- "a chunk" --> read
+  read -- "each chunk" --> data
+
+  %% @title Inside a readable stream
+  %% @note `_read()` is the part that differs between streams. A file stream starts a
+  %%   read, and a socket turns on reading in libuv. A stream has only one
+  %%   `_read()` running at a time.
+  %% @dive source ../io/socket.fathom.mmd
+  %% @dive data ../context/events.fathom.mmd
+  %% @info buffer The `highWaterMark` is 64 KiB by default, or 16 objects in object mode. On Windows it is 16 KiB. It is a level to
+  %%   aim for and not a hard limit.
+  %% @info push Also how a stream says it is finished: `push(null)`.
+  %% @info direct Only for a chunk that comes after `_read()` has returned. One that is pushed during `_read()` goes through the buffer, and `read()` emits the event. In flowing mode the stream calls
+  %%   `read()` by itself.
+  %% @info full A source that ignores this still works, but the buffer grows without limit. It is all in
+  %%   [readable.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/streams/readable.js).

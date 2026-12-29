@@ -1,0 +1,35 @@
+flowchart TD
+  start["startTransition(fn)<br/>sets ReactSharedInternals.T"]
+  pending["useTransition:<br/>isPending = true"]
+  run["Call fn right away<br/>updates get a transition lane"]
+  hold["Wait until all<br/>actions are done"]
+  render["Render in slices"]
+  old["Keep the old screen"]
+  commit(["Commit<br/>isPending = false"])
+
+  start -- "urgent update" --> pending
+  start --> run
+  run -- "returned a promise" --> hold --> render
+  run -- "did not" --> render
+  render -- "would hide content" --> old
+  old -- "data arrived" --> render
+  render --> commit
+
+  %% @title Transitions
+  %% @note `isPending` is an urgent update, so typing another letter in a search box
+  %%   interrupts the render. It then starts over with the newest text. There is
+  %%   not one finished render for each letter.
+  %% @dive hold ./actions.fathom.mmd
+  %% @dive render ../render/interrupt.fathom.mmd
+  %% @dive old ../suspense
+  %% @info start This variable is the whole mechanism for marking updates. While it is set, `requestUpdateLane`
+  %%   returns a transition lane. See
+  %%   [ReactStartTransition.js](https://github.com/react/react/blob/599f5cd016/packages/react/src/ReactStartTransition.js).
+  %% @info run The function is not delayed. Only rendering its updates has low priority.
+  %%   .
+  %%   After an `await`, the variable is no longer set. Updates made there have to be wrapped in
+  %%   another `startTransition`.
+  %% @info pending Two updates are made to one piece of state: `true` in `SyncLane`, and `false` in the
+  %%   transition lane. The second takes effect when the transition is committed. See
+  %%   `startTransition` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).

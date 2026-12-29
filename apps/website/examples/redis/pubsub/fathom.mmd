@@ -1,0 +1,38 @@
+flowchart LR
+  pub(["PUBLISH news hi"])
+  chan[("pubsub_channels<br/>channel to clients")]
+  pat[("pubsub_patterns<br/>pattern to clients")]
+  s1["Client subscribed<br/>to news"]
+  s2["Client subscribed<br/>to n*"]
+  bus["Every other<br/>cluster node"]
+  repl["Replicas"]
+  track["Key changes for<br/>client side caching"]
+
+  pub --> chan --> s1
+  pub --> pat --> s2
+  pub -- "in a cluster" --> bus
+  pub -- "otherwise" --> repl
+  track -- "invalidations" --> s1
+
+  %% @title Pub/Sub
+  %% @note In a cluster, a subscriber can be connected to any node, so all of them
+  %%   need the message. In a large cluster that is a lot of traffic. `SPUBLISH`
+  %%   gives a channel a slot, like a key, and sends the message only to the
+  %%   nodes that hold that slot.
+  %%   .
+  %%   Redis can also publish a message for each change to a key. This is off by
+  %%   default. `notify-keyspace-events` picks which kinds of event are sent. The
+  %%   same setting picks the channels, such as one named after the key and one
+  %%   named after the event. Others name the hash fields or set members that
+  %%   changed. See
+  %%   [notify.c](https://github.com/redis/redis/blob/3e14ddad96/src/notify.c).
+  %% @dive track ./tracking.fathom.mmd
+  %% @dive bus ../cluster/gossip.fathom.mmd
+  %% @dive s1 ../command/reply.fathom.mmd
+  %% @info pub The message is copied into the output buffer of each subscriber and then
+  %%   forgotten. A client that is not connected at that moment does not get it. Streams
+  %%   are the type for messages that must be kept.
+  %%   .
+  %%   See [pubsub.c](https://github.com/redis/redis/blob/3e14ddad96/src/pubsub.c).
+  %% @info pat Every pattern is compared with the channel name on every publish, so many
+  %%   patterns make publishing slow. Finding an exact channel is one lookup.

@@ -1,0 +1,21 @@
+erDiagram
+  Pod }o--o{ PersistentVolumeClaim : "mounts by name"
+  PersistentVolumeClaim |o--o| PersistentVolume : "bound to"
+  PersistentVolumeClaim }o--o| StorageClass : "asks for"
+  StorageClass |o--o{ PersistentVolume : "describes how to make"
+  PersistentVolume ||--o{ VolumeAttachment : "attached by"
+  VolumeAttachment }o--|| Node : "to"
+  Pod }o--o| Node : "runs on"
+
+  %% @title Persistent volumes
+  %% @note A claim is what an application asks for: a size, an access mode and a
+  %%   class. It lives in the Pod's namespace and outlives the Pod.
+  %% @dive PersistentVolumeClaim ./provision.fathom.mmd
+  %% @dive VolumeAttachment ./attach.fathom.mmd
+  %% @dive Pod ../kubelet/volumes.fathom.mmd
+  %% @info PersistentVolume One real disk or share. It belongs to no namespace. Once bound, it stays
+  %%   with its claim until
+  %%   the claim is deleted. What happens then is the reclaim policy: `Delete` removes the disk and
+  %%   `Retain` keeps it.
+  %% @info StorageClass Names the driver that makes disks, with its parameters. A claim that leaves the
+  %%   class out gets the default one, if there is one. An empty name, `""`, means no class.

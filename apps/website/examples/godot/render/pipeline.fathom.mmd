@@ -1,0 +1,30 @@
+flowchart LR
+  load(["A mesh is loaded"])
+  draw(["An object<br/>is drawn"])
+  special{"Fitted pipeline<br/>ready?"}
+  bg["Compile it on<br/>a worker thread"]
+  uber{"General pipeline<br/>ready?"}
+  wait["Wait for it"]
+  usespecial["Draw with the<br/>fitted one"]
+  useuber["Draw with the<br/>general one"]
+
+  load -- "compiled in advance" --> uber
+  draw --> special
+  special -- yes --> usespecial
+  special -- no --> bg
+  bg -- "do not wait" --> uber
+  uber -- yes --> useuber
+  uber -- no --> wait --> useuber
+  bg -. "from a later frame on" .-> usespecial
+
+  %% @title Drawing without a stutter
+  %% @dive load ./shader.fathom.mmd
+  %% @info draw A pipeline is a shader together with everything around it: vertex layout, blending, target
+  %%   format. The driver has to compile each combination, and that can take longer than a frame.
+  %% @info special Has the settings of the scene built in, such as the shadow quality, so the GPU can leave
+  %%   out what is not used.
+  %% @info uber Called an ubershader in the code. It reads the settings while it runs. It is slower to draw
+  %%   with, but one covers many cases, so it can be made before the object appears. See
+  %%   [render_forward_clustered.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp).
+  %% @info bg See [pipeline_hash_map_rd.h](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/pipeline_hash_map_rd.h).
+  %% @info wait This is the case that holds up the frame.

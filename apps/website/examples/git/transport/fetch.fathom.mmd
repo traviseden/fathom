@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant fetch as git fetch
+  participant up as upload-pack
+  participant pack as pack-objects
+  participant index as index-pack
+  participant refs as Local refs
+
+  fetch->>up: connect
+  up-->>fetch: version 2, capabilities
+  fetch->>up: ls-refs, with ref prefixes
+  up-->>fetch: names and ids
+  Note over fetch: stop asking if all is here already
+  fetch->>up: want ids, have ids
+  up-->>fetch: ACK the ids it has too
+  up->>pack: wants, not haves
+  pack-->>fetch: one pack, sent through upload-pack
+  fetch->>index: store it
+  fetch->>fetch: check that nothing is missing
+  fetch->>refs: update refs/remotes/origin/*
+
+  %% @title Fetch
+  %% @note The client's side is in
+  %%   [fetch-pack.c](https://github.com/git/git/blob/b8df996a24/fetch-pack.c).
+  %%   `git clone` uses it as well, with no haves to send. The server's program
+  %%   is started over SSH, HTTP or the `git://` daemon. In protocol version 2
+  %%   each request stands alone, which suits HTTP.
+  %%   .
+  %%   The refs are moved last, once everything they need is in the repository.
+  %% @dive up ./negotiate.fathom.mmd
+  %% @dive pack ../pack/delta.fathom.mmd
+  %% @dive refs ../refs/transaction.fathom.mmd
+  %% @dive index ../pack/receive.fathom.mmd
+  %% @dive fetch ./connect.fathom.mmd

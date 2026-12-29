@@ -1,0 +1,33 @@
+flowchart LR
+  queue["Scheduling queue"]
+  subgraph one["Scheduling cycle, one pod at a time"]
+    snapshot["Snapshot<br/>of all nodes"]
+    pick["Pick a node<br/>filter, then score"]
+    assume["Assume<br/>count it as placed"]
+  end
+  bind["Binding cycle<br/>in the background"]
+  preempt["Preemption<br/>make room"]
+  api["API server"]
+
+  queue --> snapshot --> pick
+  pick -- "found" --> assume --> bind
+  bind -- "binding" --> api
+  pick -- "nothing fits" --> preempt
+  preempt -- "back to wait" --> queue
+  bind -- "failed" --> queue
+  api -- "pods, nodes,<br/>volumes" --> queue
+
+  %% @title Scheduler
+  %% @note The rules live in plugins, and the core calls them at fixed points. See
+  %%   the [plugins
+  %%   directory](https://github.com/kubernetes/kubernetes/tree/61b3841fb8/pkg/scheduler/framework/plugins).
+  %% @dive queue ./queue.fathom.mmd
+  %% @dive pick ./pick.fathom.mmd
+  %% @dive bind ./binding.fathom.mmd
+  %% @dive preempt ./preemption.fathom.mmd
+  %% @info snapshot Every step of one cycle sees the same state of the cluster. Only nodes that
+  %%   changed since the last cycle are copied.
+  %% @info assume The Pod is added to the scheduler's own cache before the API server knows. The
+  %%   next Pod can then be scheduled without waiting for the binding to be written.
+  %%   .
+  %%   See [schedule_one.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/schedule_one.go).

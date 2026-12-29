@@ -1,0 +1,39 @@
+flowchart LR
+  subgraph main["Event loop thread"]
+    direction TB
+    submit["uv_queue_work()<br/>uv_fs_open()"]
+    dns["uv_getaddrinfo()"]
+    done["uv__work_done()"]
+    callback["Your callback"]
+    done --> callback
+  end
+  subgraph shared["Shared by the whole process"]
+    direction TB
+    queue["Work queue"]
+    slow["Slow I/O queue<br/>DNS lookups"]
+    threads["4 threads"]
+    queue --> threads
+    slow -- "at most half" --> threads
+  end
+  finished[("Finished work<br/>of this loop")]
+
+  submit --> queue
+  dns --> slow
+  threads --> finished
+  finished -- "uv_async_send()" --> done
+
+  %% @title The thread pool
+  %% @note The pool is used where the operating system has no good way to say
+  %%   "ready": files, `dns.lookup()`, and long computations such as
+  %%   `crypto.pbkdf2()` and `zlib`. Sockets do not use it.
+  %% @dive submit ../bindings/crypto.fathom.mmd
+  %% @dive callback ./ticks.fathom.mmd
+  %% @info threads Set `UV_THREADPOOL_SIZE` to change the number, up to 1024. They start with the first
+  %%   piece of work.
+  %%   .
+  %%   With four slow tasks running, a fifth has to wait, even if it is a small file read. Worker threads
+  %%   share the same pool. See
+  %%   [threadpool.c](https://github.com/nodejs/node/blob/56d3b8863d/deps/uv/src/threadpool.c).
+  %% @info slow A DNS lookup can hang for a long time. Limiting them to half the threads, rounded up, leaves
+  %%   room for files.
+  %% @info done Runs in the poll phase and calls back for everything that has finished since the last time.

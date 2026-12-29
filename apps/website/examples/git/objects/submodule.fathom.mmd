@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph super["Superproject"]
+    tree["Tree entry<br/>160000 lib"]
+    conf[".gitmodules<br/>path and URL"]
+    modules[(".git/modules/lib<br/>its repository")]
+  end
+  subgraph work["Directory lib"]
+    dotgit[".git, a file"]
+    files["Files"]
+  end
+  commit["Commit in<br/>the submodule"]
+
+  tree -- "commit id" --> commit
+  conf -. "where to clone" .-> modules
+  modules -- "contains" --> commit
+  dotgit -- "gitdir:" --> modules
+  commit -- "checked out" --> files
+
+  %% @title Submodules
+  %% @note The submodule's own repository is kept in `.git/modules/lib`. It is named
+  %%   after the submodule, whose name is its first path unless you choose
+  %%   another. It is kept outside the working directory, so `git switch
+  %%   --recurse-submodules` to a commit without the submodule can remove `lib`
+  %%   and not lose its history. See
+  %%   [gitsubmodules](https://github.com/git/git/blob/b8df996a24/Documentation/gitsubmodules.adoc).
+  %% @dive modules ../odb
+  %% @info tree Where a directory would have the id of a tree, a submodule has the id of a commit in
+  %%   another repository. The mode 160000 marks it. The commit itself is not in the superproject's
+  %%   object database.
+  %% @info commit `git submodule update` fetches this commit if it is missing, then by default checks it out with a detached
+  %%   `HEAD`. See
+  %%   [submodule--helper.c](https://github.com/git/git/blob/b8df996a24/builtin/submodule--helper.c).
+  %%   .
+  %%   After new commits in the submodule, `git add lib` in the superproject records the new id.
+  %% @info conf A tracked file, so everyone who clones the superproject gets the URL.

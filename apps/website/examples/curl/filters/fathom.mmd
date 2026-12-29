@@ -1,0 +1,45 @@
+classDiagram
+  direction LR
+  class connectdata {
+    chain
+  }
+  class Curl_cfchain {
+    cf
+    sock
+  }
+  class Curl_cfilter {
+    cft
+    next
+    ctx
+    connected
+  }
+  class Curl_cftype {
+    name
+    do_connect()
+    do_send()
+    do_recv()
+    do_shutdown()
+    adjust_pollset()
+    is_alive()
+  }
+
+  connectdata --> Curl_cfchain : has
+  Curl_cfchain --> Curl_cfilter : starts at
+  Curl_cfilter --> Curl_cfilter : next, closer to the wire
+  Curl_cfilter --> Curl_cftype : behaves as
+
+  %% @title Connection filters
+  %% @note A connection is a chain of filters. It outlives the transfer that opened
+  %%   it, and with HTTP/2 or HTTP/3 it serves several at the same time.
+  %% @dive connectdata ./setup.fathom.mmd
+  %% @dive Curl_cfchain ./chains.fathom.mmd
+  %% @info Curl_cfilter One layer, such as a TCP socket, TLS or HTTP/2. To send, it
+  %%   does its own work and calls `do_send()` of the next one. A filter does not
+  %%   know what is above it.
+  %%   .
+  %%   The design is described in [CONNECTION-FILTERS.md](https://github.com/curl/curl/blob/460c958455/docs/internals/CONNECTION-FILTERS.md).
+  %% @info Curl_cftype The functions every kind of filter provides. A filter that has
+  %%   nothing to add uses a default that passes the call on.
+  %%   .
+  %%   `adjust_pollset()` lets each layer say which sockets it is waiting for.
+  %%   See [cfilters.h](https://github.com/curl/curl/blob/460c958455/lib/cfilters.h).

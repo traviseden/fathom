@@ -1,0 +1,27 @@
+flowchart LR
+  forces["Integrate forces<br/>gravity, damping"]
+  broad["Broad phase<br/>boxes that overlap"]
+  islands["Group bodies that<br/>touch into islands"]
+  narrow["Find the contacts<br/>of each pair"]
+  presolve["Prepare the<br/>constraints"]
+  solve["Solve each island<br/>16 rounds by default"]
+  move["Integrate velocities<br/>move the bodies"]
+  sleep["Put still islands<br/>to sleep"]
+
+  forces --> broad --> islands --> narrow --> presolve --> solve --> move --> sleep
+
+  %% @title A step of Godot Physics
+  %% @info forces Changes the velocities only. Nothing moves yet. The whole step is
+  %%   `GodotStep3D::step()` in
+  %%   [godot_step_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/godot_physics_3d/godot_step_3d.cpp).
+  %% @info broad Comparing every body with every other would take far too long. A tree of boxes
+  %%   quickly gives the few pairs that might touch.
+  %% @info islands Bodies are linked through contacts and joints. Static bodies do not link, or
+  %%   everything standing on the same floor would be one island.
+  %% @info narrow Now the real shapes are compared. Runs on worker threads, one pair at a time.
+  %% @info solve Each round corrects the contacts and joints one after another. A correction
+  %%   disturbs its neighbours, so it is repeated a fixed number of times, and more often for joints
+  %%   with a higher priority. Islands do not
+  %%   affect each other, so they are solved in parallel.
+  %% @info sleep An island sleeps when all its bodies have been almost still for a while, and
+  %%   wakes as a whole. That is why a finished pile of boxes costs little.

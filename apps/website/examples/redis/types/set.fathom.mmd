@@ -1,0 +1,26 @@
+stateDiagram-v2
+  direction LR
+  is: Intset, sorted numbers
+  lp: Listpack
+  lpex: Listpack with expiry times
+  ht: Hash table
+
+  [*] --> is: SADD s 1 2 3
+  [*] --> lp: SADD s ada
+  is --> lp: SADD s ada
+  is --> ht: over 512 numbers
+  lp --> lpex: SEXPIRE on a member
+  is --> lpex: SEXPIRE, if small
+  lp --> ht: over 128 members, or a string over 64 bytes
+  lpex --> ht: over the same limits
+
+  %% @title How a set is stored
+  %% @dive ht ../keyspace/dict.fathom.mmd
+  %% @dive lpex ../keyspace/subexpire.fathom.mmd
+  %% @info is An array in ascending order, so a member is found by binary search. All numbers
+  %%   use the same width of 2, 4 or 8 bytes. One larger number widens all of them. See
+  %%   [intset.c](https://github.com/redis/redis/blob/3e14ddad96/src/intset.c).
+  %% @info lp An intset that is given a text becomes a listpack if it is within the
+  %%   listpack limits, and otherwise a hash table. The same limits decide when `SEXPIRE` is used on an
+  %%   intset. The choice is made in
+  %%   [t_set.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_set.c).

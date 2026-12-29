@@ -1,0 +1,37 @@
+flowchart LR
+  add["Add to the<br/>request's output"]
+  small{"Less than 1460 bytes,<br/>and more to come?"}
+  wait(["Keep it for now"])
+  rate{"Over<br/>limit_rate?"}
+  timer["Set a timer"]
+  send["send_chain()"]
+  left{"All sent?"}
+  event["Wait until writable,<br/>or for the next pass"]
+  done(["Done"])
+
+  add --> small
+  small -- yes --> wait
+  small -- no --> rate
+  rate -- yes --> timer --> rate
+  rate -- no --> send --> left
+  left -- yes --> done
+  left -- no --> event --> rate
+
+  %% @title Writing to the client
+  %% @note Buffers that were not sent stay on the request, in `r->out`. If the client
+  %%   takes nothing for `send_timeout`, 60 seconds by default, the request ends.
+  %%   See
+  %%   [ngx_http_write_filter_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_write_filter_module.c).
+  %% @dive event ../event
+  %% @dive add ./buffers.fathom.mmd
+  %% @dive done ../http/finish.fathom.mmd
+  %% @info small `postpone_output`. Many small writes would mean many small packets. A buffer marked
+  %%   as flush or last is sent right away.
+  %% @info rate Compares bytes sent with the time since the request began. No limit is set by
+  %%   default.
+  %% @info send A function pointer on the connection. For plain connections on Linux it uses `writev()`
+  %%   for memory and `sendfile()` for files. TLS, HTTP/2 and HTTP/3 each put their own function
+  %%   there. See
+  %%   [ngx_linux_sendfile_chain.c](https://github.com/nginx/nginx/blob/410864a114/src/os/unix/ngx_linux_sendfile_chain.c).
+  %% @info left With a fast client and a large file, `sendfile_max_chunk`, 2 MB by default, stops one
+  %%   response from holding the worker. The rest is sent on a later pass of the event loop.

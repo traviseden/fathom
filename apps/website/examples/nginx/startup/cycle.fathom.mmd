@@ -1,0 +1,29 @@
+flowchart TD
+  old["Old cycle"]
+  parse["Parse nginx.conf<br/>into a new cycle"]
+  files["Create paths,<br/>open log files"]
+  shm["Map shared<br/>memory zones"]
+  listen["Open listening<br/>sockets"]
+  commit["init_module()<br/>of every module"]
+  clean["Close what only<br/>the old one used"]
+  rollback["Undo the new<br/>cycle's work"]
+  keep(["Return NULL<br/>old cycle stays"])
+
+  old --> parse --> files --> shm --> listen --> commit --> clean
+  old -. "matching zones" .-> shm
+  old -. "matching sockets" .-> listen
+  parse -- error --> keep
+  files & shm & listen -- error --> rollback --> keep
+
+  %% @title Building a cycle
+  %% @dive parse ./parse.fathom.mmd
+  %% @dive shm ../memory/shared.fathom.mmd
+  %% @info old On the first start this is a small stand-in that holds the paths, the log and
+  %%   any inherited sockets. On a reload it is the configuration in use. See
+  %%   [ngx_cycle.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_cycle.c).
+  %% @info listen A socket is kept when its type, protocol and address match one in the old cycle. It
+  %%   stays open throughout, so clients can keep connecting during a reload.
+  %% @info commit The point of no return. A failure in here exits the process instead of
+  %%   rolling back.
+  %% @info rollback Closes the files and sockets this attempt opened and frees zones that
+  %%   were not shared with the old cycle.

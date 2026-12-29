@@ -1,0 +1,35 @@
+sequenceDiagram
+  participant w as Pod worker
+  participant v as Volume manager
+  participant m as Runtime manager
+  participant cri as Container runtime
+
+  w->>w: create the pod's cgroup and directories
+  w->>v: wait until volumes are mounted
+  w->>m: SyncPod
+  m->>m: compare spec with what is running
+  m->>cri: RunPodSandbox
+  Note over cri: network namespace, pod IP
+  loop init containers, in order
+    m->>cri: PullImage, CreateContainer, StartContainer
+  end
+  loop each regular container
+    m->>cri: PullImage, CreateContainer, StartContainer
+    m->>cri: run the postStart hook
+  end
+
+  %% @title Starting a pod
+  %% @note The sandbox holds what the containers share, above all the network. It
+  %%   outlives them, so a restarted container keeps the Pod's IP address.
+  %%   .
+  %%   One pass does not do all of the work. Starting an ordinary init container
+  %%   ends the pass, and when it exits, an event brings the worker back for the
+  %%   next one. An init container with `restartPolicy: Always` is a sidecar: it
+  %%   only has to start.
+  %%   .
+  %%   See
+  %%   [kuberuntime_manager.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/kubelet/kuberuntime/kuberuntime_manager.go).
+  %% @dive w ./worker.fathom.mmd
+  %% @dive v ./volumes.fathom.mmd
+  %% @dive cri ./images.fathom.mmd
+  %% @dive m ./resources.fathom.mmd

@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant C as Mail client
+  participant N as nginx
+  participant A as Your HTTP service
+  participant S as Mail server
+
+  C->>N: connect
+  N-->>C: greeting
+  C->>N: user name and password
+  N->>A: GET with Auth-User and Auth-Pass
+  alt accepted
+    A-->>N: Auth-Status OK, Auth-Server, Auth-Port
+    N->>S: connect and log in
+    S-->>N: logged in
+    N-->>C: logged in
+    Note over C,S: bytes are copied both ways
+  else refused
+    A-->>N: Auth-Status with a message
+    N-->>C: error
+  end
+
+  %% @title The mail proxy
+  %% @info N Speaks enough POP3, IMAP and SMTP to get through the login, then stops looking at the
+  %%   protocol. See
+  %%   [ngx_mail_proxy_module.c](https://github.com/nginx/nginx/blob/410864a114/src/mail/ngx_mail_proxy_module.c).
+  %% @info A You write this and name it with `auth_http`. It checks the password and says which
+  %%   mail server holds the account, so users of many servers can share one address. See
+  %%   [ngx_mail_auth_http_module.c](https://github.com/nginx/nginx/blob/410864a114/src/mail/ngx_mail_auth_http_module.c).
+  %% @info S The example shows a protocol with a login. For SMTP, nginx may log in or only pass on the
+  %%   client's details, depending on `xclient` and `proxy_smtp_auth`.

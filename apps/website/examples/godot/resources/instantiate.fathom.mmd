@@ -1,0 +1,34 @@
+flowchart LR
+  file[("level.tscn")]
+  state["SceneState<br/>lists of names, values, nodes"]
+  node{"Next node:<br/>what is it?"}
+  made["A class<br/>ClassDB creates it"]
+  sub["Another scene<br/>instantiate that"]
+  props["Set its properties<br/>and script"]
+  add["Add to its parent<br/>set its owner"]
+  root(["Connect the signals,<br/>return the root node"])
+
+  file -- "load()" --> state -- "instantiate()" --> node
+  node --> made --> props
+  node --> sub --> props
+  props --> add
+  add -- "more nodes" --> node
+  add --> root
+
+  %% @title From scene file to nodes
+  %% @note The signals are connected last, when every node that a connection can
+  %%   refer to exists. Connections made in the editor are stored in the scene
+  %%   file. The finished root node is not in the tree yet.
+  %% @dive file ./scenefile.fathom.mmd
+  %% @dive root ../scene/ready.fathom.mmd
+  %% @info state The file is parsed once into compact arrays. Making another copy of the scene
+  %%   reads those arrays and not the file. See
+  %%   [packed_scene.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/resources/packed_scene.cpp).
+  %% @info sub An instanced scene is stored as a reference, plus only the properties that were
+  %%   changed. So an edit to the original shows up in every place that uses it. An inherited
+  %%   scene works the same way, with the base scene as its root.
+  %% @info props Only values that differ from the default are in the file. The script is one of
+  %%   the properties.
+  %% @info add Nodes come in tree order, so a parent always exists before its children. The owner
+  %%   is the root of the scene. When the scene is saved, only nodes with that owner are written, plus
+  %%   changes inside an instanced scene that has `Editable Children` turned on.

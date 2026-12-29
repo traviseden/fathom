@@ -1,0 +1,33 @@
+flowchart LR
+  so["Module file"]
+  onload["RedisModule<br/>_OnLoad()"]
+  table[("Command<br/>table")]
+  mtype["Its own<br/>value types"]
+  client(["Client"])
+  fn["Module<br/>function"]
+  thread["Module<br/>thread"]
+  data[("Keyspace")]
+
+  so -- "dlopen()" --> onload
+  onload -- "CreateCommand" --> table
+  onload -- "CreateDataType" --> mtype
+  client --> table -- "dispatch" --> fn
+  fn -- "OpenKey, Call" --> data
+  fn -- "BlockClient" --> thread
+  mtype -. "save, load, free" .-> data
+
+  %% @title Modules
+  %% @note Module commands sit in the same table as built-in ones and pass the same
+  %%   checks. One function, `RedisModuleCommandDispatcher()`, is the entry point
+  %%   for all of them. It creates a context and calls the module. See
+  %%   [module.c](https://github.com/redis/redis/blob/3e14ddad96/src/module.c).
+  %% @dive data ../keyspace
+  %% @dive table ../command
+  %% @dive thread ./block.fathom.mmd
+  %% @dive fn ./vector.fathom.mmd
+  %% @info so Modules are written against one header,
+  %%   [redismodule.h](https://github.com/redis/redis/blob/3e14ddad96/src/redismodule.h).
+  %%   They run inside the server process, so a crash in one takes the server down.
+  %% @info mtype A module can define its own kind of value. It supplies the functions
+  %%   that write the value to an RDB file, read it back, and free it. Redis stores only
+  %%   a pointer.

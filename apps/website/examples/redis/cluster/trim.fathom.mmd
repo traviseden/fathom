@@ -1,0 +1,24 @@
+flowchart LR
+  moved["Slots now belong<br/>to another node"]
+  wait{"Writes paused?"}
+  who{"Client side caching in use,<br/>or a module listening?"}
+  detach["Take the slots' tables<br/>out of the database"]
+  bio["Background thread<br/>frees them"]
+  active["Delete key by key,<br/>a little per cron call"]
+  tell["Tell the clients<br/>and modules"]
+  repl["Send TRIMSLOTS<br/>to the replicas"]
+
+  moved --> wait
+  wait -- "yes, try again later" --> wait
+  wait -- no --> who & repl
+  who -- no --> detach --> bio
+  who -- yes --> active --> tell
+
+  %% @title Removing the moved keys
+  %% @info detach In cluster mode every slot has its own hash table. Dropping a slot is moving
+  %%   one pointer, however many keys it has.
+  %% @info who Client side caching has no message for a whole slot, and some modules need to
+  %%   hear about each key. In those cases the keys are visited one by one. See
+  %%   [cluster_asm.c](https://github.com/redis/redis/blob/3e14ddad96/src/cluster_asm.c).
+  %% @info repl A replica does not start this by itself. It follows its master, as with
+  %%   expired keys.

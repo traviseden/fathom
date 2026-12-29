@@ -1,0 +1,38 @@
+flowchart TD
+  start(["Did this file change?"])
+  stat{"Same stat data<br/>as the entry?"}
+  racy{"File at least as new<br/>as the index?"}
+  size{"Mode differs, or<br/>size differs with<br/>no conversion?"}
+  read["Read and hash the file,<br/>compare with the entry"]
+  clean(["Unchanged"])
+  dirty(["Changed"])
+
+  start --> stat
+  stat -- yes --> racy
+  stat -- no --> size
+  racy -- no --> clean
+  racy -- yes --> read
+  size -- yes --> dirty
+  size -- no --> read
+  read -- "same id" --> clean
+  read -- "different" --> dirty
+
+  %% @title Has a file changed?
+  %% @note The index keeps what `stat` reported when the entry was last known to
+  %%   match the file. If it still reports the same, the file need not be read,
+  %%   unless it is as new as the index itself.
+  %% @info stat One system call for each file. This is why `git status` in a large repository
+  %%   does not have to read every file.
+  %% @info racy A file can be edited twice within the resolution of a timestamp, so equal times
+  %%   prove nothing if the entry was recorded at the same moment as the
+  %%   edit. Git trusts the match only if the file is older than the index.
+  %%   .
+  %%   The problem is explained in
+  %%   [racy-git](https://github.com/git/git/blob/b8df996a24/Documentation/technical/racy-git.adoc).
+  %% @info size A new mode or type, such as a file that became executable, is a change whatever the content is.
+  %%   .
+  %%   If line endings or a filter may apply, the size on disk
+  %%   can differ although the stored content would be the same, so the file is read.
+  %% @info read If only the `stat` data had changed, a refresh saves the new data in the entry, so the next command does not
+  %%   have to read the file. See `ie_match_stat()` and `ie_modified()` in
+  %%   [read-cache.c](https://github.com/git/git/blob/b8df996a24/read-cache.c).

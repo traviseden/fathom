@@ -1,0 +1,38 @@
+flowchart LR
+  press(["Mouse button<br/>pressed"])
+  child["Next control, last one first,<br/>children before parents"]
+  hit{"Mouse inside, and<br/>filter not IGNORE?"}
+  target["gui_input signal,<br/>_gui_input()"]
+  accept{"accept_event()<br/>or filter STOP?"}
+  parent["Go to the parent"]
+  done(["Handled"])
+  rest(["Goes on to the<br/>unhandled callbacks"])
+
+  press --> child --> hit
+  hit -- no --> child
+  child -- "none left" --> rest
+  hit -- yes --> target --> accept
+  accept -- yes --> done
+  accept -- no --> parent --> target
+  parent -- "no parent left" --> rest
+
+  %% @title How a click finds its control
+  %% @note This happens before the unhandled callbacks, which is why a click on a
+  %%   button does not also fire the player's weapon when the game listens in
+  %%   `_unhandled_input()`.
+  %% @info child Children are drawn over their parent, and later children over earlier ones. The
+  %%   search runs the other way, so it normally finds what the user sees on top. It does not look at
+  %%   `z_index`, so a control raised with that can lose its click to one drawn behind it. Hidden
+  %%   controls are
+  %%   skipped. See `gui_find_control()` in
+  %%   [viewport.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/viewport.cpp).
+  %% @info hit Uses the control's `_has_point()`, so a script can give it another shape. A
+  %%   parent with `clip_contents` hides its children from clicks outside its rectangle.
+  %%   .
+  %%   `Label` ignores the mouse unless it is told otherwise.
+  %% @info target The control also becomes the mouse focus: it keeps getting the mouse events until
+  %%   the button is released, even when the mouse leaves it.
+  %% @info accept `STOP` is the default filter. An invisible full-screen control with `STOP` is a
+  %%   common reason for clicks that do not arrive. With `PASS` the parent gets a turn.
+  %%   A parent with `IGNORE` is passed over.
+  %% @info done The event goes no further, so `_unhandled_input()` does not see it.

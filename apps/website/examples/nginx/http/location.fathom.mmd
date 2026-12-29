@@ -1,0 +1,39 @@
+flowchart LR
+  uri(["Request URI"])
+  tree{"Walk the tree<br/>of prefixes"}
+  nested["Look inside for<br/>nested locations"]
+  skip{"Is it<br/>^~ ?"}
+  regex{"Regexes, then<br/>variables"}
+  use(["Use the match"])
+  longest(["Use the<br/>longest prefix"])
+
+  uri --> tree
+  tree -- "exact, with =" --> use
+  tree -- "longest prefix" --> nested
+  tree -- nothing --> regex
+  nested -- "decided there" --> use
+  nested -- undecided --> skip
+  skip -- yes --> longest
+  skip -- no --> regex
+  regex -- "first match" --> use
+  regex -- none --> longest
+
+  %% @title Which location handles a request
+  %% @note The tree of locations is built for each server after merging, by
+  %%   [ngx_http.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http.c).
+  %% @info tree Holds the `=` and prefix locations of a server. Their order in the file does not
+  %%   matter. Named locations such as `@fallback` are kept apart and only reached by an internal
+  %%   jump.
+  %% @info nested The whole search runs again inside the location that matched. A regex that matches
+  %%   in there wins over the regexes outside.
+  %% @info skip `^~` says that this prefix is good enough and regexes need not be tried.
+  %% @info regex The first match in the file wins, so here the order does matter. It also contains a
+  %%   search for nested locations.
+  %%   .
+  %%   After the regexes come locations such as `location $name`, which match when the
+  %%   variable is not empty and not `0`.
+  %% @info longest If no prefix matched either, the server's own settings are used.
+  %% @info uri One case ends early. If a location such as `/app/` hands requests to another server, a
+  %%   request for `/app` is answered with a redirect that adds the slash. See
+  %%   `ngx_http_core_find_location()` in
+  %%   [ngx_http_core_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_core_module.c).

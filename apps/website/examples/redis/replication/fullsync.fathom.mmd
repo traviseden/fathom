@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant main as Replica, main channel
+  participant rdb as Replica, RDB channel
+  participant master as Master
+  participant child as Child process
+
+  main->>master: PSYNC ? -1
+  master-->>main: +RDBCHANNELSYNC client-id
+  rdb->>master: second connection, same client-id
+  master->>child: fork()
+  par
+    child->>rdb: snapshot, straight to the socket
+  and
+    master->>main: new writes
+  end
+  main->>main: keep the writes in a buffer
+  rdb->>rdb: load the snapshot
+  main->>main: apply the buffer, then follow live
+
+  %% @title Full sync over two channels
+  %% @dive child ../persistence/rdb.fathom.mmd
+  %% @info main The new writes wait on the replica, not on the master. This saves memory on the master
+  %%   until the replica's own buffer is full. After that they pile up on the master.
+  %% @info rdb By default the snapshot is first stored in a file on the replica and then
+  %%   loaded. `repl-diskless-load` can change that.
+  %% @info master It waits 5 seconds by default before forking, so that other
+  %%   replicas can share the same snapshot.
+  %%   .
+  %%   If either side does not support or allow two channels, it answers
+  %%   `+FULLRESYNC` and sends both over one connection, the writes after the snapshot.
+  %%   The protocol is described in
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).

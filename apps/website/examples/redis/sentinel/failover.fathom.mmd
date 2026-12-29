@@ -1,0 +1,38 @@
+stateDiagram-v2
+  direction LR
+  up: Master is up
+  sdown: Down for me
+  odown: Down for the quorum
+  election: Election
+  promote: Promote a replica
+  reconf: Move the others
+
+  [*] --> up
+  up --> sdown: silent for 30 s
+  sdown --> up: answers
+  sdown --> odown: quorum agrees
+  odown --> election: new epoch
+  election --> odown: lost, wait
+  election --> promote: elected
+  promote --> reconf: INFO says master
+  reconf --> up: watch the new one
+
+  %% @title A Sentinel failover
+  %% @note Replicas that are down or were cut off from the master for too long are
+  %%   left out. Of the rest, the lowest `replica-priority` wins, then the most
+  %%   data, then the smallest run ID. A priority of 0 means never.
+  %%   .
+  %%   The leading Sentinel then sends `SLAVEOF NO ONE`, the older name of
+  %%   `REPLICAOF`, and checks with `INFO` that it worked.
+  %% @dive promote ../replication/promote.fathom.mmd
+  %% @info sdown One Sentinel's own view, called subjectively down. The time is
+  %%   `down-after-milliseconds`.
+  %% @info odown Called objectively down. The quorum is set for each master. It decides only
+  %%   when a failover may start.
+  %% @info election Winning takes a majority of all known Sentinels, and at least the
+  %%   quorum. Sentinels on the small side of a network split can therefore not
+  %%   promote anything. After a failed attempt this Sentinel waits for twice the failover
+  %%   timeout before the next one.
+  %% @info reconf A few at a time, set by `parallel-syncs`, because a replica may be unable
+  %%   to serve reads while it syncs. The state machine is in
+  %%   [sentinel.c](https://github.com/redis/redis/blob/3e14ddad96/src/sentinel.c).

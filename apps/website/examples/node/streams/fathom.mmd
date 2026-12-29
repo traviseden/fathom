@@ -1,0 +1,39 @@
+stateDiagram-v2
+  idle: Not started
+  flowing: Flowing
+  paused: Paused
+  ended: Ended
+  destroyed: Destroyed
+
+  [*] --> idle
+  idle --> flowing: on('data'), pipe(), resume()
+  idle --> paused: on('readable'), pause()
+  flowing --> paused: pause()
+  paused --> flowing: resume()
+  flowing --> ended: push(null), all data read
+  paused --> ended: push(null), all data read
+  ended --> destroyed: autoDestroy
+  idle --> destroyed: error or destroy()
+  flowing --> destroyed: error or destroy()
+  paused --> destroyed: error or destroy()
+  destroyed --> [*]
+
+  %% @title The life of a readable stream
+  %% @note Flowing, data is handed over as fast as it arrives. `readableFlowing` is
+  %%   `true`. If you call `resume()` without a `data` listener, the data is
+  %%   lost.
+  %%   .
+  %%   Paused, it collects in the buffer until it reaches the `highWaterMark`.
+  %%   Then the stream stops asking its source for more. You can take data out
+  %%   with `read()`.
+  %%   .
+  %%   A `readable` listener takes priority: while there is one, `resume()` does
+  %%   not make the stream flow.
+  %% @dive flowing ./backpressure.fathom.mmd
+  %% @dive paused ./read.fathom.mmd
+  %% @dive destroyed ./pipeline.fathom.mmd
+  %% @info idle `readable.readableFlowing` is `null`. Nobody has asked for data yet. Some sources, such
+  %%   as a socket, already fill the buffer.
+  %% @info ended The `end` event comes after the last piece of data has been read, not when the source
+  %%   is finished. A stream that nobody reads never ends. The code is in
+  %%   [readable.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/streams/readable.js).

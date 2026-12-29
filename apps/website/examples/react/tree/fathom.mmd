@@ -1,0 +1,55 @@
+classDiagram
+  direction LR
+  class ReactElement {
+    type
+    key
+    props
+  }
+  class Fiber {
+    tag
+    key
+    type
+    pendingProps
+    memoizedProps
+    memoizedState
+    lanes, childLanes
+    flags, subtreeFlags
+  }
+  class FiberRoot {
+    current
+    pendingLanes
+    containerInfo
+  }
+  class DOMNode {
+    Element or Text
+  }
+  class Hook {
+    memoizedState
+    queue
+  }
+  ReactElement ..> Fiber : creates or updates
+  FiberRoot --> Fiber : current
+  Fiber --> Fiber : child, sibling, return
+  Fiber --> Fiber : alternate
+  Fiber --> DOMNode : stateNode
+  Fiber --> Hook : memoizedState
+
+  %% @title Elements and fibers
+  %% @note There is one fiber per component, DOM element or piece of text, kept
+  %%   between renders. Text that is the only child of a DOM element does not get
+  %%   its own. It holds what an element cannot: state, pending work and links to
+  %%   its neighbours. See
+  %%   [ReactFiber.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiber.js).
+  %%   .
+  %%   `child`, `sibling` and `return` make the tree a linked list. React can
+  %%   stop at any fiber and continue later, which a chain of recursive function
+  %%   calls could not do.
+  %% @dive Hook ../hooks
+  %% @dive Fiber ./double.fathom.mmd
+  %% @info ReactElement What JSX evaluates to: a small object that describes what you want. A
+  %%   new one is made each time the JSX runs, and React does not modify it. See
+  %%   [ReactJSXElement.js](https://github.com/react/react/blob/599f5cd016/packages/react/src/jsx/ReactJSXElement.js).
+  %% @info FiberRoot Created by `createRoot`, one for each container. `pendingLanes` records
+  %%   which priorities still have work.
+  %% @info DOMNode Set for fibers that stand for a DOM element or text. For a class
+  %%   component, `stateNode` is the class instance. For a function component it is null.

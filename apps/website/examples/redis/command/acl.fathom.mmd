@@ -1,0 +1,37 @@
+classDiagram
+  direction LR
+  class client {
+    user
+    authenticated
+  }
+  class user {
+    name
+    flags
+    passwords
+    selectors
+  }
+  class aclSelector {
+    allowed_commands
+    allowed_firstargs
+    patterns
+    channels
+  }
+  class ACLLog {
+    denied attempts
+  }
+
+  client --> user : acts as
+  user --> aclSelector : any one may allow it
+  aclSelector ..> ACLLog : if all refuse
+
+  %% @title Who may do what
+  %% @info user Passwords are kept as SHA-256 hashes. A user can have several, so one can
+  %%   be replaced without a moment where nobody can log in.
+  %% @info aclSelector One complete set of rights: a bit for each command, then patterns
+  %%   for keys and for channels. A command is allowed if a single selector permits
+  %%   the command, all its keys and all its channels.
+  %%   .
+  %%   A user whose first selector allows everything skips the detailed check. See
+  %%   `ACLCheckAllUserCommandPerm()` in
+  %%   [acl.c](https://github.com/redis/redis/blob/3e14ddad96/src/acl.c).
+  %% @info ACLLog Read it with `ACL LOG`. It also records failed logins.

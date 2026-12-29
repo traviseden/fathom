@@ -1,0 +1,29 @@
+flowchart LR
+  tips(["Mark tip A as side 1,<br/>tip B as side 2"])
+  take["Take the commit with the<br/>highest generation"]
+  both{"Marked by<br/>both sides?"}
+  result["A candidate.<br/>Mark its parents stale"]
+  pass["Pass its marks<br/>to its parents"]
+  left{"Anything useful<br/>left?"}
+  reduce(["Merge bases: candidates<br/>no other can reach"])
+
+  tips --> take --> both
+  both -- yes --> result --> pass
+  both -- no --> pass
+  pass --> left
+  left -- yes --> take
+  left -- no --> reduce
+
+  %% @title Finding a merge base
+  %% @note With generation numbers, the queue gives children before their parents.
+  %%   Commits that are not in the commit-graph have no number, count as highest,
+  %%   and are ordered by date.
+  %% @dive take ./graph.fathom.mmd
+  %% @info both The first commits with both marks are normally common ancestors that no other
+  %%   common ancestor descends from. Wrong dates can break this, so the last step checks.
+  %% @info result Stale means an ancestor of a candidate, which cannot be a better answer. The
+  %%   walk can stop when only stale commits remain, or, with a commit-graph,
+  %%   when one side has nothing left to visit and no candidate is waiting.
+  %% @info reduce Usually one. If the branches were merged into each other before, there can be
+  %%   several. See `paint_down_to_common()` in
+  %%   [commit-reach.c](https://github.com/git/git/blob/b8df996a24/commit-reach.c).

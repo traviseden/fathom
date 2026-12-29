@@ -1,0 +1,33 @@
+flowchart LR
+  handler["A handler asks<br/>for the body"]
+  early["Take what arrived<br/>with the headers"]
+  read["Read into<br/>a buffer"]
+  more{"All of it?"}
+  full{"Buffer full?"}
+  file[("Temporary file")]
+  mode{"Buffering?"}
+  stream["Start the handler now,<br/>read as it sends"]
+  done["Call the handler's<br/>function"]
+
+  handler --> early --> mode
+  mode -- on --> read --> more
+  more -- no --> full
+  full -- yes --> file --> read
+  full -- no --> read
+  more -- yes --> done
+  mode -- off --> stream
+
+  %% @title Reading the request body
+  %% @dive done ../upstream
+  %% @info handler By default, nothing reads the body unless it is needed. If no handler wants it, it is
+  %%   thrown away. See
+  %%   [ngx_http_request_body.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_request_body.c).
+  %% @info read The buffer is `client_body_buffer_size`, by default two memory pages. Between
+  %%   reads the worker does other work, with `client_body_timeout` running.
+  %% @info file From then on, the body is a buffer that points at the file. A body larger than
+  %%   `client_max_body_size`, 1 MB by default, is refused with a 413.
+  %% @info mode `proxy_request_buffering` is on by default. A slow upload then keeps only nginx
+  %%   busy, and the upstream server gets the body in one go.
+  %% @info stream What was passed on is not kept, so if the upstream server fails after that, the
+  %%   request cannot be tried on another one. A body that had already arrived in full is treated as
+  %%   buffered.

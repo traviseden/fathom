@@ -1,0 +1,45 @@
+flowchart LR
+  subgraph bytes ["Bytes"]
+    direction TB
+    string["String"]
+    bitmap["Bitmap"]
+    hll["HyperLogLog"]
+  end
+  subgraph many ["Collections"]
+    direction TB
+    list["List"]
+    hash["Hash"]
+    set["Set"]
+    zset["Sorted set"]
+  end
+  subgraph indexed ["Looked up by position"]
+    direction TB
+    stream["Stream"]
+    array["Array"]
+  end
+  geo["Places<br/>GEOADD"]
+  listpack["Listpack<br/>while they are small"]
+
+  bitmap & hll -- "stored as a" --> string
+  geo -- "stored as a" --> zset
+  many --> listpack
+  stream -- "in a tree of" --> listpack
+
+  %% @title Data types and encodings
+  %% @dive string ./string.fathom.mmd
+  %% @dive bitmap ./bitmap.fathom.mmd
+  %% @dive hll ./hyperloglog.fathom.mmd
+  %% @dive list ./list.fathom.mmd
+  %% @dive hash ./hash.fathom.mmd
+  %% @dive set ./set.fathom.mmd
+  %% @dive zset ./zset.fathom.mmd
+  %% @dive stream ./stream.fathom.mmd
+  %% @dive array ./array.fathom.mmd
+  %% @dive geo ./geo.fathom.mmd
+  %% @info listpack All elements in one block of memory, each with its length. Finding one
+  %%   means scanning, which is fast while there are few, and it takes far less memory than
+  %%   a structure full of pointers. Each type has its own limit for changing to
+  %%   something else. See
+  %%   [listpack.c](https://github.com/redis/redis/blob/3e14ddad96/src/listpack.c).
+  %%   .
+  %%   `OBJECT ENCODING key` shows how a value is stored at the moment.

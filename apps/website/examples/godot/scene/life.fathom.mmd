@@ -1,0 +1,36 @@
+stateDiagram-v2
+  direction LR
+  state "Outside the tree" as orphan
+  state "In the tree" as inside
+  state "Ready" as ready
+  state "In the delete queue" as queued
+  state "Freed" as freed
+
+  [*] --> orphan: new() or instantiate()
+  orphan --> inside: add_child() on a node in the tree
+  inside --> ready: children are ready
+  ready --> orphan: remove_child()
+  ready --> queued: queue_free()
+  queued --> freed: end of the step
+  ready --> freed: free()
+  orphan --> queued: queue_free()
+  orphan --> freed: free()
+  freed --> [*]
+
+  %% @title The life of a node
+  %% @note `queue_free()` puts a node in a queue that is emptied when everything else
+  %%   in the step has finished with it. That is why it is safer than `free()`.
+  %% @dive inside ./ready.fathom.mmd
+  %% @info orphan A complete object that no tree calls. It gets no `_process()` and no input,
+  %%   and its children are outside with it. Added to a parent that is outside too, it enters together
+  %%   with that parent.
+  %%   .
+  %%   A `Node` is not reference counted. If it is removed and nobody frees it, it stays in
+  %%   memory.
+  %% @info ready From here on the tree calls its callbacks. Returning to the tree later skips
+  %%   `_ready()`.
+  %% @info queued The node still works for the rest of the step. The queue stores its id, not a
+  %%   pointer, so freeing it by hand in the meantime does no harm.
+  %% @info freed Its children are freed with it. A variable that still refers to it keeps
+  %%   the old id. `is_instance_valid()` says whether the object is still there. See
+  %%   [node.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/node.cpp).

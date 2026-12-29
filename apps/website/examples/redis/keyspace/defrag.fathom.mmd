@@ -1,0 +1,30 @@
+flowchart LR
+  start{"Over 10% and<br/>100 MB wasted?"}
+  scan["Scan a few keys"]
+  ask{"Would moving<br/>help?"}
+  move["Allocate, copy,<br/>free the old one"]
+  fix["Update the pointer<br/>that led to it"]
+  time{"Time used up?"}
+  rest(["Serve clients,<br/>continue later"])
+
+  start -- yes --> scan --> ask
+  ask -- yes --> move --> fix --> time
+  ask -- no --> time
+  time -- no --> scan
+  time -- yes --> rest --> scan
+
+  %% @title Active defragmentation
+  %% @info start Off by default, see `activedefrag`. After many deletions, memory pages may
+  %%   hold a few live values each. The allocator cannot return such a page to the system, so
+  %%   the process stays large.
+  %% @info ask Only the allocator knows. Redis asks jemalloc whether the page around this
+  %%   allocation is emptier than others, which is why the feature needs the bundled version
+  %%   of it. See
+  %%   [defrag.c](https://github.com/redis/redis/blob/3e14ddad96/src/defrag.c).
+  %% @info fix Every type has its own code for this, since every pointer inside a list, tree
+  %%   or table must be found and corrected.
+  %% @info time A slice normally takes 500 microseconds. The slices come more often the more
+  %%   memory is wasted, from 1% to 25% of the CPU. While a child process is saving, the
+  %%   work is paused, because moving values would make the kernel copy pages.
+  %%   .
+  %%   The cycle ends when everything has been scanned once.

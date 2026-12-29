@@ -1,0 +1,28 @@
+stateDiagram-v2
+  direction LR
+  state "Active, by priority" as active
+  state "Being scheduled" as flight
+  state "Unschedulable" as unsched
+  state "Backing off" as backoff
+  [*] --> active: new pod
+  active --> flight: popped
+  flight --> [*]: bound
+  flight --> unsched: rejected by a plugin
+  flight --> backoff: error, or cluster changed
+  unsched --> backoff: a relevant event
+  unsched --> active: relevant, backoff over
+  backoff --> active: 1 to 10 seconds later
+
+  %% @title The scheduling queue
+  %% @note Events that arrive meanwhile are kept. If one of them could help this Pod,
+  %%   the Pod does not go to the unschedulable set, so no wake-up is lost.
+  %% @dive flight ./pick.fathom.mmd
+  %% @info active A heap with the highest priority first. Pods of equal priority go in the order they
+  %%   were queued.
+  %% @info unsched The queue remembers which plugins rejected the Pod. Each plugin names the events
+  %%   that could change its answer, and can look at the object: a new node only wakes the Pod if
+  %%   it is large enough. After five minutes the Pod is retried anyway.
+  %% @info backoff The wait doubles with each failed attempt. If the active queue is empty, the
+  %%   scheduler takes a Pod from here early, unless it is backing off after an error.
+  %%   .
+  %%   See [scheduling_queue.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/scheduler/backend/queue/scheduling_queue.go).

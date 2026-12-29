@@ -1,0 +1,43 @@
+flowchart TD
+  cmd["git command<br/>git.c, builtin/*.c"]
+  worktree[("Working tree")]
+  index["Index<br/>the next commit"]
+  commit["Commit"]
+  merge["Merge"]
+  rebase["Rebase"]
+  walk["Revision walk<br/>log, rev-list"]
+  transport["Fetch and push"]
+  refs["Refs<br/>branches, tags, HEAD"]
+  objects["Objects<br/>blob, tree, commit, tag"]
+  odb[("Object database<br/>loose files and packs")]
+  maint["Maintenance<br/>repack, expire"]
+
+  cmd --> index & walk & transport & merge & rebase
+  worktree <-- "add, switch" --> index
+  index --> commit
+  commit --> refs
+  commit --> objects
+  merge --> objects
+  rebase --> merge
+  walk --> refs
+  walk --> objects
+  transport --> odb
+  refs -- "name" --> objects
+  objects -- "stored in" --> odb
+  maint --> odb
+
+  %% @title Git
+  %% @note A ref is a name for an object. Everything that no ref, reflog or index
+  %%   entry leads to can eventually be deleted by maintenance.
+  %% @dive cmd ./cli
+  %% @dive worktree ./checkout
+  %% @dive index ./index
+  %% @dive commit ./commit
+  %% @dive merge ./merge
+  %% @dive rebase ./rebase
+  %% @dive walk ./walk
+  %% @dive transport ./transport
+  %% @dive refs ./refs
+  %% @dive objects ./objects
+  %% @dive odb ./odb
+  %% @dive maint ./maintenance

@@ -1,0 +1,59 @@
+classDiagram
+  class BaseObject {
+    persistent_handle_
+    MakeWeak()
+  }
+  class AsyncWrap {
+    async id
+    context frame
+    MakeCallback()
+  }
+  class HandleWrap {
+    uv_handle_t
+    Close()
+  }
+  class ReqWrap {
+    uv request
+    Dispatch()
+  }
+  class LibuvStreamWrap {
+    ReadStart()
+    ReadStop()
+  }
+  class TCPWrap
+  class FSReqCallback
+  class MessagePort
+  class CryptoJob
+  class ModuleWrap
+
+  BaseObject <|-- AsyncWrap
+  BaseObject <|-- ModuleWrap
+  AsyncWrap <|-- HandleWrap
+  AsyncWrap <|-- ReqWrap
+  AsyncWrap <|-- CryptoJob
+  HandleWrap <|-- LibuvStreamWrap
+  HandleWrap <|-- MessagePort
+  LibuvStreamWrap <|-- TCPWrap
+  ReqWrap <|-- FSReqCallback
+
+  %% @title Native objects
+  %% @note `AsyncWrap` adds what is needed to call back later: an id for
+  %%   `async_hooks`, and the `AsyncLocalStorage` context from the moment the
+  %%   object was made.
+  %% @dive AsyncWrap ../context
+  %% @dive LibuvStreamWrap ../io/socket.fathom.mmd
+  %% @dive CryptoJob ./crypto.fathom.mmd
+  %% @dive MessagePort ../parallel/message.fathom.mmd
+  %% @dive ModuleWrap ../modules/esm.fathom.mmd
+  %% @info BaseObject Ties a C++ object to a JavaScript object, which holds a pointer back in a hidden
+  %%   slot. When the link is weak,
+  %%   garbage collecting the JavaScript side deletes the C++ side. See
+  %%   [base_object.h](https://github.com/nodejs/node/blob/56d3b8863d/src/base_object.h).
+  %% @info HandleWrap Something that stays open, such as a socket or a server. While it is active, such
+  %%   as a server that is listening, it keeps the process running, unless you call `unref()` on it.
+  %% @info ReqWrap One operation with one result, such as opening a file or connecting. It is kept alive
+  %%   until the result
+  %%   arrives.
+  %% @info TCPWrap Sits below a class template named `ConnectionWrap`, shared with pipes and left out
+  %%   here. This is the `_handle` of a
+  %%   `net.Socket`.

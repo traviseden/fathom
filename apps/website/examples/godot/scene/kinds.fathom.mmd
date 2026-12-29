@@ -1,0 +1,35 @@
+classDiagram
+  direction LR
+  Node <|-- CanvasItem
+  Node <|-- Node3D
+  Node <|-- AnimationMixer
+  Node <|-- NavigationAgent3D
+  Node <|-- MultiplayerSynchronizer
+  CanvasItem <|-- Control
+  CanvasItem <|-- Node2D
+  Node2D <|-- TileMapLayer
+  Node3D <|-- VisualInstance3D
+  Node3D <|-- CollisionObject3D
+  Node3D <|-- AudioStreamPlayer3D
+
+  %% @title Kinds of nodes
+  %% @note A `Node` is a name, a parent, children and callbacks. A plain `Node` has
+  %%   no position, which makes it a good place for logic. See
+  %%   [node.h](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/node.h).
+  %%   .
+  %%   `CanvasItem` is everything drawn in 2D. It has two branches with different
+  %%   ideas of a position. `CollisionObject3D` is for bodies and areas. The 2D
+  %%   ones hang under `Node2D` in the same way. `Control` is for the user
+  %%   interface, with a rectangle that a container can set.
+  %% @dive Node ./life.fathom.mmd
+  %% @dive CanvasItem ../render/canvas.fathom.mmd
+  %% @dive Control ./layout.fathom.mmd
+  %% @dive TileMapLayer ./tilemap.fathom.mmd
+  %% @dive Node3D ./transform.fathom.mmd
+  %% @dive VisualInstance3D ../render/mesh.fathom.mmd
+  %% @dive CollisionObject3D ../physics
+  %% @dive AnimationMixer ./animation.fathom.mmd
+  %% @dive AudioStreamPlayer3D ../audio/spatial.fathom.mmd
+  %% @dive NavigationAgent3D ../navigation
+  %% @dive MultiplayerSynchronizer ../network/sync.fathom.mmd
+  %% @info Node2D Game objects in 2D. Has a position, a rotation and a scale.

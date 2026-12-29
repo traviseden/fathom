@@ -1,0 +1,32 @@
+flowchart LR
+  light(["A light with<br/>a shadow"])
+  kind{"Directional?"}
+  cascades["Split the view by distance,<br/>one map for each part"]
+  size["How large is it<br/>on the screen?"]
+  slot["Find a square of that size<br/>in the atlas, or two<br/>for an omni light"]
+  dirty{"Light or a caster changed,<br/>or a new square?"}
+  keep["Keep last frame's map"]
+  draw["Draw the casters' depth"]
+  use(["Read by the<br/>lighting code"])
+
+  light --> kind
+  kind -- yes --> cascades --> draw
+  kind -- no --> size --> slot --> dirty
+  dirty -- no --> keep --> use
+  dirty -- yes --> draw --> use
+
+  %% @title Shadow maps
+  %% @note Each light that needs it draws the scene from its own position into a
+  %%   shadow atlas.
+  %% @info cascades The sun reaches everything, so one map would be too coarse close to the camera. By
+  %%   default there are 4 parts, and the near ones are small and sharp. They are drawn every frame.
+  %% @info size A lamp far away gets a small square. See
+  %%   [renderer_scene_cull.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_scene_cull.cpp).
+  %% @info slot All other lights of a viewport share one texture. It has four quarters, and each is
+  %%   divided into squares of one size. If all are taken, the light that has been out of view for the
+  %%   longest time gives up its square, unless it got it only a moment ago. If none is out of view, no
+  %%   new square is given. See
+  %%   [light_storage.cpp](https://github.com/godotengine/godot/blob/b729a56c89/servers/rendering/renderer_rd/storage_rd/light_storage.cpp).
+  %% @info keep Why a lamp in a room where nothing moves has an almost free shadow.
+  %% @info draw A spot light needs one view. An omni light needs six for a cube or two for a pair of half
+  %%   spheres. An area light needs one.

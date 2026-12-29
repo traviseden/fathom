@@ -1,0 +1,47 @@
+flowchart LR
+  user(["fs.readFile()"])
+  subgraph down["On the way down"]
+    direction TB
+    lib["lib/fs.js<br/>check the arguments"]
+    binding["internalBinding('fs')"]
+    cpp["C++ function<br/>src/node_file.cc"]
+    permission["Permission check"]
+    lib --> binding --> cpp --> permission
+  end
+  sync["Do it now,<br/>return a value"]
+  wrap["Wrap object<br/>one per operation"]
+  subgraph up["On the way back"]
+    direction TB
+    uv["libuv<br/>event loop"]
+    callback["MakeCallback()<br/>back into JavaScript"]
+    ticks["Drain nextTick<br/>and promises"]
+    uv --> callback --> ticks
+  end
+  addon(["Your own addon"])
+
+  user --> down
+  down -- "Sync functions" --> sync
+  down -- "the rest" --> wrap --> up
+  addon -. "much the same" .-> wrap
+
+  %% @title From JavaScript to C++ and back
+  %% @note `internalBinding()` is how JavaScript in `lib` reaches C++. It is created
+  %%   by the first of the main startup scripts,
+  %%   [realm.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/bootstrap/realm.js).
+  %% @dive user ../io/readfile.fathom.mmd
+  %% @dive addon ./addon.fathom.mmd
+  %% @dive permission ../permission
+  %% @dive wrap ./wrap.fathom.mmd
+  %% @dive uv ../loop
+  %% @dive ticks ../loop/ticks.fathom.mmd
+  %% @info lib Most of an API lives in JavaScript: defaults, argument checks and error messages. C++ is left
+  %%   with the part that needs the operating system or V8.
+  %% @info binding Returns an object whose properties are C++ functions, and keeps it for the next caller. Your code cannot
+  %%   call it. The deprecated `process.binding()` still gives access to some of the bindings. It is created in
+  %%   [realm.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/bootstrap/realm.js), on top of the
+  %%   list of bindings in [node_binding.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_binding.cc).
+  %% @info cpp Gets its arguments as V8 values and converts them. Some small, busy functions also have a second version for V8's
+  %%   *Fast API*, which optimized code can call directly with plain C types.
+  %% @info callback Most returns to JavaScript that end an asynchronous operation come through here. Timers and some promises use the same scope without it. It restores the `AsyncLocalStorage`
+  %%   context, calls your function, and then drains the queues. See
+  %%   [callback.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/api/callback.cc).

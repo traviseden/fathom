@@ -1,0 +1,35 @@
+flowchart LR
+  start(["Access phase"])
+  ip["access<br/>allow, deny"]
+  basic["auth_basic<br/>password file"]
+  sub["auth_request<br/>ask a subrequest"]
+  mode{"satisfy"}
+  all["all<br/>first refusal ends it"]
+  any["any<br/>first approval ends it"]
+  go(["Go on to<br/>precontent"])
+  stop(["401, 403<br/>or 407"])
+
+  start --> ip --> basic --> sub
+  ip & basic & sub -- "each answer" --> mode
+  mode --> all & any
+  all -- "none refused" --> go
+  all -- refused --> stop
+  any -- approved --> go
+  any -- "only refusals" --> stop
+
+  %% @title Access control
+  %% @note `auth_request` sends a request to the given URI. A 2xx answer approves,
+  %%   401 or 403 refuses, and anything else is treated as an error. The module
+  %%   is built only on request, with `--with-http_auth_request_module`.
+  %% @dive sub ./subrequest.fathom.mmd
+  %% @dive go ./phases.fathom.mmd
+  %% @info start Subrequests skip this phase, since the main request has already been through it.
+  %% @info ip Checks rules in order and stops at the first that matches the client address.
+  %% @info mode A module can also decline, which means it has no opinion. If they all decline the
+  %%   request goes on. See `ngx_http_core_access_phase()` in
+  %%   [ngx_http_core_module.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_core_module.c).
+  %% @info any A refusal is remembered while the rest are asked. A step called post-access turns
+  %%   it into the answer if nobody approved.
+  %% @info stop 407 is the answer of `auth_basic` when nginx is used as a proxy with `CONNECT`.
+  %%   .
+  %%   A 401 can be held back for a while with `auth_delay`, to slow down guessing.

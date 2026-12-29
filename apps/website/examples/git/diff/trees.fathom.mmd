@@ -1,0 +1,31 @@
+flowchart LR
+  start(["Two tree ids"])
+  next["Look at the next name<br/>in both trees"]
+  who{"Which name<br/>comes first?"}
+  added["Added"]
+  deleted["Deleted"]
+  equal{"Same id<br/>and mode?"}
+  skip["Skip it, with<br/>all below it"]
+  kind{"Directory?"}
+  changed["Modified file"]
+
+  start --> next --> who
+  who -- "new tree's" --> added
+  who -- "old tree's" --> deleted
+  who -- "same name" --> equal
+  equal -- yes --> skip
+  equal -- no --> kind
+  kind -- no --> changed
+  kind -- "yes, compare the subtrees" --> start
+
+  %% @title Comparing two trees
+  %% @note Equal ids mean equal content. In a repository with 100,000 files, a commit
+  %%   that changes one of them is compared with its parent by reading only the
+  %%   trees on the way to that file.
+  %% @dive changed ./lines.fathom.mmd
+  %% @dive skip ../objects
+  %% @info next Entries in a tree are sorted, so one pass over both lists finds every
+  %%   difference, as when merging two sorted lists. See `ll_diff_tree_paths()` in
+  %%   [tree-diff.c](https://github.com/git/git/blob/b8df996a24/tree-diff.c).
+  %% @info added An added or deleted directory is opened too, and each file in it is
+  %%   listed.

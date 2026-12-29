@@ -1,0 +1,42 @@
+flowchart LR
+  hash["Hash the key"]
+  moved{"Resizing, bucket<br/>already moved?"}
+  old["Old table"]
+  next["New table"]
+  subgraph bucket ["Bucket, 64 bytes"]
+    direction TB
+    tags["Compare 7 tags,<br/>one byte each"]
+    compare["Tag matches:<br/>compare the key"]
+  end
+  child["Child bucket,<br/>if there is one"]
+  found(["Found"])
+
+  hash --> moved
+  moved -- no --> old --> tags
+  moved -- yes --> next --> tags
+  tags --> compare
+  compare -- "same" --> found
+  bucket -- "not here" --> child
+  child -- "look there too" --> bucket
+
+  %% @title Looking up a key
+  %% @note The same table holds the keys of a database and the contents of large
+  %%   hashes and sets. A set uses it with members but no values.
+  %%   .
+  %%   A hash or set that has grown into a table is not turned back into a
+  %%   smaller form. One near the limit would otherwise be converted again and
+  %%   again.
+  %% @dive moved ./rehash.fathom.mmd
+  %% @dive found ./kvobj.fathom.mmd
+  %% @info hash Some bits of the hash choose the bucket and one byte of it is the tag. The
+  %%   table is an array of 64-byte buckets, the usual size of a cache line. On 64-bit
+  %%   builds a bucket has room for 7 pointers and their tags.
+  %%   .
+  %%   The design is explained at the top of
+  %%   [dict.c](https://github.com/redis/redis/blob/3e14ddad96/src/dict.c).
+  %% @info tags The tags are in the bucket itself, so most entries that do not match are
+  %%   ruled out without following their pointers.
+  %% @info child A full bucket turns its last slot into a pointer to another bucket.
+  %%   Entries are moved up when others are deleted, so these chains stay short.
+  %% @info old During a resize, a key that is not in the old table is also looked for in
+  %%   the new one before the answer is that it does not exist.

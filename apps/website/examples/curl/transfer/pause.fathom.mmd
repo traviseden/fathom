@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant app as Application
+  participant writers as Client writers
+  participant xfer as Transfer
+  participant filters as Filters
+  participant server as Server
+
+  server-->>filters: data
+  filters-->>writers: data
+  writers->>app: write callback
+  app-->>writers: CURL_WRITEFUNC_PAUSE
+  writers->>xfer: stop receiving
+  xfer->>filters: paused, tell the server
+  writers->>writers: keep what has arrived
+  Note over server: its window fills up, it stops sending
+  app->>xfer: curl_easy_pause(CURLPAUSE_CONT)
+  xfer->>filters: continue
+  writers->>app: first, the data that was kept
+  server-->>filters: more data
+
+  %% @title Pausing
+  %% @note A small compressed body can grow enormously. When the application pauses,
+  %%   compressed data is held back before it is unpacked.
+  %% @dive writers ./receive.fathom.mmd
+  %% @info app Returns this when it cannot take more now, for example because its own
+  %%   disk or client is slower than the network. Sending can be paused in the
+  %%   same way from the read callback.
+  %% @info xfer Its socket is no longer watched while it is paused, except with HTTP/3,
+  %%   which has to keep its connection going.
+  %%   .
+  %%   See `Curl_xfer_pause_recv()` in [transfer.c](https://github.com/curl/curl/blob/460c958455/lib/transfer.c).
+  %% @info filters With HTTP/2 only this transfer's stream is held back. With
+  %%   HTTP/1.1 curl stops reading, and TCP does the rest.

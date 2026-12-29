@@ -1,0 +1,34 @@
+flowchart LR
+  headers(["Response headers"])
+  mode{"How to relay?"}
+  buffered["Buffered<br/>read ahead of the client"]
+  unbuffered["Unbuffered<br/>pass on as it arrives"]
+  upgraded["Upgraded<br/>bytes both ways"]
+  accel["X-Accel-Redirect<br/>serve another URI"]
+  finish["End of response"]
+  keep["Keep the connection,<br/>if it can be reused"]
+  close["Close it"]
+
+  headers --> mode
+  mode -- default --> buffered
+  mode -- "proxy_buffering off" --> unbuffered
+  mode -- "101, and the client<br/>asked for it" --> upgraded
+  headers -- "if present" --> accel
+  buffered & unbuffered --> finish --> keep
+  upgraded -- "either side closes" --> close
+
+  %% @title Relaying a response
+  %% @note Body bytes that arrive together with the response headers are kept and
+  %%   passed on first. See `ngx_http_upstream_send_response()` in
+  %%   [ngx_http_upstream.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_upstream.c).
+  %% @dive buffered ./buffering.fathom.mmd
+  %% @dive keep ./keepalive.fathom.mmd
+  %% @dive accel ../http/static.fathom.mmd
+  %% @dive finish ../http/finish.fathom.mmd
+  %% @info unbuffered One buffer is used, and each piece is flushed to the client at once. It suits
+  %%   responses that trickle, such as server-sent events. The server can ask for it
+  %%   itself with `X-Accel-Buffering: no`.
+  %% @info upgraded How WebSocket works. nginx forwards the client's `Upgrade` header only if the
+  %%   configuration says so. After a 101 answer it copies bytes in both directions without
+  %%   looking at them. If the upstream server is silent for longer than `proxy_read_timeout`, the
+  %%   connection ends. It is never kept for another request.

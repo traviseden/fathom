@@ -1,0 +1,29 @@
+flowchart TD
+  submit(["Submit event"])
+  own["React does not<br/>call the action"]
+  native["Browser submits<br/>as usual"]
+  data["preventDefault(), and<br/>collect the FormData"]
+  run["Call the action<br/>in a transition"]
+  status["useFormStatus()<br/>pending is true"]
+  reset(["Reset the form<br/>when it is done"])
+
+  submit -- "onSubmit called<br/>preventDefault()" --> own
+  submit -- "action is a<br/>function" --> data
+  submit -- "action is<br/>a URL" --> native
+  data --> run --> reset
+  data --> status
+  own -. "if onSubmit started<br/>a transition" .-> status
+
+  %% @title Form actions
+  %% @dive run ../transitions/actions.fathom.mmd
+  %% @info submit Handled by
+  %%   [FormActionEventPlugin.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/plugins/FormActionEventPlugin.js),
+  %%   after your own `onSubmit`. A `formAction` on the button that was pressed wins over the form's `action`.
+  %% @info status The state belongs to the form's own fiber, which gets hooks the first time this is
+  %%   needed. `useFormStatus` reads it like a context, so it only works in a component inside the
+  %%   form. See `startHostTransition` in
+  %%   [ReactFiberHooks.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberHooks.js).
+  %% @info reset Calls the form's own `reset()`, so fields React does not control go back to their
+  %%   default values. A page
+  %%   load after a normal submit would have the same effect. It is part of the transition, so
+  %%   it happens in the same commit as the result.

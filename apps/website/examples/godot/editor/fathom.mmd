@@ -1,0 +1,39 @@
+flowchart TD
+  exe(["The same program,<br/>built with editor code"])
+  node["EditorNode<br/>a node in a SceneTree"]
+  edited["Edited scene<br/>in its own viewport"]
+  inspector["Inspector<br/>properties from ClassDB"]
+  undo["Undo history"]
+  plugins["Editor plugins<br/>also written in GDScript"]
+  fs["EditorFileSystem<br/>scan and import"]
+  run["Run the project"]
+  game(["Game<br/>another process"])
+  export["Export"]
+
+  exe --> node
+  node --> edited & plugins & fs & run & export
+  inspector -- "changes go through" --> undo --> edited
+  node --> inspector
+  run -- "starts" --> game
+  game <-- "debugger messages" --> node
+
+  %% @title The editor
+  %% @note The inspector has no list of what a node can do. It asks the object for
+  %%   its properties, so exported script variables and extension classes show up
+  %%   by themselves.
+  %%   .
+  %%   The nodes of the edited scene are real, but scripts do not run in the
+  %%   editor unless they are marked `@tool`.
+  %% @dive exe ./compile.fathom.mmd
+  %% @dive undo ./undo.fathom.mmd
+  %% @dive game ./debugger.fathom.mmd
+  %% @dive edited ../scene
+  %% @dive export ./export.fathom.mmd
+  %% @dive fs ../resources/import.fathom.mmd
+  %% @dive inspector ../core
+  %% @info node The editor is a Godot application. Its docks and buttons are ordinary `Control`
+  %%   nodes, drawn by the same renderer as a game. See
+  %%   [editor_node.cpp](https://github.com/godotengine/godot/blob/b729a56c89/editor/editor_node.cpp).
+  %% @info run Starts the same executable with `--path` and `--remote-debug`, so a crash in the
+  %%   game does not take the editor down. See
+  %%   [editor_run.cpp](https://github.com/godotengine/godot/blob/b729a56c89/editor/run/editor_run.cpp).

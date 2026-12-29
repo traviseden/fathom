@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant client as Client
+  participant io as I/O thread
+  participant main as Main thread
+
+  client->>io: GET name
+  io->>io: read, parse, find the command
+  io->>io: stop reading this client
+  io->>main: put the client in a list
+  Note over io,main: a mutex guards the list
+  main->>main: prefetch the keys of a batch
+  main->>main: check and run the command
+  main->>main: reply goes into the buffer
+  main->>io: put the client in a list
+  io->>client: write the reply
+  io->>io: read again
+
+  %% @title Handing a client over
+  %% @note The whole client changes hands, so its fields need no locks. Only the
+  %%   lists do. Clients travel in batches. A sleeping thread is woken with a
+  %%   notification, a busy one is not.
+  %% @dive main ./checks.fathom.mmd
+  %% @info io Each has its own event loop, and a client goes to the thread with the
+  %%   fewest clients. It keeps reading from its other clients meanwhile.
+  %%   .
+  %%   See [iothread.c](https://github.com/redis/redis/blob/3e14ddad96/src/iothread.c).

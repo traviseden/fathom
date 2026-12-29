@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant curl as HTTP-PROXY filter
+  participant proxy as Proxy
+  participant server as Server
+
+  curl->>proxy: connect, plus TLS for an HTTPS proxy
+  curl->>proxy: CONNECT curl.se:443
+  opt the proxy wants a login
+    proxy-->>curl: 407 Proxy Authentication Required
+    curl->>proxy: CONNECT with Proxy-Authorization
+  end
+  proxy->>server: open a TCP connection
+  proxy-->>curl: 200, the tunnel is open
+  curl->>server: TLS handshake, through the tunnel
+  curl->>server: HTTP request, through the tunnel
+
+  %% @title Tunneling through a proxy
+  %% @info curl Picks a second filter that speaks the proxy's version of HTTP:
+  %%   `H1-PROXY`, `H2-PROXY` or `H3-PROXY`. That one sends `CONNECT` and stays
+  %%   in the chain afterwards.
+  %%   .
+  %%   See [http_proxy.c](https://github.com/curl/curl/blob/460c958455/lib/http_proxy.c) and [cf-h1-proxy.c](https://github.com/curl/curl/blob/460c958455/lib/cf-h1-proxy.c).
+  %% @info proxy An `http://` URL normally does not use a tunnel. curl then sends the
+  %%   whole request to the proxy, which makes its own. A tunnel is used for
+  %%   `https://`, for protocols the proxy cannot speak, and with
+  %%   `--proxytunnel`.
+  %% @info server Sees a connection from the proxy. The proxy sees the server's name and
+  %%   port, but not the content when TLS is used.

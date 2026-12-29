@@ -1,0 +1,32 @@
+flowchart TB
+  subgraph server["Is this the right server?"]
+    direction LR
+    hello["SSH handshake"] --> finger{"Fingerprint<br/>given?"}
+    finger -- yes --> match["Must equal the<br/>server's key"]
+    finger -- no --> known["Must be accepted<br/>by known_hosts"]
+  end
+  subgraph user["Log in, first method that works"]
+    direction LR
+    key["Public key"] -- "or" --> password["Password"] -- "or" --> agent["ssh-agent"] -- "or" --> keyboard["Keyboard-<br/>interactive"]
+  end
+  ready(["Logged in"])
+  fail(["Fail"])
+
+  server -- "yes" --> user
+  server -- "no" --> fail
+  user -- "one worked" --> ready
+  user -- "none" --> fail
+
+  %% @title Connecting with SSH
+  %% @info hello A library does the work, libssh2 or libssh. This picture follows
+  %%   libssh2. SSH has its own encryption, so there is no SSL filter.
+  %%   .
+  %%   See [libssh2.c](https://github.com/curl/curl/blob/460c958455/lib/vssh/libssh2.c).
+  %% @info finger `CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256` or its MD5 variant. If it
+  %%   matches, the known hosts are not checked.
+  %% @info known The command uses `~/.ssh/known_hosts`, and `--insecure` skips this
+  %%   check. With libcurl the application has to set `CURLOPT_SSH_KNOWNHOSTS`.
+  %%   Without it every server is accepted, unless the application checks the
+  %%   key in a callback.
+  %% @info key A method is tried when the application allows it and the server offers
+  %%   it. The first one that works ends the search.

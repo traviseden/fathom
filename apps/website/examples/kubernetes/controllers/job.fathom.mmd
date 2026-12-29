@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph run["Keep enough pods running"]
+    direction LR
+    done{"Finished?"}
+    want["Wanted: parallelism, or<br/>what is left to do"]
+    create["Create pods<br/>with a finalizer"]
+    done -- "no" --> want --> create
+  end
+  subgraph track["Count finished pods exactly once"]
+    direction LR
+    count["Finished pods<br/>with a finalizer"]
+    record["Write their UIDs<br/>to the Job's status"]
+    strip["Remove their<br/>finalizers"]
+    total["Add them to<br/>the counters"]
+    final["Complete<br/>or Failed"]
+    count --> record --> strip --> total
+    total -- "if finished" --> final
+  end
+  run --> track
+
+  %% @title Job controller
+  %% @dive create ../apply/pod.fathom.mmd
+  %% @dive strip ../apiserver/delete.fathom.mmd
+  %% @info count A finished Pod may be deleted by anyone. The finalizer keeps the object until the Job
+  %%   controller has
+  %%   counted it.
+  %% @info record The three steps make the count exact. If the controller stops between any two of them, the
+  %%   UIDs in `status.uncountedTerminatedPods` show what was already seen, and no Pod is counted twice.
+  %%   An Indexed Job records
+  %%   successes by index in `completedIndexes` instead.
+  %% @info want After a failure the next Pod waits 10 seconds, then twice as long each time, up to 10 minutes.
+  %% @info done Failed once more than `backoffLimit` Pods have failed, 6 by default, or when
+  %%   `activeDeadlineSeconds` has passed. With `restartPolicy: OnFailure`, restarts of containers count
+  %%   towards the limit too. A `podFailurePolicy` can ignore some failures, such as evictions, or
+  %%   end the Job at once.
+  %%   .
+  %%   See
+  %%   [job_controller.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/controller/job/job_controller.go).

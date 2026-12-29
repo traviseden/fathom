@@ -1,0 +1,33 @@
+flowchart LR
+  subgraph now["During the request"]
+    direction TB
+    run["als.run(user, handler)"]
+    frame["New frame<br/>copy, plus als = user"]
+    slot[("Current frame<br/>a slot inside V8")]
+    run --> frame --> slot
+  end
+  subgraph saved["Remember it"]
+    direction TB
+    promise["await, then()<br/>V8 does it"]
+    tick["nextTick, timers<br/>the queue entry"]
+    native["Sockets, files<br/>AsyncWrap in C++"]
+  end
+  restore["Put the frame back<br/>before the callback"]
+  get(["als.getStore()<br/>is user again"])
+
+  now --> saved --> restore --> get
+
+  %% @title AsyncLocalStorage
+  %% @note Most programs need `AsyncLocalStorage` for one thing: to keep a request id
+  %%   at hand. It does not use `async_hooks`.
+  %% @dive native ../bindings/wrap.fathom.mmd
+  %% @dive restore ./hooks.fathom.mmd
+  %% @info run Everything started inside `handler`, however deep, sees `user`. Requests that overlap each see their own.
+  %% @info frame A map from each `AsyncLocalStorage` to its value. `run()` makes a new map instead of changing the old one, so callbacks that remember the old one are not affected.
+  %%   .
+  %%   It is a short file:
+  %%   [async_context_frame.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/async_context_frame.js).
+  %% @info slot V8 calls it *continuation-preserved embedder data*. Reading it costs very little.
+  %% @info promise V8 stores the slot with each promise reaction and puts it back by itself. No JavaScript in Node runs for this, which is why using it with `await` is cheap.
+  %% @info tick See `processTicksAndRejections()` in
+  %%   [task_queues.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/process/task_queues.js). Timers and immediates do the same.

@@ -1,0 +1,40 @@
+flowchart LR
+  want(["CONNECT state"])
+  fresh{"Reuse<br/>allowed?"}
+  match["Look for a match<br/>in the pool"]
+  found{"Found?"}
+  limits{"Under the<br/>limits?"}
+  evict["Close the<br/>oldest idle one"]
+  use(["Use it"])
+  wait(["PENDING<br/>wait"])
+  setup["Add a new one<br/>and set it up"]
+
+  want --> fresh
+  fresh -- yes --> match --> found
+  fresh -- no --> limits
+  found -- yes --> use
+  found -- no --> limits
+  found -- "maybe soon" --> wait
+  limits -- yes --> setup
+  limits -- no --> evict
+  evict -- "found one" --> limits
+  evict -- "all are busy" --> wait
+
+  %% @title Getting a connection
+  %% @note A new connection costs several round trips for TCP and TLS. This is why
+  %%   libcurl looks in the pool first, and why using one handle for many
+  %%   requests is faster than making a new handle for each.
+  %%   .
+  %%   See [url.c](https://github.com/curl/curl/blob/460c958455/lib/url.c) and
+  %%   [conncache.c](https://github.com/curl/curl/blob/460c958455/lib/conncache.c).
+  %% @dive match ./reuse.fathom.mmd
+  %% @dive setup ../filters/setup.fathom.mmd
+  %% @dive use ./life.fathom.mmd
+  %% @info fresh Not with `CURLOPT_FRESH_CONNECT`, which asks for a new connection, or
+  %%   with `CURLOPT_CONNECT_ONLY`. The first one does not count for a
+  %%   request that follows a redirect.
+  %% @info limits `CURLMOPT_MAX_HOST_CONNECTIONS` and
+  %%   `CURLMOPT_MAX_TOTAL_CONNECTIONS`. Neither is set by default.
+  %% @info wait With `CURLOPT_PIPEWAIT` a transfer also waits here while another
+  %%   connection to the same server is still being set up, because it may turn
+  %%   out to speak HTTP/2.

@@ -1,0 +1,34 @@
+sequenceDiagram
+  participant a as Client A
+  participant server as Server
+  participant keys as db->blocking_keys
+  participant b as Client B
+
+  a->>server: BLPOP jobs 0
+  server->>keys: list is empty, add A under jobs
+  Note over a,server: A waits, others are served
+  b->>server: LPUSH jobs x
+  server->>keys: is anyone waiting for jobs?
+  keys-->>server: yes, mark jobs as ready
+  server->>server: finish LPUSH
+  server->>server: run A's BLPOP again
+  server-->>a: jobs, x
+  server-->>b: 1
+
+  %% @title A command that waits
+  %% @note A client can wait inside a command such as `BLPOP`, while the server goes
+  %%   on with other clients.
+  %% @info a The connection is idle, not a thread. A blocked client is an entry in a
+  %%   table, so thousands of them cost little.
+  %% @info server The command is run again from the start, so there is no second version
+  %%   of its code for the case that it waited. If the list is empty by then, the client goes
+  %%   on waiting.
+  %%   .
+  %%   See `handleClientsBlockedOnKeys()` in
+  %%   [blocked.c](https://github.com/redis/redis/blob/3e14ddad96/src/blocked.c).
+  %% @info keys Maps each key to the clients that wait for it, in the order they came.
+  %%   They are served in that order. `BZPOPMIN`, `XREAD` and module commands use the same
+  %%   table.
+  %%   .
+  %%   Timeouts are kept in a tree ordered by time, so finding the expired ones does not
+  %%   mean looking at every client.

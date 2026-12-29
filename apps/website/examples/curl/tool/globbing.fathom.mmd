@@ -1,0 +1,31 @@
+flowchart LR
+  url(["example.com/{a,b}/<br/>img[01-10].png"])
+  parse["Split into<br/>patterns"]
+  set["Set<br/>a, b"]
+  num["Range<br/>01 to 10"]
+  count["Count like<br/>an odometer"]
+  urls["20 URLs<br/>one at a time"]
+  name["-o '#1-#2.png'"]
+  file(["a-01.png"])
+
+  url --> parse
+  parse --> set & num
+  set --> count
+  num --> count
+  count --> urls
+  urls --> name --> file
+
+  %% @title URLs with patterns
+  %% @note A URL such as `file[1-100].txt` stands for a hundred transfers. Handles
+  %%   are made as they are needed, not all at the start. See
+  %%   [tool_operate.c](https://github.com/curl/curl/blob/460c958455/src/tool_operate.c).
+  %% @info parse This is a feature of the command. libcurl takes one URL and does not
+  %%   know patterns. `--globoff` turns it off, for URLs that contain these
+  %%   characters.
+  %%   .
+  %%   See [tool_urlglob.c](https://github.com/curl/curl/blob/460c958455/src/tool_urlglob.c).
+  %% @info num Leading zeros are kept. Letters work as well, `[a-z]`, and a step can be
+  %%   given, `[0-100:10]`.
+  %% @info count The rightmost pattern changes fastest: `a/img01`, `a/img02` and so on,
+  %%   then `b/img01`.
+  %% @info name `#1` stands for the current text of the first pattern.

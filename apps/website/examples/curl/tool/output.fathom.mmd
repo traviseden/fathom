@@ -1,0 +1,34 @@
+flowchart LR
+  opts{"Which<br/>option?"}
+  out["--output<br/>name given"]
+  remote["--remote-name<br/>last part of URL"]
+  header["--remote-header-name<br/>name from server"]
+  stdout(["Standard output"])
+  first["First bytes<br/>arrive"]
+  open["Create the file"]
+  write["Write"]
+  binary{"Binary on<br/>a terminal?"}
+  stop(["Stop, warn"])
+
+  opts --> out & remote
+  remote --> header
+  out --> first
+  remote --> first
+  header -- "name arrives" --> open
+  first --> open --> write
+  opts -- none --> binary
+  binary -- no --> stdout
+  binary -- yes --> stop
+
+  %% @title Where the output goes
+  %% @info open The file is created when there is something to write, so a failed
+  %%   connection does not leave an empty file or destroy an old one. A
+  %%   successful transfer with no data creates an empty file.
+  %%   .
+  %%   See `tool_write_cb()` in [tool_cb_wrt.c](https://github.com/curl/curl/blob/460c958455/src/tool_cb_wrt.c).
+  %% @info header Uses the `Content-Disposition` header. Without one, the name comes from
+  %%   the URL or from a redirect. The server chooses this name,
+  %%   so curl removes any directories from it and does not overwrite an existing
+  %%   file.
+  %% @info binary Looks for a zero byte in what arrives first. `--output -` says that
+  %%   you mean it.

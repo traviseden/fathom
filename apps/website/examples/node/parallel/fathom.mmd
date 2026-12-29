@@ -1,0 +1,29 @@
+flowchart LR
+  subgraph process["One node process"]
+    direction TB
+    main["Main thread<br/>your code and<br/>the event loop"]
+    pool["libuv threads<br/>files, DNS, crypto"]
+    v8["V8 threads<br/>garbage, compiling"]
+    inspector["Inspector thread<br/>with --inspect"]
+    worker["Worker thread<br/>own V8 and loop"]
+    main --- pool & v8 & inspector
+    main -- "new Worker()" --> worker
+  end
+  child["Child process<br/>any program"]
+  cluster["Cluster workers<br/>more of this server"]
+  signal(["Signals<br/>from outside"])
+
+  main -- "spawn()" --> child
+  main -- "cluster.fork()" --> cluster
+  signal --> main
+
+  %% @title Threads and processes
+  %% @dive main ../loop
+  %% @dive pool ../loop/threadpool.fathom.mmd
+  %% @dive inspector ./inspector.fathom.mmd
+  %% @dive worker ./worker.fathom.mmd
+  %% @dive child ./child.fathom.mmd
+  %% @dive cluster ./cluster.fathom.mmd
+  %% @dive signal ./signals.fathom.mmd
+  %% @info v8 Four by default, set with `--v8-pool-size`. V8 hands them work that does not need to run JavaScript, through
+  %%   [node_platform.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_platform.cc).

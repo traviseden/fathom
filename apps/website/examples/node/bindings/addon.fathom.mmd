@@ -1,0 +1,32 @@
+flowchart LR
+  require(["require('./x.node')"])
+  allowed{"Addons<br/>allowed?"}
+  open["dlopen()<br/>load the library"]
+  kind{"What does<br/>it export?"}
+  napi["Node-API<br/>napi_register_module_v1"]
+  legacy["V8 and Node<br/>headers directly"]
+  version{"Built for this<br/>module version?"}
+  init["Run its init,<br/>fill in exports"]
+  error["Error"]
+
+  require --> allowed
+  allowed -- no --> error
+  allowed -- yes --> open --> kind
+  kind --> napi --> init
+  kind --> legacy --> version
+  version -- yes --> init
+  version -- no --> error
+
+  %% @title Native addons
+  %% @note Node-API is a C interface that hides V8. The addon does not depend on the
+  %%   layout of any V8 or Node class, so it keeps working in later versions of
+  %%   Node without being compiled again.
+  %% @dive allowed ../permission
+  %% @dive napi ./napi.fathom.mmd
+  %% @info open `process.dlopen()` in C++, using `dlopen()` on Unix and `LoadLibraryEx()` on Windows. An
+  %%   addon is ordinary machine code in the
+  %%   same process, and a crash in it is a crash of Node. See
+  %%   [node_binding.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_binding.cc).
+  %% @info version An addon that uses the C++ headers carries a number, `NODE_MODULE_VERSION`, which
+  %%   must be the same as Node's own. If not, you get the
+  %%   "was compiled against a different Node.js version" error.

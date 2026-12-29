@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant main as Main thread
+  participant handle as Worker<br/>C++ object
+  participant thread as New thread
+  participant script as worker.js
+
+  main->>handle: new Worker('./worker.js')
+  main->>handle: queue a LOAD_SCRIPT message
+  main->>handle: startThread()
+  handle->>thread: uv_thread_create_ex()
+  thread->>thread: event loop, V8 isolate, Environment<br/>then main/worker_thread
+  thread->>thread: LOAD_SCRIPT: set workerData, parentPort
+  thread-->>main: UP_AND_RUNNING, 'online' event
+  thread->>script: load the file
+  script->>script: its own event loop
+  Note over script: the loop is empty, or process.exit()
+  thread->>main: 'exit' event with a code
+
+  %% @title The life of a worker
+  %% @note A worker is a complete second Node inside the process, with its own
+  %%   globals, modules and garbage collector. That is what makes it independent,
+  %%   and also why it takes time and memory to start. Keep workers in a pool
+  %%   instead of starting one for each task.
+  %%   .
+  %%   It gets a copy of `process.env`. The C++ side is `Worker::Run()` in
+  %%   [node_worker.cc](https://github.com/nodejs/node/blob/56d3b8863d/src/node_worker.cc).
+  %%   .
+  %%   The constructor returns at once. Loading errors arrive later, as an
+  %%   `error` event. In a worker, `process.exit()` stops the thread and not the
+  %%   process.
+  %% @dive thread ../startup/snapshot.fathom.mmd
+  %% @dive script ../loop
+  %% @dive main ./message.fathom.mmd

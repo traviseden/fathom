@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant Space as Physics step
+  participant Area as Area in the server
+  participant Node as Area3D node
+  participant Script
+
+  Space->>Space: a body's shape overlaps the area
+  Space->>Area: add the body to the query list
+  Note over Space: The step ends
+  Note over Area,Script: Next tick, before _physics_process()
+  Area->>Node: added, body id, both shapes
+  Node->>Node: first shape of this body?
+  Node->>Script: body_entered(body)
+  Node->>Script: body_shape_entered(...)
+  Note over Space,Script: Later the last shape leaves
+  Area->>Node: removed, body id, both shapes
+  Node->>Script: body_exited(body)
+  Node->>Script: body_shape_exited(...)
+
+  %% @title A body enters an area
+  %% @note Areas report who entered and left before `_physics_process()` runs, when
+  %%   `flush_queries()` hands over what the previous step produced. Only a
+  %%   change is reported. A body that stays inside causes no more news. This is
+  %%   how Godot Physics does it, in
+  %%   [godot_area_pair_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/godot_physics_3d/godot_area_pair_3d.cpp).
+  %%   .
+  %%   The space is still locked for some changes in these signals. To remove the
+  %%   area or switch off a shape in this signal, use `call_deferred()` or
+  %%   `set_deferred()`.
+  %% @dive Space ./step.fathom.mmd
+  %% @dive Script ../core/signal.fathom.mmd
+  %% @info Area Keeps the news until the server is asked for it. Scripts cannot run during a step, because
+  %%   they could change the bodies it is working on.
+  %% @info Node A body can have several shapes. The node counts them, so `body_entered` comes with the first
+  %%   shape and `body_exited` with the last. See
+  %%   [area_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/physics/area_3d.cpp).

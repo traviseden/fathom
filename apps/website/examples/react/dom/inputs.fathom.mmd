@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant user as User
+  participant input as DOM input
+  participant react as React DOM
+  participant app as onChange
+
+  user->>input: types a letter
+  input->>react: input event
+  react->>react: value differs from the last known one?
+  react->>app: call onChange
+  app->>react: setText(...), or nothing
+  react->>react: flushSyncWork()
+  react->>input: set value to the prop again
+  Note over input: If state was not updated, the letter disappears
+
+  %% @title Controlled inputs
+  %% @info input The browser changes the field before any JavaScript runs. React cannot stop that, so it
+  %%   corrects the field afterwards.
+  %% @info react React replaces the `value` property on the node with one that also
+  %%   records every write from code. If the current value equals the record, nothing was typed and
+  %%   `onChange` is not called. See
+  %%   [inputValueTracking.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/client/inputValueTracking.js).
+  %%   .
+  %%   The restore step is in
+  %%   [ReactDOMControlledComponent.js](https://github.com/react/react/blob/599f5cd016/packages/react-dom-bindings/src/events/ReactDOMControlledComponent.js).
+  %%   It has to come after rendering, or it would put back the old text.
+  %% @info app React's `onChange` follows the `input` event for text fields, so it is called on every
+  %%   keystroke. The browser's own `change` event waits until the field loses focus.

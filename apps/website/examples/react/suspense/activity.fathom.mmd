@@ -1,0 +1,24 @@
+stateDiagram-v2
+  direction LR
+  state "Visible" as visible
+  state "Hidden" as hidden
+  state "Rendered in advance" as pre
+
+  [*] --> visible: mode is visible
+  [*] --> pre: mode is hidden
+  pre --> visible: effects run for the first time
+  visible --> hidden: effects are cleaned up
+  hidden --> visible: effects run again
+  hidden --> hidden: updates render when idle
+
+  %% @title Hiding with Activity
+  %% @info visible Works like a fragment, apart from the extra fiber.
+  %% @info hidden The DOM nodes stay on the page with `display: none`, and state is kept. Unlike a suspended
+  %%   boundary, `useEffect` effects are cleaned up too, so subscriptions and timers stop. See
+  %%   `commitPassiveUnmountOnFiber` in
+  %%   [ReactFiberCommitWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberCommitWork.js).
+  %%   .
+  %%   Updates inside it wait for `OffscreenLane`, which comes after all visible work.
+  %% @info pre The children are rendered in `OffscreenLane` and their DOM nodes are made, but no `useLayoutEffect` or
+  %%   `useEffect` effects run. When it is shown, most of the work is already done. See `updateOffscreenComponent` in
+  %%   [ReactFiberBeginWork.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberBeginWork.js).

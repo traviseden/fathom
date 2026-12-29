@@ -1,0 +1,52 @@
+classDiagram
+  direction LR
+  class stream {
+    rax rax
+    length
+    last_id
+    rax cgroups
+  }
+  class Listpack {
+    first ID, as the key
+    shared field names
+    up to 100 entries
+  }
+  class streamCG {
+    last_id
+    rax pel
+    rax consumers
+  }
+  class streamConsumer {
+    name
+    seen_time
+    rax pel
+  }
+  class streamNACK {
+    id
+    delivery_time
+    delivery_count
+    consumer
+  }
+
+  stream --> Listpack : radix tree by ID
+  stream --> streamCG : by group name
+  streamCG --> streamConsumer : by consumer name
+  streamCG --> streamNACK : pending, by ID
+  streamConsumer --> streamNACK : its own pending
+
+  %% @title Streams and consumer groups
+  %% @info Listpack Entry IDs grow, so new entries go into the last listpack until it
+  %%   has 100 entries or 4096 bytes. Finding an ID means finding the right listpack in the
+  %%   tree and scanning that one.
+  %%   .
+  %%   IDs are stored as the difference from the first. Entries with the same field names as
+  %%   the first leave the names out. See
+  %%   [t_stream.c](https://github.com/redis/redis/blob/3e14ddad96/src/t_stream.c).
+  %% @info streamCG `last_id` is the last entry handed out to the group. `XREADGROUP` with
+  %%   the ID `>` continues after it, so each entry goes to one consumer.
+  %% @info streamNACK One delivered entry that nobody has acknowledged yet. The group and
+  %%   the consumer point to the same object. `XACK` removes it from both.
+  %%   .
+  %%   If a consumer dies, `XAUTOCLAIM` finds entries that have waited too long and gives
+  %%   them to another. The structs are in
+  %%   [stream.h](https://github.com/redis/redis/blob/3e14ddad96/src/stream.h).

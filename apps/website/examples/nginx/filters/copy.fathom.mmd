@@ -1,0 +1,31 @@
+flowchart LR
+  in["Buffer that stands<br/>for part of a file"]
+  sendfile{"sendfile on?"}
+  need{"Does a later step<br/>need the bytes?"}
+  read["Read into an<br/>output buffer"]
+  threads["Thread pool"]
+  rest["Later filters"]
+  kernel["The kernel copies<br/>file to socket"]
+
+  in --> sendfile
+  sendfile -- off --> read
+  sendfile -- on --> need
+  need -- yes --> read
+  need -- "no, pass it on" --> rest
+  read -. "aio threads" .-> threads
+  read --> rest
+  rest -- "if still a file" --> kernel
+
+  %% @title Reading files only when needed
+  %% @note Buffers that are already in memory go straight through.
+  %% @dive threads ../event/threads.fathom.mmd
+  %% @dive in ./buffers.fathom.mmd
+  %% @dive rest ./write.fathom.mmd
+  %% @info need Filters that look at or change the content set a flag on the request, as gzip does.
+  %%   TLS needs the bytes too, in order to encrypt them, unless the kernel does the encrypting.
+  %% @info sendfile Off by default. `directio` also rules it out on most systems.
+  %% @info read Uses `output_buffers`, two of 32 KB by default. When both are waiting to be sent,
+  %%   reading stops, so a slow client does not pull a whole file into memory. See
+  %%   [ngx_output_chain.c](https://github.com/nginx/nginx/blob/410864a114/src/core/ngx_output_chain.c).
+  %% @info kernel The file's bytes go from the page cache to the socket without passing through
+  %%   nginx.

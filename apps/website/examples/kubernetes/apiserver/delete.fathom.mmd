@@ -1,0 +1,37 @@
+flowchart LR
+  req(["Delete request"])
+  grace{"Needs time to stop,<br/>or has finalizers?"}
+  mark["Set deletionTimestamp<br/>object stays readable"]
+  kubelet["Kubelet<br/>stops the containers"]
+  owner["Controllers<br/>clean up, then remove<br/>their finalizer"]
+  last{"Grace period 0 and<br/>no finalizers?"}
+  remove["Remove from etcd"]
+  watchers["Watchers see<br/>a DELETED event"]
+
+  req --> grace
+  grace -- "no" --> remove
+  grace -- "yes" --> mark
+  mark --> kubelet --> last
+  mark --> owner --> last
+  last -- "not yet" --> mark
+  last -- "yes" --> remove
+  remove --> watchers
+
+  %% @title Deleting an object
+  %% @note A finalizer is a name in a list on the object. Each one stands for work
+  %%   that has to be done before the object may go. An object stuck in deletion
+  %%   usually waits for a controller that no longer runs.
+  %%   .
+  %%   An ordinary delete is not checked against any disruption budget. An
+  %%   eviction is, and may be refused. A Pod that is pending or finished is
+  %%   always let go. See
+  %%   [eviction.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/pkg/registry/core/pod/storage/eviction.go).
+  %% @dive kubelet ../kubelet/shutdown.fathom.mmd
+  %% @dive owner ../controllers/gc.fathom.mmd
+  %% @info grace Of the two reasons, a grace period is about Pods: the kubelet has to stop them first.
+  %%   A Pod with no node, or one that has already finished, needs none.
+  %% @info mark The timestamp is the only sign that an object is being deleted. It cannot be taken back,
+  %%   and a second request can only shorten the grace period.
+  %% @info last Checked on every update. The update that removes the last finalizer is
+  %%   what deletes the object. See `ShouldDeleteDuringUpdate()` in
+  %%   [store.go](https://github.com/kubernetes/kubernetes/blob/61b3841fb8/staging/src/k8s.io/apiserver/pkg/registry/generic/registry/store.go).

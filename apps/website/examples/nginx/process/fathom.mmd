@@ -1,0 +1,45 @@
+flowchart LR
+  admin(["Signal, or<br/>nginx -s"])
+  control["Control API<br/>optional"]
+  master["Master<br/>sleeps in sigsuspend()"]
+  reload["Reload<br/>HUP"]
+  upgrade["Replace the binary<br/>USR2"]
+  worker["Worker processes"]
+  manager["Cache manager"]
+  loader["Cache loader"]
+  loop["Event loop"]
+  shm[("Shared memory")]
+
+  admin --> master
+  control --> master
+  master --> reload & upgrade
+  master -- "starts, restarts" --> worker
+  master --> manager
+  master --> loader
+  worker --> loop
+  worker <--> shm
+  manager & loader --> shm
+
+  %% @title Master and workers
+  %% @note The number of workers is set by `worker_processes`. If one crashes the
+  %%   master starts another in its place.
+  %% @dive reload ./reload.fathom.mmd
+  %% @dive upgrade ./upgrade.fathom.mmd
+  %% @dive control ./control.fathom.mmd
+  %% @dive worker ./worker.fathom.mmd
+  %% @dive manager ../cache/store.fathom.mmd
+  %% @dive loader ../cache/store.fathom.mmd
+  %% @dive loop ../event
+  %% @dive shm ../memory/shared.fathom.mmd
+  %% @info master Serves no HTTP requests. Its signal handlers set flags and note which child processes
+  %%   have ended. Its loop acts on that after waking. When started as root it keeps those rights, so it
+  %%   can
+  %%   bind low ports and read private keys. See
+  %%   [ngx_process_cycle.c](https://github.com/nginx/nginx/blob/410864a114/src/os/unix/ngx_process_cycle.c).
+  %% @info admin The signals:
+  %%   - `QUIT`: finish open requests, then stop
+  %%   - `TERM` or `INT`: stop now
+  %%   - `HUP`: load the configuration again
+  %%   - `USR1`: reopen log files
+  %%   - `USR2`: start a new binary
+  %%   - `WINCH`: stop the workers, keep the master

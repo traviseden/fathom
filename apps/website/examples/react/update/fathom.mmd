@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant app as Your component
+  participant hooks as Hook queue
+  participant root as Root scheduler
+  participant render as Render phase
+  participant commit as Commit phase
+  participant dom as DOM
+
+  app->>hooks: click handler calls setCount(1)
+  Note over hooks: Same value as now? Stop here
+  hooks->>root: scheduleUpdateOnFiber()
+  root->>root: queue a microtask
+  Note over app,root: More updates here join the same render
+  root->>render: performSyncWorkOnRoot()
+  render->>app: call the component again
+  app-->>render: new elements
+  render->>commit: finished tree
+  commit->>dom: change text and attributes
+  commit->>app: run effects
+
+  %% @title What setState does
+  %% @note This follows one `setState` call from a click to a changed DOM node.
+  %% @dive hooks ../hooks/queue.fathom.mmd
+  %% @dive root ../schedule
+  %% @dive render ../render
+  %% @dive commit ../commit
+  %% @dive dom ../dom
+  %% @info app Calling `setCount` does not change the `count` variable. That variable belongs
+  %%   to the render that created this handler. The next render reads a new value.

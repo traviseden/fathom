@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant curl as FTP handler
+  participant ctrl as Control connection
+  participant data as Data connection
+  participant server as Server
+
+  server-->>ctrl: 220 ready
+  curl->>ctrl: USER, PASS, PWD
+  Note over curl: logged in, the DO phase begins
+  curl->>ctrl: CWD to the directory
+  curl->>ctrl: EPSV
+  ctrl-->>curl: 229, connect to port 50123
+  curl->>data: open a second connection
+  curl->>ctrl: TYPE I, SIZE file
+  curl->>ctrl: RETR file
+  ctrl-->>curl: 150, here it comes
+  server-->>data: the file
+  data-->>curl: closed, end of file
+  ctrl-->>curl: 226, transfer complete
+
+  %% @title An FTP download
+  %% @note Each file gets a new chain of filters for its data. It goes through the
+  %%   same proxy as the control connection. With FTP over TLS it has TLS as
+  %%   well, unless that was only asked for the control connection. If `EPSV`
+  %%   fails, curl tries `PASV`, but not on a direct IPv6 connection. With
+  %%   `CURLOPT_FTPPORT` the server connects to curl instead.
+  %% @dive data ../filters
+  %% @info curl Every command is a round trip, because curl waits for each reply. This is
+  %%   why the state machine has the extra states `DOING` and `DOING_MORE`.
+  %%   .
+  %%   See [ftp.c](https://github.com/curl/curl/blob/460c958455/lib/ftp.c).
+  %% @info ctrl Stays open afterwards and can be reused, with its login. curl also
+  %%   remembers the directory it is in.

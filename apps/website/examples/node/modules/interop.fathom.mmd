@@ -1,0 +1,39 @@
+flowchart LR
+  subgraph one["import of a CommonJS file"]
+    direction TB
+    scan["Scan the source<br/>for export names"]
+    wrap["Synthetic module<br/>with those names"]
+    load["Run it through<br/>the CommonJS loader"]
+    copy["Copy the values<br/>default = module.exports"]
+    scan --> wrap --> load --> copy
+  end
+  subgraph two["require() of an ES module"]
+    direction TB
+    graph1["Load and link<br/>the whole graph"]
+    tla{"Top-level<br/>await?"}
+    error["ERR_REQUIRE_<br/>ASYNC_MODULE"]
+    evaluate["Evaluate now"]
+    namespace["Return the<br/>namespace object"]
+    graph1 --> tla
+    tla -- yes --> error
+    tla -- no --> evaluate --> namespace
+  end
+  one ~~~ two
+
+  %% @title Between CommonJS and ESM
+  %% @dive load ./require.fathom.mmd
+  %% @dive graph1 ./esm.fathom.mmd
+  %% @info scan ESM needs the names before any code runs, but CommonJS decides them while running. So the
+  %%   lexer looks for patterns such as `exports.name =` in the text. It misses names that are
+  %%   computed, and those can still be reached through the default import.
+  %% @info copy Copied once, after the file has run. Unlike a real ESM export, a named import does not
+  %%   follow later changes.
+  %%   See
+  %%   [translators.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/esm/translators.js).
+  %% @info error `require()` has to return a value, and a module that awaits does not have one yet. Use
+  %%   `import()` for these.
+  %% @info namespace With two exceptions. An export named `"module.exports"` is returned in place of the
+  %%   namespace. If there is a default export, the object also gets `__esModule: true`, unless the
+  %%   module exports that name itself, which code compiled
+  %%   from ESM to CommonJS looks for. This is `populateCJSExportsFromESM()` in
+  %%   [cjs/loader.js](https://github.com/nodejs/node/blob/56d3b8863d/lib/internal/modules/cjs/loader.js).

@@ -1,0 +1,37 @@
+flowchart LR
+  curlrc[(".curlrc")]
+  argv(["Command line"])
+  parse["Parse options"]
+  config["OperationConfig<br/>one per --next"]
+  create["create_transfer()<br/>one per URL"]
+  serial["serial_transfers()<br/>one at a time"]
+  parallel["parallel_transfers()<br/>up to 50 at once"]
+  output["Write the<br/>output"]
+  check(["Check result,<br/>exit code"])
+
+  curlrc -- "first" --> parse
+  argv --> parse --> config --> create
+  create --> serial
+  create -- "--parallel" --> parallel
+  serial --> output
+  parallel --> output
+  output --> check
+
+  %% @title The curl command
+  %% @note The command is a separate program in `src/`. It uses the same public API
+  %%   as any other application.
+  %%   .
+  %%   `serial_transfers()` calls `curl_easy_perform()` once per transfer. All
+  %%   the handles use one share object, so cookies, DNS answers, TLS sessions
+  %%   and connections carry over from one URL to the next.
+  %% @dive parse ./options.fathom.mmd
+  %% @dive create ./globbing.fathom.mmd
+  %% @dive serial ../api
+  %% @dive parallel ./parallel.fathom.mmd
+  %% @dive output ./output.fathom.mmd
+  %% @dive check ./retry.fathom.mmd
+  %% @info curlrc Skipped when the first argument is `-q` or `--disable`. Both
+  %%   sources go through the same parser, so a config file can hold any long
+  %%   option.
+  %% @info config `--next` starts a new set of options. Each set has its own list
+  %%   of URLs.

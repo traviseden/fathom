@@ -1,0 +1,39 @@
+flowchart LR
+  init["ngx_http_init_connection()<br/>default server's settings"]
+  kind{"What kind of<br/>listener?"}
+  quic["HTTP/3"]
+  tls["TLS handshake"]
+  h2["HTTP/2"]
+  wait["Wait for<br/>the first bytes"]
+  line["Parse the<br/>request line"]
+  headers["Parse headers"]
+  process["ngx_http_process_request()"]
+  bad(["400 or 414"])
+
+  init --> kind
+  kind -- quic --> quic
+  kind -- ssl --> tls
+  kind -- plain --> wait
+  tls -- "ALPN h2" --> h2
+  tls -- otherwise --> wait
+  wait --> line --> headers --> process
+  quic & h2 --> process
+  line & headers -.-> bad
+
+  %% @title Reading a request
+  %% @note The first buffer is `client_header_buffer_size`, 1 KB by default. Longer
+  %%   headers move to larger buffers, four of 8 KB. `Host`, `Content-Length` and
+  %%   other known names are looked up in a hash and handled as they are read.
+  %% @dive quic ../protocols/quic.fathom.mmd
+  %% @dive tls ../protocols/tls.fathom.mmd
+  %% @dive h2 ../protocols/http2.fathom.mmd
+  %% @dive process ./phases.fathom.mmd
+  %% @dive headers ./server.fathom.mmd
+  %% @info init Works out which address and port were connected to. The timer for
+  %%   `client_header_timeout`, 60 seconds by default, starts here.
+  %% @info wait No request exists yet. An idle connection does not hold on to its read buffer,
+  %%   and may be closed to make room for new ones.
+  %% @info line A hand-written state machine in [ngx_http_parse.c](https://github.com/nginx/nginx/blob/410864a114/src/http/ngx_http_parse.c)
+  %%   that can stop at any byte and go on when more arrive.
+  %% @info bad A malformed request, or headers too large for the buffers, gets a 400. A request
+  %%   line too long for a buffer gets a 414.

@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant Tree as add_child()
+  participant Player as Player (parent)
+  participant Sprite as Sprite (first child)
+  participant Shape as Shape (second child)
+
+  Note over Tree,Shape: Entering goes down, parent first
+  Tree->>Player: _enter_tree()
+  Player->>Sprite: _enter_tree()
+  Player->>Shape: _enter_tree()
+  Note over Tree,Shape: Ready comes back up, children first
+  Player->>Sprite: _ready()
+  Player->>Shape: _ready()
+  Player->>Player: _ready()
+  Note over Tree,Shape: Leaving: children first, in reverse
+  Player->>Shape: _exit_tree()
+  Player->>Sprite: _exit_tree()
+  Player->>Player: _exit_tree()
+
+  %% @title The order of _ready() calls
+  %% @dive Tree ../resources/instantiate.fathom.mmd
+  %% @info Player Its `_ready()` runs last, so it can use its children: they are all in the tree
+  %%   and have finished their own setup.
+  %%   .
+  %%   The other direction does not hold. In a child's `_ready()` the parent is in the tree but
+  %%   not ready yet.
+  %% @info Sprite `_ready()` is called once in a node's life. Taking it out of the tree and
+  %%   putting it back runs `_enter_tree()` again but not `_ready()`, unless
+  %%   `request_ready()` was called.
+  %% @info Shape Siblings go in tree order, top to bottom as in the editor's scene dock. See
+  %%   `_propagate_enter_tree()` and `_propagate_ready()` in
+  %%   [node.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/main/node.cpp).

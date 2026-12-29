@@ -1,0 +1,23 @@
+stateDiagram-v2
+  direction LR
+  normal: Normal
+  waiting: Writes paused
+  moving: Handing over
+  replica: Now a replica
+
+  [*] --> normal
+  normal --> waiting: FAILOVER
+  waiting --> moving: a replica has the same offset
+  waiting --> normal: ABORT, or timed out
+  waiting --> moving: timed out, with FORCE
+  moving --> replica: PSYNC FAILOVER accepted
+  moving --> normal: refused
+
+  %% @title A planned change of master
+  %% @dive replica ./promote.fathom.mmd
+  %% @info waiting Without new writes the replica soon has everything, so nothing is lost. Clients
+  %%   that write are held back and get no error. If no `TIMEOUT` is given this lasts until
+  %%   a replica catches up or somebody calls `FAILOVER ABORT`.
+  %% @info moving The master becomes a replica of its replica. The word `FAILOVER` in its
+  %%   `PSYNC` tells the other side to become a master first. See `failoverCommand()` in
+  %%   [replication.c](https://github.com/redis/redis/blob/3e14ddad96/src/replication.c).

@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant Engine
+  participant Config as mylib.gdextension
+  participant Lib as Shared library
+  participant DB as ClassDB
+
+  Engine->>Config: read the library path for this platform
+  Config-->>Engine: path and entry_symbol
+  Engine->>Lib: open, call the entry function
+  Note over Engine,Lib: Passes one function, get_proc_address
+  Lib->>Engine: get_proc_address("classdb_register_...")
+  Engine-->>Lib: function pointers
+  Lib-->>Engine: its initialize function
+  loop core, servers, scene, editor
+    Engine->>Lib: initialize(level)
+    Lib->>DB: register classes and methods
+  end
+  Note over DB: Scripts can now use the classes
+
+  %% @title Loading a GDExtension
+  %% @note An extension class sits beside the built-in ones. It can be instantiated,
+  %%   extended by a script and shown in the editor.
+  %% @dive DB ../core
+  %% @info Engine See [gdextension.cpp](https://github.com/godotengine/godot/blob/b729a56c89/core/extension/gdextension.cpp).
+  %% @info Config A small text file. It lists a library for each platform and build type, and the
+  %%   oldest engine version the library works with.
+  %% @info Lib Uses a plain C interface, so it can be written in any language that can export C
+  %%   functions. It asks for each engine function by name, so it does not have to be compiled
+  %%   together with the engine.

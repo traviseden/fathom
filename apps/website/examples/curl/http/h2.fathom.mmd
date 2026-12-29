@@ -1,0 +1,31 @@
+sequenceDiagram
+  participant a as Transfer A
+  participant b as Transfer B
+  participant h2 as HTTP/2 filter
+  participant ng as nghttp2
+  participant server as Server
+
+  a->>h2: GET /a, as HTTP/1 text
+  h2->>ng: headers for stream 1
+  b->>h2: GET /b, as HTTP/1 text
+  h2->>ng: headers for stream 3
+  ng->>server: frames, over the filters below
+  a->>h2: receive
+  server-->>h2: bytes with frames of both streams
+  h2->>ng: read these frames
+  ng-->>a: stream 1, headers and data
+  ng-->>b: stream 3, headers and data
+  h2->>b: mark dirty, so it runs soon
+
+  %% @title Many transfers, one connection
+  %% @dive a ../transfer/states.fathom.mmd
+  %% @info h2 The connection has one socket, so whoever reads from it gets frames for
+  %%   everyone. The filter hands each transfer its own data at once. It marks the
+  %%   others dirty when their headers or the end of their stream arrive.
+  %%   .
+  %%   See [http2.c](https://github.com/curl/curl/blob/460c958455/lib/http2.c).
+  %% @info ng A library that knows the HTTP/2 format, header compression and flow
+  %%   control. curl calls it with bytes and gets callbacks such as
+  %%   `on_header()` and `on_data_chunk_recv()`.
+  %% @info b When this transfer is paused, only its own stream stops. The server may
+  %%   send no more than its window allows, and the other streams continue.

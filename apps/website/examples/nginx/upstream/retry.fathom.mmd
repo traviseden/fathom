@@ -1,0 +1,30 @@
+flowchart LR
+  mark["Attempt failed<br/>count it against<br/>the server"]
+  listed{"Is this kind in<br/>next_upstream?"}
+  safe{"Safe to<br/>send again?"}
+  left{"Servers and<br/>time left?"}
+  again["Connect to<br/>the next one"]
+  stale{"Old copy in the<br/>cache allowed?"}
+  serve(["Send the old copy"])
+  error(["502 or 504, or the<br/>server's own response"])
+
+  mark --> listed
+  listed -- yes --> safe -- yes --> left -- yes --> again
+  listed & safe & left -- no --> stale
+  stale -- yes --> serve
+  stale -- no --> error
+
+  %% @title When an upstream server fails
+  %% @dive again ./balance.fathom.mmd
+  %% @dive stale ../cache/stale.fathom.mmd
+  %% @info mark Not done for a 403 or 404, for a status that is not listed, or when the upstream
+  %%   block has only one server.
+  %% @info listed `proxy_next_upstream` is `error timeout` by default. Statuses such as `http_502` can
+  %%   be added. A response that cannot be retried goes to the
+  %%   client as it came, unless an old copy replaces it.
+  %% @info safe A `POST`, `LOCK` or `PATCH` that has been sent may already have had an effect. It
+  %%   is not repeated unless `non_idempotent` is set. A body that was not buffered cannot be
+  %%   sent twice at all.
+  %% @info left Limited by the number of servers, and by `proxy_next_upstream_tries` and
+  %%   `proxy_next_upstream_timeout` if set. A kept connection that turns out to be closed
+  %%   does not use up a try.

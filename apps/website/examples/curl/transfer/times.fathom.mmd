@@ -1,0 +1,35 @@
+flowchart LR
+  start(["Start"])
+  dns["Name resolved<br/>time_namelookup"]
+  tcp["TCP connected<br/>time_connect"]
+  tls["TLS finished<br/>time_appconnect"]
+  pre["Ready to send<br/>time_pretransfer"]
+  post["Request sent<br/>time_posttransfer"]
+  first["First byte<br/>time_starttransfer"]
+  total(["Everything done<br/>time_total"])
+
+  start --> dns --> tcp --> tls --> pre
+  pre --> post --> first --> total
+
+  %% @title Where the time goes
+  %% @note `time_appconnect` is zero when no TLS or SSH handshake took place.
+  %%   .
+  %%   From the request being sent to the first byte is mostly the time the
+  %%   server needed to think, plus one trip there and back.
+  %% @dive dns ../dns
+  %% @dive tcp ../filters/eyeballs.fathom.mmd
+  %% @dive tls ../tls
+  %% @dive post ./upload.fathom.mmd
+  %% @dive first ./receive.fathom.mmd
+  %% @info start The names are the ones for `--write-out`. An application gets the same
+  %%   values from `curl_easy_getinfo()`.
+  %%   .
+  %%   This is the order of a simple HTTPS download. A server can also answer before an upload is
+  %%   finished, and then the first byte comes before `time_posttransfer`.
+  %%   .
+  %%   Every value is measured from the start, not from the step before. The TLS
+  %%   handshake took `time_appconnect` minus `time_connect`.
+  %%   .
+  %%   See [progress.c](https://github.com/curl/curl/blob/460c958455/lib/progress.c).
+  %% @info total With redirects, each value on the way adds up what all the requests
+  %%   needed to reach that step.

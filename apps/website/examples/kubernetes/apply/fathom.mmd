@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant kubectl
+  participant api as API server
+  participant ctrl as Controllers
+  participant sched as Scheduler
+  participant kubelet as Kubelet
+  participant cri as Container runtime
+
+  kubectl->>api: create the Deployment
+  api-->>ctrl: watch: new Deployment
+  ctrl->>api: create a ReplicaSet
+  api-->>ctrl: watch: new ReplicaSet
+  ctrl->>api: create the Pods
+  api-->>sched: watch: Pod without a node
+  sched->>api: bind the Pod to a node
+  api-->>kubelet: watch: Pod on my node
+  kubelet->>cri: create sandbox, start containers
+  kubelet->>api: Pod status: Running, Ready
+
+  %% @title From kubectl apply to a running container
+  %% @note Follow one Deployment from the command line to a running container. No
+  %%   component tells another what to do. Each one watches the API server, does
+  %%   its own part and writes the result back.
+  %%   .
+  %%   `kubectl` returns as soon as the Deployment is stored. Everything below
+  %%   the first arrow happens afterwards, driven by watches. Dashed arrows are
+  %%   watch events.
+  %% @dive kubectl ../apiserver/apply.fathom.mmd
+  %% @dive api ../apiserver/write.fathom.mmd
+  %% @dive ctrl ./objects.fathom.mmd
+  %% @dive sched ../scheduler
+  %% @dive kubelet ./pod.fathom.mmd
+  %% @dive cri ../kubelet/syncpod.fathom.mmd

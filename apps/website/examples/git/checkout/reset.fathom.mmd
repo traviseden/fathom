@@ -1,0 +1,31 @@
+flowchart LR
+  soft(["git reset --soft X"])
+  mixed(["git reset X"])
+  hard(["git reset --hard X"])
+  files["Working tree<br/>becomes the tree of X"]
+  index["Index<br/>becomes the tree of X"]
+  orig["ORIG_HEAD<br/>gets the old commit"]
+  branch["Current branch<br/>moves to X"]
+
+  hard --> files --> index
+  mixed --> index
+  index --> orig
+  soft --> orig
+  orig --> branch
+
+  %% @title git reset
+  %% @note `git reset` uses the same machinery as switching branches, but moves the
+  %%   branch itself. The commits left behind stay in the object database, and
+  %%   the reflog still lists them. See
+  %%   [builtin/reset.c](https://github.com/git/git/blob/b8df996a24/builtin/reset.c).
+  %%   .
+  %%   With `--hard`, local changes to tracked files are lost, and an untracked
+  %%   file in the way may be overwritten.
+  %% @dive branch ../refs/transaction.fathom.mmd
+  %% @dive index ../index
+  %% @dive files ./stash.fathom.mmd
+  %% @info soft The difference between the old commit and X is now staged, so the next
+  %%   commit can replace several with one.
+  %% @info mixed The default, also called `--mixed`. Files keep their content, and what was committed or staged
+  %%   after X shows up as unstaged changes. With paths, as in `git reset -- file`, only
+  %%   those index entries change and the branch stays.

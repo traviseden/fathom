@@ -1,0 +1,27 @@
+stateDiagram-v2
+  state "Preparing" as Preparing
+  [*] --> Open: ref_store_transaction_begin()
+  Open --> Open: add an update
+  Open --> Preparing: commit
+  Preparing --> Prepared: locked, old values match
+  Preparing --> Closed: lock taken or old value differs
+  Prepared --> Closed: finish, refs changed
+  Prepared --> Closed: abort, nothing changed
+  Closed --> [*]
+
+  %% @title A ref transaction
+  %% @note An update names the old value it expects to find. If another process moved
+  %%   the ref in between, the update fails and nothing is overwritten.
+  %%   .
+  %%   "Preparing" is not a state in the code, but the work done by
+  %%   `ref_transaction_prepare()`.
+  %% @dive Preparing ./files.fathom.mmd
+  %% @info Open An update has a ref name, the new value, and usually the value expected now. No
+  %%   file has been touched. See
+  %%   [refs.c](https://github.com/git/git/blob/b8df996a24/refs.c).
+  %% @info Prepared The `reference-transaction` hook runs with the argument `prepared` and can still
+  %%   refuse. It can also refuse earlier, at `preparing`. It is told about `committed` and `aborted` too.
+  %% @info Closed With the files backend, refs are renamed into place one after another. A reader
+  %%   can see some of them changed before the others. With
+  %%   reftable one rename makes all the changes visible, except that refs private to a linked worktree
+  %%   are in a file set of their own.

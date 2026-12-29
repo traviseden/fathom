@@ -1,0 +1,67 @@
+classDiagram
+  direction LR
+  class redisDb {
+    kvstore keys
+    kvstore expires
+    estore subexpires
+    dict watched_keys
+    dict blocking_keys
+  }
+  class kvstore {
+    dict[] dicts
+    key_count
+  }
+  class dict {
+    ht_table[2]
+    ht_used[2]
+    rehashidx
+  }
+  class kvobj {
+    type
+    encoding
+    lru
+    ptr
+    embedded key
+  }
+  class Value {
+    bytes, listpack, dict
+    or another structure
+  }
+  class Change {
+    set, delete
+  }
+  class Expiry {
+    lazy, active
+  }
+  class Eviction {
+    maxmemory
+    maxmemory_policy
+  }
+
+  redisDb --> kvstore : keys and expires
+  kvstore --> dict : 1, or one per slot
+  dict --> kvobj : slot points to
+  kvobj --> Value : ptr
+  Change ..> redisDb : updates
+  Expiry ..> redisDb : scans expires
+  Eviction ..> kvobj : reads lru
+
+  %% @title Keyspace
+  %% @note The keyspace is a set of hash tables that behaves like one. Normally it
+  %%   holds a single table. In cluster mode it holds one for each of the 16384
+  %%   slots, so all keys of a slot can be found, counted or dropped together.
+  %%   See
+  %%   [kvstore.c](https://github.com/redis/redis/blob/3e14ddad96/src/kvstore.c).
+  %% @dive kvstore ./scan.fathom.mmd
+  %% @dive dict ./dict.fathom.mmd
+  %% @dive kvobj ./kvobj.fathom.mmd
+  %% @dive Value ../types
+  %% @dive Change ./change.fathom.mmd
+  %% @dive Expiry ./expire.fathom.mmd
+  %% @dive Eviction ./evict.fathom.mmd
+  %% @info redisDb One numbered database. There are 16 unless `databases` says
+  %%   otherwise, and only one in cluster mode.
+  %%   .
+  %%   `expires` holds the keys that have a time to live. It points to the same objects
+  %%   as `keys`. The other fields track values whose fields or members expire, keys
+  %%   watched for a transaction, and keys that blocked clients wait for.

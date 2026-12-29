@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph top ["Start of the file"]
+    direction TB
+    magic["REDIS0017"]
+    aux["Notes: version, time,<br/>replication ID and offset"]
+    fn["Functions,<br/>hash templates"]
+  end
+  subgraph db ["Each database"]
+    direction TB
+    select["Its number and<br/>how many keys"]
+    entry["Expiry time, if any"]
+    kv["Type, key, value"]
+  end
+  subgraph tail ["End of the file"]
+    direction TB
+    eof["End mark"]
+    crc["CRC64 checksum"]
+  end
+
+  magic --> aux --> fn
+  select --> entry --> kv
+  kv -- "next key" --> entry
+  eof --> crc
+  top --> db --> tail
+
+  %% @title Inside an RDB file
+  %% @note For each key, one byte names the type together with its encoding. A
+  %%   listpack is written as the block of bytes it already is. Strings over 20
+  %%   bytes are compressed if that makes them smaller. See
+  %%   [rdb.c](https://github.com/redis/redis/blob/3e14ddad96/src/rdb.c).
+  %%   .
+  %%   With an LRU or LFU eviction policy, the idle time or the use count is
+  %%   written too.
+  %% @dive kv ../types
+  %% @info magic The number after the name is the version of the format. See `RDB_VERSION` in
+  %%   [rdb.h](https://github.com/redis/redis/blob/3e14ddad96/src/rdb.h).
+  %% @info aux With the replication ID and offset, a server that restarts can often continue
+  %%   with a partial sync.
+  %% @info select Knowing the number of keys, the loader can make the hash tables large enough at
+  %%   once and need not grow them.

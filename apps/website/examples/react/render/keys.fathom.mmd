@@ -1,0 +1,31 @@
+flowchart LR
+  lists["Old fibers<br/>A B C D<br/><br/>New elements<br/>A C B E"]
+  walk["1. Walk both lists<br/>while keys match"]
+  short["If one list is used up,<br/>delete or create the rest"]
+  map["2. Put the old fibers<br/>left over in a Map"]
+  lookup["3. Look up each new<br/>element by key"]
+  delete["4. Delete what is<br/>still in the Map"]
+  result(["A stays<br/>C stays, B moves<br/>E is new, D is deleted"])
+
+  lists --> walk
+  walk -- "often done here" --> short
+  walk -- "keys differ" --> map
+  map --> lookup --> delete
+  delete --> result
+
+  %% @title How keys match children
+  %% @info lists Everything is about siblings under one parent. A key means nothing outside its
+  %%   own list. See `reconcileChildrenArray` in
+  %%   [ReactChildFiber.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactChildFiber.js).
+  %% @info walk A matches A. Then B and C differ, so the walk ends. Lists that did not change, or that only
+  %%   grew or shrank at the end, are finished without building a Map.
+  %% @info map Fibers without a key are stored under their index. With an index as the key, or no
+  %%   key, inserting at the front makes every item match its neighbour's old
+  %%   fiber, along with that fiber's state.
+  %% @info lookup If key and type both match, the fiber and its state are reused. With the same key but a
+  %%   different type, the old one is deleted and a new one is made.
+  %%   .
+  %%   React remembers the highest old position it has passed. C was at 2, so that is the mark.
+  %%   B was at 1, which is lower, so B has to move.
+  %% @info result Finding the fewest possible moves would cost more work. Moving the last item to the front
+  %%   makes React move all the others instead of that one.

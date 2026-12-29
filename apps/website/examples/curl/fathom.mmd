@@ -1,0 +1,47 @@
+flowchart TD
+  app(["Application"])
+  tool["curl command"]
+  api["libcurl API<br/>easy and multi"]
+  transfer["One transfer<br/>a state machine"]
+  conn["Connections<br/>find, reuse, close"]
+  protocols["Protocol handlers<br/>FTP, SMTP, WebSocket..."]
+  http["HTTP<br/>versions 1, 2 and 3"]
+  filters["Connection filters<br/>the way to the server"]
+  dns["Name resolution"]
+  tls["TLS"]
+  server(["Server"])
+
+  app --> api
+  tool --> api
+  api --> transfer
+  transfer -- "needs a connection" --> conn
+  transfer -- "sends and receives" --> protocols
+  protocols --> http
+  conn -- "opens a new one" --> filters
+  http --> filters
+  protocols --> filters
+  filters --> dns
+  filters --> tls
+  filters --> server
+
+  %% @title curl
+  %% @note Each transfer is a state machine. It remembers which state it is in, does
+  %%   what it can, and returns instead of waiting for the network. A few old
+  %%   protocols, such as TELNET, are exceptions. That is how one thread runs
+  %%   many of them.
+  %%   .
+  %%   The connection filters are layers that can be stacked: TCP, TLS, proxies
+  %%   and HTTP/2. The code above sends and receives without knowing which layers
+  %%   are there.
+  %% @dive tool ./tool
+  %% @dive api ./api
+  %% @dive transfer ./transfer
+  %% @dive conn ./conn
+  %% @dive protocols ./protocols
+  %% @dive http ./http
+  %% @dive filters ./filters
+  %% @dive dns ./dns
+  %% @dive tls ./tls
+  %% @info app Most programs that use curl link to the library, libcurl, and never
+  %%   run the command. The public functions are declared in
+  %%   [curl.h](https://github.com/curl/curl/blob/460c958455/include/curl/curl.h).

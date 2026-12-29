@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant app as Application
+  participant ws as WebSocket code
+  participant http as HTTP code
+  participant server as Server
+
+  app->>http: transfer to wss://example.com/
+  http->>server: GET with Upgrade: websocket
+  server-->>http: 101 Switching Protocols
+  http->>ws: add a frame decoder to the writers
+  server-->>ws: text frame
+  ws-->>app: write callback, without the framing
+  app->>ws: curl_ws_send()
+  ws->>server: masked frame
+  server-->>ws: PING
+  ws->>server: PONG
+
+  %% @title A WebSocket connection
+  %% @dive http ../http/request.fathom.mmd
+  %% @info app In the write callback, `curl_ws_meta()` says what kind of frame the data
+  %%   belongs to. With `CURLOPT_CONNECT_ONLY` set to 2 the write callback gets no frames:
+  %%   the application calls `curl_ws_recv()` when it wants data.
+  %% @info ws A decoder takes its place among the client writers, like the one for
+  %%   gzip. With `CURLOPT_UPLOAD`, an encoder is added to the client readers.
+  %%   .
+  %%   See [ws.c](https://github.com/curl/curl/blob/460c958455/lib/ws.c) and [WEBSOCKET.md](https://github.com/curl/curl/blob/460c958455/docs/internals/WEBSOCKET.md).

@@ -1,0 +1,44 @@
+flowchart TD
+  update(["Updates mark a lane<br/>on the root"])
+  micro["Microtask<br/>pick the next lanes"]
+  sync["Render at the end<br/>of the microtask"]
+  task["Scheduler task"]
+  whole["Render without<br/>stopping"]
+  sliced["Render, yielding<br/>about every 5 ms"]
+  done(["Commit"])
+
+  update --> micro
+  micro -- "SyncLane" --> sync
+  micro -- "any other lane" --> task
+  task -- "input or default,<br/>or expired" --> whole
+  task -- "transition, retry,<br/>hidden or idle" --> sliced
+  sliced -- "time is up" --> task
+  sync --> done
+  whole --> done
+  sliced --> done
+
+  %% @title Scheduling a render
+  %% @note The microtask runs after the handler returns, so several `setState` calls
+  %%   in one handler produce one render. This is what batching means in the
+  %%   code. See
+  %%   [ReactFiberRootScheduler.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberRootScheduler.js).
+  %%   .
+  %%   An update with a lower priority would get a task in the Scheduler package
+  %%   instead.
+  %% @dive micro ./lanes.fathom.mmd
+  %% @dive task ./tasks.fathom.mmd
+  %% @dive sliced ../render/interrupt.fathom.mmd
+  %% @dive done ../commit
+  %% @info update `ensureRootIsScheduled` adds the root to a linked list and queues one microtask,
+  %%   however many updates there are. See
+  %%   [ReactFiberRootScheduler.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberRootScheduler.js).
+  %% @info sync For clicks, key presses and other discrete events. `flushSync` gives updates this
+  %%   priority too, and
+  %%   does not wait for the microtask.
+  %%   .
+  %%   A transition started in a `popstate` event is also rendered here, so that going back can
+  %%   show the old page at once.
+  %% @info whole Yielding has a cost: another update can get in between and the work starts over. React does
+  %%   not take that risk for updates the user is waiting for, or for a lane that has waited so
+  %%   long that it expired. See `performWorkOnRoot` in
+  %%   [ReactFiberWorkLoop.js](https://github.com/react/react/blob/599f5cd016/packages/react-reconciler/src/ReactFiberWorkLoop.js).

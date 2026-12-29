@@ -1,0 +1,32 @@
+flowchart LR
+  bake["Bake a mesh of the<br/>walkable ground"]
+  region["Regions and links"]
+  map["Map<br/>joins regions at edges"]
+  agent["NavigationAgent3D<br/>target_position"]
+  path["Find a path if needed,<br/>return its next point"]
+  next["get_next_path_position()"]
+  body["The script moves<br/>its body"]
+  avoid["Avoidance: a velocity<br/>that misses the others"]
+
+  bake --> region --> map
+  agent --> next --> path --> body
+  map --> path
+  body -- "wanted velocity" --> avoid
+  avoid -- "velocity_computed" --> body
+
+  %% @title Navigation
+  %% @note The navigation servers find paths, and steer agents around each other.
+  %% @dive path ./path.fathom.mmd
+  %% @dive body ../physics/slide.fathom.mmd
+  %% @info bake Takes the level's geometry and the size of the character, and keeps the ground where it fits.
+  %%   Uses the Recast library. See
+  %%   [nav_mesh_generator_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/modules/navigation_3d/3d/nav_mesh_generator_3d.cpp).
+  %% @info map Rebuilt in a physics tick after something changed. A second copy is prepared and then put in
+  %%   place of the first, so a path can be looked up in the meantime. This is why there is no path yet in
+  %%   the first `_ready()`.
+  %% @info agent Setting the target only marks the path as out of date. `get_next_path_position()` then
+  %%   asks for a new one, also when the map has changed, or when the body has
+  %%   strayed too far from the old one. See
+  %%   [navigation_agent_3d.cpp](https://github.com/godotengine/godot/blob/b729a56c89/scene/3d/navigation/navigation_agent_3d.cpp).
+  %% @info avoid A separate system that knows nothing about paths or walls in the navigation mesh. It only
+  %%   compares positions and velocities of agents and obstacles. Off by default.

@@ -1,0 +1,38 @@
+flowchart TD
+  bundler["Bundler splits code<br/>at use client"]
+  server["Server Components run"]
+  rows["Stream of rows"]
+  read["Flight client<br/>createFromFetch()"]
+  modules[("Client component<br/>code")]
+  tree["React elements"]
+  fizz["Fizz makes HTML<br/>for the first load"]
+  render["Render phase<br/>in the browser"]
+
+  bundler -- "references" --> server
+  bundler --> modules
+  server --> rows --> read --> tree
+  modules --> tree
+  tree -- "on the server" --> fizz
+  tree -- "in the browser" --> render
+  fizz -- "hydrated by" --> render
+
+  %% @title Server Components
+  %% @note Server Components run in a renderer called Flight. It calls your
+  %%   components and writes down what they return, not as HTML but as a
+  %%   description of elements. See
+  %%   [ReactFlightServer.js](https://github.com/react/react/blob/599f5cd016/packages/react-server/src/ReactFlightServer.js).
+  %%   .
+  %%   A Server Component's code does not have to reach the browser. Its output
+  %%   does.
+  %%   .
+  %%   For the first page load, Fizz makes HTML from the same rows on the server.
+  %%   React supplies these parts, and a framework connects them.
+  %% @dive bundler ./references.fathom.mmd
+  %% @dive server ./serialize.fathom.mmd
+  %% @dive rows ./rows.fathom.mmd
+  %% @dive fizz ../server
+  %% @dive render ../render
+  %% @info read Turns the rows back into elements as they arrive. See
+  %%   [ReactFlightClient.js](https://github.com/react/react/blob/599f5cd016/packages/react-client/src/ReactFlightClient.js).
+  %% @info tree To the browser's React these are ordinary elements. New output from the server is matched
+  %%   with the current tree in the usual way, so state in client components survives it.
