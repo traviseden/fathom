@@ -1,0 +1,40 @@
+flowchart TD
+  vdbe(["Virtual machine"])
+  planner(["Query planner"])
+  module["sqlite3_module<br/>a table of functions"]
+  fts5["FTS5<br/>full-text search"]
+  rtree["R*Tree<br/>ranges and boxes"]
+  json["json_each()"]
+  series["generate_series()"]
+  shadow[("Shadow tables<br/>ordinary SQLite tables")]
+  session["Session<br/>record changes"]
+  hook["Pre-update hook"]
+
+  planner -- "xBestIndex" --> module
+  vdbe -- "xFilter, xNext, xColumn" --> module
+  module --> fts5 & rtree & json & series
+  fts5 --> shadow
+  rtree --> shadow
+  vdbe --> hook --> session
+
+  %% @title Virtual tables and extensions
+  %% @dive fts5 ./fts5.fathom.mmd
+  %% @dive planner ../compiler/planner.fathom.mmd
+  %% @info module A virtual table looks like a table to SQL, but calls these functions instead of
+  %%   reading a b-tree. Applications register their own with
+  %%   `sqlite3_create_module_v2()`.
+  %%   .
+  %%   `xBestIndex` lets the module tell the planner which conditions it can handle and
+  %%   what they would cost, so it takes part in join ordering like any other table.
+  %% @info rtree Answers "what overlaps this box?" for maps, or for ranges of time. See
+  %%   [rtree.c](https://github.com/sqlite/sqlite/blob/932afe8238/ext/rtree/rtree.c).
+  %% @info json A table-valued function: it is given a JSON document and returns a row for each
+  %%   element. Built in, from
+  %%   [json.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/json.c).
+  %% @info series Returns a run of numbers. One of the many single-file extensions in
+  %%   [ext/misc](https://github.com/sqlite/sqlite/tree/932afe8238/ext/misc), and a good first
+  %%   one to read.
+  %% @info shadow The module keeps its data in normal tables in the same database, so it gets
+  %%   transactions and crash recovery without doing anything.
+  %% @info session Not a virtual table. It collects the changes made to a database into a
+  %%   changeset that can be applied to another copy, or inverted to undo them.

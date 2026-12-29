@@ -1,0 +1,36 @@
+sequenceDiagram
+  participant pager as Pager
+  participant lock as File lock
+  participant journal as Journal file
+  participant db as Database file
+
+  pager->>lock: SHARED, then RESERVED
+  loop each page about to change
+    pager->>journal: append the original page
+    pager->>pager: change it in the cache
+  end
+  Note over pager,db: COMMIT
+  pager->>lock: PENDING, then EXCLUSIVE
+  pager->>journal: sync
+  pager->>db: write the changed pages
+  pager->>db: sync
+  pager->>journal: delete
+  Note over journal: committed
+  pager->>lock: back to SHARED, then none
+
+  %% @title Commit with a rollback journal
+  %% @dive lock ../os/locks.fathom.mmd
+  %% @info pager The order is what makes a commit atomic. The old content is safe on
+  %%   disk before any of it is overwritten, so a crash at any point leaves either
+  %%   a complete database or a journal that can restore it.
+  %%   .
+  %%   See `sqlite3PagerCommitPhaseOne()` in
+  %%   [pager.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/pager.c).
+  %% @info journal Making the journal invalid is the moment of commit. How depends on
+  %%   `journal_mode`: `delete` removes the file, `truncate` empties it and
+  %%   `persist` zeroes its header.
+  %%   .
+  %%   A transaction across several attached databases adds a super-journal that
+  %%   names each journal. Deleting it commits them all together.
+  %% @info db Readers can keep going until the EXCLUSIVE lock is taken, so they are only
+  %%   shut out while the file is written.

@@ -1,0 +1,46 @@
+flowchart LR
+  sql(["SQL text"])
+  tokenizer["Tokenizer<br/>tokenize.c"]
+  parser["Parser<br/>parse.y"]
+  select["SELECT<br/>select.c"]
+  dml["INSERT, UPDATE, DELETE"]
+  ddl["CREATE, DROP, ALTER<br/>build.c, alter.c"]
+  resolve["Name resolution<br/>resolve.c"]
+  schema[("Schema<br/>in memory")]
+  planner["Query planner<br/>where*.c"]
+  emit["Opcode writer<br/>vdbeaux.c"]
+  program(["Bytecode"])
+
+  sql --> tokenizer --> parser
+  parser --> select & dml & ddl
+  select --> resolve
+  dml --> resolve
+  resolve --> schema
+  select --> planner
+  dml --> planner
+  planner --> emit
+  ddl --> emit
+  emit --> program
+
+  %% @title SQL compiler
+  %% @dive select ./select.fathom.mmd
+  %% @dive dml ./write.fathom.mmd
+  %% @dive planner ./planner.fathom.mmd
+  %% @dive program ../vdbe/program.fathom.mmd
+  %% @info tokenizer Hand written, and in charge: `sqlite3RunParser()` finds
+  %%   each token and pushes it into the parser, rather than the parser asking
+  %%   for the next one.
+  %% @info parser An LALR(1) grammar turned into C by Lemon, a parser generator
+  %%   kept in the same repository. When a statement's rule completes, its
+  %%   action calls the code generator directly, for example `sqlite3Select()`.
+  %%   .
+  %%   See [parse.y](https://github.com/sqlite/sqlite/blob/932afe8238/src/parse.y).
+  %% @info ddl The schema is itself a table, `sqlite_schema`. Creating a table
+  %%   writes a row there that holds the text of the `CREATE` statement.
+  %% @info resolve Matches every identifier to a table and column, and every
+  %%   function name to its implementation. "No such column" comes from here.
+  %% @info schema Built by reading `sqlite_schema` and running each stored
+  %%   `CREATE` statement back through this same compiler, with a flag set so
+  %%   that it fills in memory instead of producing a program.
+  %% @info emit Adds one opcode at a time to the program, and fills in jump
+  %%   targets once they are known.

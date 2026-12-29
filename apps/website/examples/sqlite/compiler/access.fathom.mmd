@@ -1,0 +1,33 @@
+flowchart LR
+  table{"How is this<br/>table read?"}
+  vtab["Virtual table<br/>xFilter, xNext"]
+  rowid["One row<br/>by rowid"]
+  range["Range of rowids"]
+  index["Index search"]
+  multi["Several indexes<br/>joined by OR"]
+  scan["Full scan"]
+  body(["Loop body, or<br/>the next table"])
+
+  table -- "case 1" --> vtab --> body
+  table -- "case 2" --> rowid --> body
+  table -- "case 3" --> range --> body
+  table -- "case 4" --> index --> body
+  table -- "case 5" --> multi --> body
+  table -- "case 6" --> scan --> body
+
+  %% @title One loop, six ways
+  %% @dive vtab ../ext
+  %% @dive rowid ../btree/seek.fathom.mmd
+  %% @info table A join is a set of nested loops, one for each table.
+  %%   `sqlite3WhereCodeOneLoopStart()` writes the top of one loop, and its
+  %%   comments number these same six cases.
+  %%   .
+  %%   See [wherecode.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/wherecode.c).
+  %% @info range `WHERE id > 100` seeks to the first row, then steps until the
+  %%   upper limit, if there is one.
+  %% @info index Seeks in the index, then looks up the table row by its rowid. If
+  %%   the index holds every column the query needs, it is a *covering index* and
+  %%   the table is never touched.
+  %% @info multi Runs one index search for each side of the OR. Rowids already
+  %%   seen are remembered, so a row that matches twice is returned once.
+  %% @info scan Reads the whole table in rowid order, or in reverse.

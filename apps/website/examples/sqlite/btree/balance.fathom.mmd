@@ -1,0 +1,36 @@
+flowchart TD
+  change(["A page was changed"])
+  fits{"Cells fit, and at least<br/>a third is in use?"}
+  done(["Done"])
+  which{"Which page?"}
+  deeper["balance_deeper()<br/>push the root down a level"]
+  quick["balance_quick()<br/>start a new page on the right"]
+  nonroot["balance_nonroot()<br/>share cells with siblings"]
+
+  change --> fits
+  fits -- yes --> done
+  fits -- no --> which
+  which -- "overfull root" --> deeper
+  which -- "new last row" --> quick
+  which -- "any other" --> nonroot
+  deeper -- "check the child" --> fits
+  quick -- "check the parent" --> fits
+  nonroot -- "check the parent" --> fits
+
+  %% @title Keeping the tree balanced
+  %% @dive change ../file/page.fathom.mmd
+  %% @info fits A page needs work when a cell did not fit, or when more than two
+  %%   thirds of it is free.
+  %% @info which A root that is merely emptier than it should be is left alone,
+  %%   because it has no siblings to share with.
+  %%   .
+  %%   Fixing a page can add or remove a cell in its parent, so the loop works its
+  %%   way up until a page fits. See `balance()` in
+  %%   [btree.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/btree.c).
+  %% @info deeper The root's content moves to a new child and the root becomes an
+  %%   empty page above it. The root keeps its page number, which the schema
+  %%   records. This is the only way a tree grows taller.
+  %% @info quick Rows are often added in rowid order. Splitting evenly would leave
+  %%   every page half empty, so a new page is started for the new row alone.
+  %% @info nonroot Spreads the cells of the page and up to two siblings over as
+  %%   many pages as they need, which can be one or two more or fewer.

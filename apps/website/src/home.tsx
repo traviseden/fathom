@@ -114,6 +114,7 @@ function Home() {
           <a href="#syntax">Syntax</a>
           <a href="#layout">Layout</a>
           <a href="#use">Use it</a>
+          <a href="./examples/">Examples</a>
           <a href={REPO}>GitHub</a>
           <a class="cta" href="./fathom/">
             Explore this repo
@@ -167,6 +168,10 @@ function Home() {
               <Code code={example()[path()] ?? ""} label={`Source of ${path()}`} />
             </figure>
           </div>
+          <p>
+            These two are small on purpose. For a full-size one, <a href="./examples/sqlite/">explore how SQLite works</a>{" "}
+            or see <a href="./examples/">all the examples</a>.
+          </p>
         </section>
 
         <section id="syntax" aria-labelledby="syntax-title">

@@ -1,0 +1,31 @@
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> READER: take a shared lock
+  READER --> OPEN: unlock
+  READER --> WRITER_LOCKED: begin writing
+  WRITER_LOCKED --> WRITER_CACHEMOD: first page changed
+  WRITER_CACHEMOD --> WRITER_DBMOD: journal synced
+  WRITER_DBMOD --> WRITER_FINISHED: file written and synced
+  WRITER_FINISHED --> READER: journal finalized
+  WRITER_CACHEMOD --> READER: rollback, or WAL commit
+  WRITER_DBMOD --> ERROR: I/O error
+  ERROR --> OPEN: last page released
+
+  %% @title Pager states
+  %% @dive READER ./readlock.fathom.mmd
+  %% @dive WRITER_FINISHED ./commit.fathom.mmd
+  %% @info OPEN Nothing is known about the file, not even its size.
+  %% @info WRITER_LOCKED The right to write is held, but nothing has changed. A
+  %%   rollback from here only has to unlock.
+  %% @info WRITER_CACHEMOD Changes exist in memory and the journal is open. The
+  %%   database file is untouched. A WAL connection never goes further than this,
+  %%   because it writes to the log and not to the database.
+  %% @info WRITER_DBMOD The database file is being overwritten. From here until the
+  %%   journal is finalized, a crash is repaired from the journal.
+  %% @info ERROR Entered when a failure leaves the cache in doubt, for example an
+  %%   I/O error during a rollback. Every request fails until all pages are
+  %%   released, then the pager starts over from the file. Any writing state can
+  %%   lead here; one arrow is drawn.
+  %%   .
+  %%   The full chart is a comment near the top of
+  %%   [pager.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/pager.c).

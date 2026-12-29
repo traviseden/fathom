@@ -1,0 +1,44 @@
+classDiagram
+  class Btree {
+    sqlite3 db
+    u8 inTrans
+    u8 sharable
+  }
+  class BtShared {
+    u32 pageSize
+    u32 nPage
+    MemPage pPage1
+  }
+  class BtCursor {
+    Pgno pgnoRoot
+    i8 iPage
+    MemPage[] apPage
+  }
+  class MemPage {
+    Pgno pgno
+    u8 leaf
+    u16 nCell
+    int nFree
+  }
+  class Pager {
+    u8 eState
+    u8 eLock
+  }
+
+  Btree --> BtShared : one per connection
+  BtShared --> Pager : reads and writes through
+  BtShared --> BtCursor : lists the open ones
+  BtCursor --> MemPage : path from the root
+  MemPage --> BtShared : belongs to
+
+  %% @title B-tree
+  %% @dive BtCursor ./seek.fathom.mmd
+  %% @dive MemPage ./balance.fathom.mmd
+  %% @dive Pager ../pager
+  %% @info Btree One connection's handle on one database file.
+  %% @info BtShared The file itself. Normally one `Btree` points to it. In
+  %%   shared-cache mode several connections in a process point to the same one,
+  %%   and share its cache and schema.
+  %%   .
+  %%   The structs are described in
+  %%   [btreeInt.h](https://github.com/sqlite/sqlite/blob/932afe8238/src/btreeInt.h).

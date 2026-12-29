@@ -1,0 +1,37 @@
+flowchart TD
+  header["File header<br/>first 100 bytes"]
+  schema["Page 1<br/>sqlite_schema"]
+  table["Table b-trees<br/>rows by rowid"]
+  index["Index b-trees<br/>entries by key"]
+  overflow["Overflow pages<br/>long rows"]
+  trunk["Freelist<br/>unused pages"]
+  ptrmap["Pointer map<br/>auto-vacuum only"]
+
+  header -- "is the start of" --> schema
+  schema -- "root page number" --> table
+  schema -- "root page number" --> index
+  table --> overflow
+  index --> overflow
+  header -- "first freelist page" --> trunk
+  ptrmap -. "who points here?" .-> table
+
+  %% @title Database file
+  %% @dive table ./page.fathom.mmd
+  %% @dive index ./page.fathom.mmd
+  %% @info header Starts with the text `SQLite format 3` and a zero byte. Then come the page
+  %%   size, a change counter, the freelist, the schema version and the text encoding.
+  %%   .
+  %%   The whole file is a sequence of pages of one size, a power of two from 512 to
+  %%   65536 bytes. The default is 4096.
+  %% @info schema An ordinary table with a row for every table, index, view and trigger: its
+  %%   name, its root page and the SQL that created it.
+  %% @info overflow What does not fit in a cell continues in a linked list of pages, each
+  %%   starting with the number of the next.
+  %% @info trunk Deleting data does not shrink the file. Emptied pages are listed here and used
+  %%   again, until `VACUUM` rebuilds the file.
+  %% @info ptrmap Records which page points to each page, so auto-vacuum can move a page and fix the
+  %%   pointer to it.
+  %%   .
+  %%   The format is described in
+  %%   [btreeInt.h](https://github.com/sqlite/sqlite/blob/932afe8238/src/btreeInt.h) and
+  %%   [on sqlite.org](https://sqlite.org/fileformat2.html).

@@ -1,0 +1,37 @@
+flowchart TD
+  btree(["B-tree"])
+  pager["Pager<br/>pager.c"]
+  cache["Page cache<br/>pcache.c, pcache1.c"]
+  mode{"journal_mode"}
+  journal["Rollback journal<br/>save the old page first"]
+  wal["Write-ahead log<br/>append the new page"]
+  db[("Database file")]
+  jfile[("-journal")]
+  wfile[("-wal and -shm")]
+
+  btree -- "get and write pages" --> pager
+  pager <--> cache
+  pager --> mode
+  mode -- "delete, truncate, persist" --> journal
+  mode -- "wal" --> wal
+  journal --> jfile
+  journal --> db
+  wal --> wfile
+  wal -- "checkpoint" --> db
+
+  %% @title Pager
+  %% @dive pager ./states.fathom.mmd
+  %% @dive journal ./commit.fathom.mmd
+  %% @dive wal ./wal.fathom.mmd
+  %% @dive db ../file
+  %% @info cache Pages in use are pinned. The others are kept until the space is
+  %%   needed, least recently used going first. The default limit is about 2 MB
+  %%   for each database.
+  %%   .
+  %%   If every page is dirty the cache asks the pager to write one out early,
+  %%   which is called a spill.
+  %% @info mode Set with `PRAGMA journal_mode`. Two more settings are not drawn:
+  %%   `memory` keeps the journal in RAM and `off` has none, so a crash in the
+  %%   middle of a commit can corrupt the file.
+  %% @info btree The B-tree asks for pages by number and never learns whether one
+  %%   came from the cache, the log or the file.

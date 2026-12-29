@@ -1,0 +1,42 @@
+flowchart LR
+  split["Split into terms<br/>at each AND"]
+  analyze["Analyze terms<br/>add implied ones"]
+  short{"One table,<br/>obvious lookup?"}
+  candidates["List every way<br/>to read each table"]
+  stats[("sqlite_stat1<br/>sqlite_stat4")]
+  solver["Search join orders<br/>keep the cheapest few"]
+  tidy["Drop useless joins,<br/>add Bloom filters"]
+  code["Write the nested loops"]
+  program(["Bytecode"])
+
+  split --> analyze --> short
+  short -- yes --> code
+  short -- no --> candidates --> solver --> tidy --> code --> program
+  stats -.-> candidates
+
+  %% @title Query planner
+  %% @dive code ./access.fathom.mmd
+  %% @dive program ../vdbe/program.fathom.mmd
+  %% @info analyze Adds terms an index can use that follow from the ones written.
+  %%   - `a BETWEEN b AND c` adds `a>=b` and `a<=c`
+  %%   - `x LIKE 'abc%'` can add a range on `x`
+  %%   - `x=1 OR x=2` can become `x IN (1,2)`
+  %% @info short `whereShortCut()` handles a lookup by rowid or by a complete
+  %%   unique index. There is nothing better to find, so planning is skipped.
+  %% @info candidates Each candidate is a `WhereLoop`: one table, one way to read
+  %%   it, the tables that must come before it, and estimates of its setup cost,
+  %%   running cost and rows. Costs are kept as logarithms, so multiplying them
+  %%   is an addition.
+  %% @info stats Written by `ANALYZE`. Without them the planner uses built-in
+  %%   guesses about how selective an index is.
+  %% @info solver Finding the best join order is NP-hard, so
+  %%   `wherePathSolver()` builds the join one table at a time and keeps only
+  %%   the best partial plans at each step: 5 for a two-way join, 12 for larger
+  %%   ones, and 18 when it recognizes a star schema.
+  %%   .
+  %%   With an ORDER BY it runs twice. The second time it knows how many rows a
+  %%   sort would have to handle.
+  %%   .
+  %%   See [where.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/where.c).
+  %% @info tidy A joined table that cannot affect the result is left out. A Bloom
+  %%   filter lets an inner loop reject most missing keys without a search.

@@ -1,0 +1,52 @@
+classDiagram
+  class sqlite3_vfs {
+    zName
+    xOpen()
+    xDelete()
+    xAccess()
+    xRandomness()
+    xSleep()
+  }
+  class sqlite3_io_methods {
+    xRead()
+    xWrite()
+    xSync()
+    xLock()
+    xUnlock()
+    xShmMap()
+    xFetch()
+  }
+  class unix {
+    os_unix.c
+  }
+  class win32 {
+    os_win.c
+  }
+  class memdb {
+    memdb.c
+  }
+  class custom {
+    your own
+  }
+
+  sqlite3_vfs --> sqlite3_io_methods : xOpen returns a file with
+  sqlite3_vfs <|-- unix
+  sqlite3_vfs <|-- win32
+  sqlite3_vfs <|-- memdb
+  sqlite3_vfs <|-- custom
+
+  %% @title OS interface
+  %% @dive sqlite3_io_methods ./locks.fathom.mmd
+  %% @info sqlite3_vfs Everything SQLite needs from an operating system. Porting it to a new
+  %%   platform means writing one of these. The definition is in
+  %%   [sqlite.h.in](https://github.com/sqlite/sqlite/blob/932afe8238/src/sqlite.h.in).
+  %% @info unix Several variants that differ in how they lock.
+  %%   - `unix` uses POSIX advisory locks
+  %%   - `unix-dotfile` uses a lock file
+  %%   - `unix-excl` keeps the file to one process
+  %%   - `unix-none` does not lock
+  %% @info win32 Also comes as `win32-longpath`, and in versions without locking.
+  %% @info memdb Keeps a whole database in one block of memory. It is what
+  %%   `sqlite3_deserialize()` uses.
+  %% @info custom Registered with `sqlite3_vfs_register()`. One VFS can wrap another, which is
+  %%   how the extensions that trace I/O or add checksums work.

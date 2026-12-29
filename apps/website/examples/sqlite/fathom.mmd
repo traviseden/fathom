@@ -1,0 +1,42 @@
+flowchart TD
+  app(["Application"])
+  cli["sqlite3 shell"]
+  api["C API"]
+  compiler["SQL compiler<br/>text to bytecode"]
+  vdbe["Virtual machine<br/>runs the bytecode"]
+  ext["Virtual tables<br/>and extensions"]
+  btree["B-tree<br/>tables and indexes"]
+  pager["Pager<br/>transactions and cache"]
+  os["OS interface<br/>the VFS"]
+  file[("Database file")]
+  build["Build<br/>one file, sqlite3.c"]
+
+  app --> api
+  cli --> api
+  api -- "SQL text" --> compiler
+  compiler -- "bytecode" --> vdbe
+  vdbe -- "rows" --> api
+  vdbe --> ext
+  vdbe --> btree
+  btree --> pager
+  pager --> os
+  os --> file
+  app -. "compiles in" .-> build
+
+  %% @title SQLite
+  %% @dive api ./api
+  %% @dive compiler ./compiler
+  %% @dive vdbe ./vdbe
+  %% @dive ext ./ext
+  %% @dive btree ./btree
+  %% @dive pager ./pager
+  %% @dive os ./os
+  %% @dive file ./file
+  %% @dive build ./amalgamation
+  %% @info app SQLite is a library, not a server. It runs inside the
+  %%   application's own process, and several processes can open the same
+  %%   file because they coordinate through locks on it.
+  %% @info cli The `sqlite3` command. It is an ordinary user of the public
+  %%   API and not part of the library. Its source is
+  %%   [shell.c.in](https://github.com/sqlite/sqlite/blob/932afe8238/src/shell.c.in),
+  %%   which pulls in more than twenty extension files at build time.

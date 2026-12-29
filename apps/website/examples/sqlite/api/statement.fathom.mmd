@@ -1,0 +1,25 @@
+stateDiagram-v2
+  [*] --> init
+  init --> ready: bytecode finished
+  ready --> run: sqlite3_step()
+  run --> run: SQLITE_ROW
+  run --> halt: done or error
+  run --> ready: sqlite3_reset()
+  halt --> ready: reset, or the next step
+  ready --> [*]: sqlite3_finalize()
+  halt --> [*]: sqlite3_finalize()
+
+  %% @title Life of a statement
+  %% @dive run ../vdbe
+  %% @info init The compiler is still appending opcodes. An application never
+  %%   sees a statement in this state.
+  %% @info ready Values can be bound now. If the schema changed since the
+  %%   statement was compiled, stepping it reports `SQLITE_SCHEMA` inside the
+  %%   library, which recompiles it from the saved SQL and tries again, up to
+  %%   50 times.
+  %% @info halt Halting is where an automatic transaction commits. The next
+  %%   `sqlite3_step()` resets the statement by itself. Before version 3.7.0
+  %%   it returned `SQLITE_MISUSE`.
+  %%   .
+  %%   See `sqlite3Step()` in
+  %%   [vdbeapi.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/vdbeapi.c).

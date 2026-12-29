@@ -61,7 +61,7 @@ line tool they install is called `fathom`.
 | [`@fathom-fly/solid`](packages/solid) | `<Fathom>`, the SolidJS viewer: pan and zoom, dive and surface, notes, breadcrumbs. |
 | [`@fathom-fly/element`](packages/element) | `<fathom-viewer>`, the same viewer as a custom element. |
 | [`@fathom-fly/opencode`](packages/opencode) | OpenCode plugin: a skill for keeping diagrams current, a `fathom_check` tool and a `/fathom` command that shows the diagrams. |
-| [`apps/website`](apps/website) | <https://fathom.fly>: the home page, and `/fathom/`, which shows this repo through its own diagrams. |
+| [`apps/website`](apps/website) | <https://fathom.fly>: the home page, `/examples/`, which maps other projects, and `/fathom/`, which shows this repo through its own diagrams. |
 
 ## Develop
 
@@ -84,6 +84,21 @@ pnpm --filter @fathom-fly/website exec vite --port 5199 &
 pnpm --filter @fathom-fly/element exec vite --port 5198 &
 pnpm e2e
 ```
+
+## Add an example
+
+An example is a directory in [`apps/website/examples`](apps/website/examples)
+holding its diagrams, from `fathom.mmd` down. `pnpm check` covers them like any
+other diagram. To put a new one on the site:
+
+1. Copy `examples/sqlite/index.html` into it, and change the title, the
+   description, the canonical URL and `data-example`.
+2. Describe it in `src/gallery.ts`, under the same name as `data-example`.
+3. Add its `index.html` to `input` in `vite.config.ts`.
+4. Add a node that dives into it to `examples/fathom.mmd`.
+
+Avoid the directory names the scanner skips: `build`, `dist`, `out`,
+`coverage`, `target`, `vendor` and `node_modules`.
 
 ## Release
 

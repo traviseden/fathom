@@ -1,0 +1,29 @@
+flowchart LR
+  trigger(["1000 pages in the log,<br/>or asked to"])
+  limit["Find the last frame that<br/>no reader still needs"]
+  syncwal["Sync the log"]
+  copy["Copy the newest version<br/>of each page, in page order"]
+  all{"Whole log<br/>copied?"}
+  syncdb["Truncate and sync<br/>the database"]
+  reset(["Next writer may start<br/>the log from the top"])
+  later(["The rest waits for<br/>the next checkpoint"])
+
+  trigger --> limit --> syncwal --> copy --> all
+  all -- yes --> syncdb --> reset
+  all -- no --> later
+
+  %% @title Checkpoint
+  %% @info trigger After a commit that leaves at least 1000 pages in the log, the same
+  %%   connection runs a checkpoint. `PRAGMA wal_autocheckpoint` changes the number,
+  %%   and `sqlite3_wal_checkpoint_v2()` runs one directly.
+  %% @info limit Copying a frame newer than a reader's snapshot would change the database
+  %%   file under it. One long-running reader can therefore stop the log from being
+  %%   reset, and it keeps growing.
+  %% @info reset Only once no reader is using the log. The salt values in the header change,
+  %%   so frames left over from the previous round no longer count as valid.
+  %% @info later How far it got is recorded as `nBackfill`, so those pages are not copied again. The
+  %%   `FULL`, `RESTART` and `TRUNCATE` modes wait for readers or writers instead of
+  %%   stopping early.
+  %%   .
+  %%   See `walCheckpoint()` in
+  %%   [wal.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/wal.c).

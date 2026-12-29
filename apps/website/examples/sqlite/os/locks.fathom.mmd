@@ -1,0 +1,24 @@
+stateDiagram-v2
+  [*] --> UNLOCKED
+  UNLOCKED --> SHARED: start reading
+  SHARED --> RESERVED: plan to write
+  RESERVED --> PENDING: ready to write the file
+  PENDING --> EXCLUSIVE: last reader has left
+  SHARED --> EXCLUSIVE: roll back a hot journal
+  EXCLUSIVE --> SHARED: finished writing
+  RESERVED --> SHARED: finished early
+  SHARED --> UNLOCKED: finished reading
+
+  %% @title File locks
+  %% @info SHARED Any number of connections can hold it.
+  %% @info RESERVED One connection at a time. Others can still start and finish reading,
+  %%   because the changes are only in the writer's memory so far.
+  %% @info PENDING Lets current readers finish and new ones not begin. Without it a steady
+  %%   stream of readers could keep a writer waiting forever.
+  %% @info EXCLUSIVE Nobody else can read or write. Needed to change the file in rollback mode.
+  %%   In WAL mode writers do not need it. They use separate locks in the `-shm` file.
+  %% @info UNLOCKED On Unix and Windows these are locks on byte ranges just past the first
+  %%   gigabyte of the file, and SQLite never stores data in the page there.
+  %%   .
+  %%   See `unixLock()` in
+  %%   [os_unix.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/os_unix.c).

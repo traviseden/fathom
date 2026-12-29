@@ -1,23 +1,28 @@
 flowchart LR
   visitor(["Visitor"])
   home["/ home page<br/>src/home.tsx"]
-  explore["/fathom/ explorer<br/>src/explore.tsx"]
+  explore["/fathom/ explorer<br/>src/explorer.tsx"]
   example["src/example.ts<br/>inline diagrams"]
+  examples["/examples/<br/>other projects"]
   plugin["fathomDiagrams<br/>Vite plugin"]
   repo[("The repo's own<br/>fathom.mmd files")]
   viewer[["Fathom viewer"]]
 
   visitor --> home
   home -- "Explore this repo" --> explore
+  home --> examples
   home --> viewer
   example --> home
   explore --> viewer
+  examples --> viewer
   repo --> plugin
   plugin -- "/_fathom/ path" --> explore
+  plugin --> examples
 
   %% @title website
-  %% @covers src/** index.html fathom/index.html vite.config.ts
+  %% @covers src/** index.html fathom/index.html examples/**/index.html vite.config.ts
   %% @dive explore ./src/explore.fathom.mmd
+  %% @dive examples ./examples
   %% @info home Introduces the idea with a live example. The panel beside
   %%   the viewer shows the source of whichever diagram you are in.
   %% @info example Two sets of small diagrams served from memory with
@@ -29,5 +34,5 @@ flowchart LR
   %%   each one into the output as its own file.
   %% @info repo The page you are looking at. These files sit beside the
   %%   code in the repository, and this site only serves them.
-  %% @info viewer Two HTML entry points share it. There is no client-side
+  %% @info viewer Every page is its own HTML entry point. There is no client-side
   %%   router, so the site works on any static host.

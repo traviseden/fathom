@@ -1,0 +1,11 @@
+flowchart LR
+  page["/examples/<br/>the list"]
+  sqlite["/examples/sqlite/"]
+
+  page --> sqlite
+
+  %% @title Examples
+  %% @covers index.html ../src/gallery.ts ../src/examples.tsx ../src/example-page.tsx
+  %% @dive sqlite ./sqlite
+  %% @info page Each example is a directory here, holding its diagrams and the
+  %%   page that shows them. The list is in `src/gallery.ts`.

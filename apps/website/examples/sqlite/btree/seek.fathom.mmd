@@ -1,0 +1,29 @@
+flowchart TD
+  start(["Find rowid 4711"])
+  here{"Already there, or<br/>on the row before?"}
+  root["Go to the root page"]
+  search["Binary search<br/>the cells on this page"]
+  leaf{"Leaf page?"}
+  child["Load the child page<br/>that covers the key"]
+  found(["Cursor on the row,<br/>or next to where it would be"])
+
+  start --> here
+  here -- yes --> found
+  here -- no --> root --> search --> leaf
+  leaf -- no --> child --> search
+  leaf -- yes --> found
+
+  %% @title Finding a row
+  %% @dive search ../file/page.fathom.mmd
+  %% @dive child ../pager
+  %% @info start `sqlite3BtreeTableMoveto()` for tables, which compare integers.
+  %%   `sqlite3BtreeIndexMoveto()` does the same for indexes, comparing whole
+  %%   records.
+  %%   .
+  %%   See [btree.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/btree.c).
+  %% @info here Looking up rows in order is common, so asking for the next rowid
+  %%   steps forward instead of starting again from the root.
+  %% @info leaf In a table only leaves hold rows. In an index any page can hold the
+  %%   entry, so that search may stop higher up.
+  %% @info found The result says whether the entry is equal, smaller or larger. An
+  %%   insert uses the same position, so it need not search again.

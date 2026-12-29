@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict"
 import { chromium, type Page } from "playwright"
+import { GALLERY } from "../src/gallery.ts"
 
 const base = process.argv[2] ?? "http://localhost:5199"
 const shots = process.argv[3]
@@ -198,6 +199,36 @@ try {
       await repo.waitForFunction(() => document.querySelectorAll(".fathom-crumbs button").length === 1)
     }
     await repo.close()
+  })
+
+  await check("the examples page lists every example, and each place to start exists", async () => {
+    const list = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    list.on("pageerror", (error) => errors.push(error.message))
+    list.on("console", (message) => {
+      if (message.type() === "error" || message.type() === "warning") errors.push(`${message.type()}: ${message.text()}`)
+    })
+    await list.goto(`${base}/examples/`)
+    assert.deepEqual(await list.locator(".example h2").allTextContents(), Object.values(GALLERY).map((example) => example.name))
+    const unreviewed = Object.values(GALLERY).filter((example) => !example.reviewed)
+    assert.equal(await list.locator(".example", { hasText: "have not been reviewed by the maintainers" }).count(), unreviewed.length)
+    await shot("6-examples", list)
+    const links = await list.locator(".example li a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))
+    assert.equal(links.length, Object.values(GALLERY).flatMap((example) => example.starts).length)
+    for (const link of links) {
+      const depth = new URL(link).hash.split("/").length + 1
+      // A page of its own, since going between two hashes on one page does not load it again.
+      const target = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+      target.on("pageerror", (error) => errors.push(error.message))
+      await target.goto(link)
+      await target.locator(".fathom[data-status=ready] .fathom-content svg").waitFor()
+      // The viewer stops at the first id that is not a dive, so a stale link would be shallower.
+      assert.equal(await target.locator(".fathom-crumbs button").count(), depth, `${link} opens ${depth} levels deep`)
+      await target.close()
+    }
+    await list.locator(".example .cta").first().click()
+    await list.locator('.fathom-node[data-id="pager"]').waitFor()
+    assert.deepEqual(await list.locator(".fathom-crumbs button").allTextContents(), ["SQLite"])
+    await list.close()
   })
 
   assert.deepEqual(errors, [], "no page errors or console warnings")

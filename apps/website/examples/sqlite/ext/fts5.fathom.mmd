@@ -1,0 +1,33 @@
+flowchart TD
+  insert(["INSERT"])
+  tokenizer["Tokenizer<br/>unicode61, porter, trigram"]
+  hash["Hash table in memory<br/>term to rows"]
+  segments[("Segments<br/>sorted terms")]
+  merge["Merge segments"]
+  match(["MATCH 'one AND two'"])
+  expr["Query parser<br/>fts5parse.y"]
+  rows["Rows in rowid order"]
+  rank["bm25(), highlight(),<br/>snippet()"]
+
+  insert --> tokenizer --> hash
+  hash -- "at 1 MB, or on commit" --> segments
+  segments --> merge --> segments
+  match --> expr --> rows
+  segments --> rows --> rank
+
+  %% @title FTS5 full-text search
+  %% @info insert The original text goes to the `_content` table, and the number of tokens in
+  %%   each column to `_docsize`, which ranking needs.
+  %% @info tokenizer Decides what a word is. `unicode61` is the default. `porter` wraps another
+  %%   tokenizer and reduces English words to their stem. `trigram` indexes every three
+  %%   characters, so it can find parts of words.
+  %% @info segments Stored as blobs in the `_data` table. Each term is followed by the rows it
+  %%   appears in and its positions there. A segment is not changed after it is written.
+  %%   .
+  %%   The format is described in
+  %%   [fts5_index.c](https://github.com/sqlite/sqlite/blob/932afe8238/ext/fts5/fts5_index.c).
+  %% @info merge Every flush adds a segment, and a query has to look in all of them. Merging a
+  %%   few at a time, as part of later writes, keeps the number down.
+  %% @info expr A second grammar for the same Lemon parser generator, for `AND`, `OR`, `NOT`,
+  %%   `NEAR`, phrases and column filters.
+  %% @info rank `ORDER BY rank` sorts by relevance, using `bm25()` unless told otherwise.

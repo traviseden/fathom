@@ -3,11 +3,16 @@ import { defineConfig } from "vite"
 import solid from "vite-plugin-solid"
 
 export default defineConfig({
-  // The diagrams this site shows on /fathom are the repo's own, co-located with the code.
+  // Every diagram in the repo is served: its own, shown on /fathom/, and the examples in ./examples.
   plugins: [solid(), fathomDiagrams({ root: "../.." })],
   build: {
     rollupOptions: {
-      input: { home: "index.html", fathom: "fathom/index.html" },
+      input: {
+        home: "index.html",
+        fathom: "fathom/index.html",
+        examples: "examples/index.html",
+        sqlite: "examples/sqlite/index.html",
+      },
     },
   },
 })

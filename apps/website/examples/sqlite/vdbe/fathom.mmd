@@ -1,0 +1,37 @@
+flowchart TD
+  program["Program<br/>an array of opcodes"]
+  exec["sqlite3VdbeExec()<br/>one big switch"]
+  registers["Registers<br/>aMem[]"]
+  cursors{"Cursors<br/>apCsr[]"}
+  btree["B-tree cursor"]
+  sorter["Sorter"]
+  vtab["Virtual table cursor"]
+  pseudo["Pseudo-table"]
+  row(["Result row"])
+
+  program --> exec
+  exec <--> registers
+  exec --> cursors
+  cursors --> btree & sorter & vtab & pseudo
+  registers -- "ResultRow" --> row
+
+  %% @title Virtual machine
+  %% @dive program ./program.fathom.mmd
+  %% @dive btree ../btree
+  %% @dive sorter ./sorter.fathom.mmd
+  %% @dive vtab ../ext
+  %% @info exec A loop around a `switch` with a case for each opcode. It returns
+  %%   when a row is ready or the program ends, and picks up at the saved
+  %%   program counter on the next `sqlite3_step()`.
+  %%   .
+  %%   The opcode list is generated from the `case` lines in
+  %%   [vdbe.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/vdbe.c).
+  %% @info registers Each holds one value: NULL, integer, real, text or blob. The
+  %%   `Mem` struct behind a register is the same type the public API calls
+  %%   `sqlite3_value`.
+  %% @info cursors An opcode names a cursor by number. What the cursor reads from
+  %%   depends on how it was opened.
+  %% @info pseudo A table of exactly one row, whose content is a register. It lets
+  %%   the `Column` opcode take apart a row that came out of the sorter.
+  %% @info row Points straight at the registers, which is why values from
+  %%   `sqlite3_column_text()` stop being valid at the next step.

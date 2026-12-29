@@ -1,0 +1,35 @@
+flowchart LR
+  init["0 Init<br/>jump to 9"]
+  begin["9 Transaction<br/>start reading"]
+  const["10 Integer r2 = 30<br/>11 Goto 1"]
+  open["1 OpenRead users<br/>2 Rewind to first row"]
+  test["3 Column r1 = age<br/>4 Le r1 <= r2 ?"]
+  result["5 Column r3 = name<br/>6 ResultRow r3"]
+  next["7 Next<br/>another row?"]
+  halt["8 Halt"]
+
+  init --> begin --> const --> open --> test
+  open -- "empty table" --> halt
+  test -- no --> result --> next
+  test -- yes --> next
+  next -- yes --> test
+  next -- no --> halt
+
+  %% @title A program, step by step
+  %% @dive begin ../pager/readlock.fathom.mmd
+  %% @info init This is the program for
+  %%   `SELECT name FROM users WHERE age > 30`, with no index on `age`. Put
+  %%   `EXPLAIN` in front of any statement to see its program.
+  %%   .
+  %%   The setup sits at the end because the compiler only knows what it needs
+  %%   once the rest has been written.
+  %% @info open `OpenRead` points cursor 0 at the table. Its operand is the page
+  %%   number of the table's root, taken from the schema.
+  %% @info test The condition is reversed: the jump skips the row when `age > 30`
+  %%   is false. It also jumps when `age` is NULL.
+  %% @info result `sqlite3_step()` returns `SQLITE_ROW` here. The next call carries
+  %%   on at opcode 7.
+  %% @info halt Ends the transaction if the statement started it, and
+  %%   `sqlite3_step()` returns `SQLITE_DONE`.
+  %% @info const Constants are computed once, outside the loop. Then the program jumps
+  %%   back to opcode 1.

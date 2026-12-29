@@ -1,0 +1,41 @@
+flowchart LR
+  src["src/*.c, src/*.h"]
+  grammar["parse.y"]
+  lemon["lemon"]
+  parse["parse.c, parse.h"]
+  vdbe["vdbe.c"]
+  opcodes["opcodes.h, opcodes.c"]
+  keywords["keywordhash.h"]
+  header["sqlite3.h"]
+  ext["fts5, rtree, session..."]
+  amalgam["sqlite3.c<br/>the amalgamation"]
+  app(["Your program"])
+
+  grammar --> lemon --> parse
+  vdbe -- "mkopcodeh.tcl" --> opcodes
+  parse --> opcodes
+  src --> amalgam
+  parse --> amalgam
+  opcodes --> amalgam
+  keywords --> amalgam
+  header --> amalgam
+  ext --> amalgam
+  amalgam --> app
+  header --> app
+
+  %% @title Build
+  %% @info lemon A parser generator written for SQLite. Its source is one file in the same
+  %%   repository, [lemon.c](https://github.com/sqlite/sqlite/blob/932afe8238/tool/lemon.c),
+  %%   so building SQLite does not need yacc or bison.
+  %% @info opcodes A script scans the virtual machine's source for `case OP_` lines and numbers
+  %%   them. Adding an opcode means adding a case.
+  %% @info keywords A perfect-size hash of the SQL keywords, computed by a small C program,
+  %%   `mkkeywordhash.c`.
+  %% @info header Made from `sqlite.h.in` by filling in the version. The comments in it are also
+  %%   the source of the API documentation.
+  %% @info ext Included in the file, but most are switched off until a compile-time option such
+  %%   as `SQLITE_ENABLE_FTS5` turns them on.
+  %% @info amalgam More than 200,000 lines, joined in dependency order by
+  %%   [mksqlite3c.tcl](https://github.com/sqlite/sqlite/blob/932afe8238/tool/mksqlite3c.tcl).
+  %%   The project recommends using it, and says the result runs about 5% faster
+  %%   because the compiler can optimize across files.

@@ -1,0 +1,25 @@
+flowchart LR
+  window["Move window functions<br/>over a subquery"]
+  joins["Weaken<br/>outer joins"]
+  flatten["Flatten subqueries<br/>into the parent"]
+  exists["Turn EXISTS<br/>into a join"]
+  constants["Propagate<br/>constants"]
+
+  window --> joins --> flatten --> exists --> constants
+
+  %% @title Rewriting a query
+  %% @info window The inner query does the FROM, WHERE and GROUP BY work and
+  %%   returns rows already sorted for the window. The window function then
+  %%   runs over them in the outer query. See
+  %%   [window.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/window.c).
+  %% @info joins A LEFT JOIN becomes a plain join when the WHERE clause could
+  %%   never accept the row of NULLs it would add. Plain joins can be
+  %%   reordered, so the planner has more to choose from.
+  %% @info flatten Merging a subquery into its parent lets the planner see all
+  %%   the tables at once, and use their indexes. `flattenSubquery()` lists the
+  %%   many conditions under which it is safe.
+  %% @info exists The loop for the added table stops at its first match, so it
+  %%   cannot duplicate rows. This step and the next are skipped for a UNION or
+  %%   other compound query, whose parts go through them separately.
+  %% @info constants In a join, `a=5 AND b=a` also gives `b=5`, which may be
+  %%   something an index on `b` can use.

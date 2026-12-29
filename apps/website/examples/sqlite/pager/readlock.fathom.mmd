@@ -1,0 +1,36 @@
+flowchart LR
+  shared["Take a SHARED lock"]
+  hot{"Hot journal?"}
+  exclusive["Take an EXCLUSIVE lock"]
+  playback["Copy the old pages back,<br/>finalize the journal"]
+  changed{"File changed<br/>since last time?"}
+  flush["Empty the page cache"]
+  wal["Open the WAL,<br/>if there is one"]
+  reader(["READER state"])
+
+  shared --> hot
+  hot -- yes --> exclusive --> playback --> changed
+  hot -- no --> changed
+  changed -- yes --> flush --> wal
+  changed -- no --> wal
+  wal --> reader
+
+  %% @title Starting to read, and crash recovery
+  %% @dive shared ../os/locks.fathom.mmd
+  %% @dive wal ./wal.fathom.mmd
+  %% @info hot A journal left behind by a crash. It is hot when the file exists, does
+  %%   not start with a zero byte, the database is not empty, and nobody holds a
+  %%   RESERVED lock. That lock would mean its writer is still alive.
+  %%   .
+  %%   There is no separate recovery step to run. Whoever opens the database next
+  %%   repairs it here.
+  %% @info exclusive Taken directly, without going through RESERVED. Another process
+  %%   that saw a RESERVED lock would conclude the journal was not hot, and read
+  %%   a half-repaired file.
+  %% @info playback The journal is synced first, since the process that crashed may
+  %%   not have done so. Afterwards the lock drops back to SHARED.
+  %% @info changed Reads 16 bytes at offset 24 of the file, which include a counter that
+  %%   goes up with each transaction. If they match, the cache is still good.
+  %%   .
+  %%   See `sqlite3PagerSharedLock()` in
+  %%   [pager.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/pager.c).

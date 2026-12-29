@@ -1,0 +1,31 @@
+flowchart LR
+  prep["Expand * and<br/>resolve names"]
+  rewrite["Rewrite into a<br/>simpler query"]
+  compound{"UNION,<br/>EXCEPT...?"}
+  multi["Compile each part,<br/>then combine"]
+  subq["Code the subqueries<br/>that remain"]
+  agg{"Aggregate or<br/>GROUP BY?"}
+  loop["WHERE loop<br/>emits rows"]
+  group["WHERE loop<br/>feeds accumulators"]
+  sort["Sort for ORDER BY,<br/>if still needed"]
+
+  prep --> rewrite --> compound
+  compound -- yes --> multi
+  compound -- no --> subq --> agg
+  agg -- no --> loop --> sort
+  agg -- yes --> group --> sort
+
+  %% @title SELECT
+  %% @dive rewrite ./rewrite.fathom.mmd
+  %% @dive loop ./planner.fathom.mmd
+  %% @dive group ./planner.fathom.mmd
+  %% @dive sort ../vdbe/sorter.fathom.mmd
+  %% @info prep `sqlite3SelectPrep()` also gives every table in the FROM clause
+  %%   a cursor number and moves ON and USING conditions into the WHERE clause.
+  %% @info multi `multiSelect()` compiles each SELECT through this same path.
+  %% @info subq Conditions from the outer query are copied inside first, so that
+  %%   less is computed.
+  %%   - A **co-routine** hands over one row at a time and stores nothing
+  %%   - Otherwise the result is **materialized** in a temporary table
+  %% @info agg All of this is one long function, `sqlite3Select()` in
+  %%   [select.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/select.c).
