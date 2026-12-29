@@ -4,7 +4,7 @@ stateDiagram-v2
   loading --> failed: load or syntax error
   ready --> reading: click an info node
   reading --> ready: Esc or click away
-  reading --> diving: Dive in
+  reading --> diving: click a dive node
   ready --> diving: click a dive node
   diving --> loading: zoomed into the node
   ready --> surfacing: Esc or a breadcrumb
@@ -22,8 +22,15 @@ stateDiagram-v2
   %%   loads. The new diagram then grows from small to fitted.
   %% @info surfacing The parent appears framed on the node you came out of
   %%   and pulls back to fitted. Keyboard focus returns to that node.
-  %% @info reading The note is open. A node with both `@info` and `@dive` opens its note first.
+  %% @info reading A node's note is open in the notes panel, in place of the
+  %%   page's own. The panel sits beside the diagram, or below it when the
+  %%   viewer is narrow or the drawing is wide and low. The diagram keeps the
+  %%   rest of the space.
   %% @info ready With a diff, `d` shows or hides the change colors and `b`
   %%   flips between the earlier and the current drawing. A dive node whose
   %%   badge is amber leads to a diagram that changed.
+  %%   .
+  %%   A page's `@note` shows in the notes panel. `n` hides it, and it stays
+  %%   hidden while the reader moves between diagrams. It starts hidden in a
+  %%   narrow viewer.
   %% @info failed Shows the path and the error. The breadcrumbs still work.

@@ -68,6 +68,7 @@ packages/api/src/retry.fathom.mmd: added
 - `note or dive on x` means the `@info` text or the `@dive` target of node `x`
   changed. Read the diagram file at both versions to see how:
   `git show <ref>:<path>`.
+- `page note` means the diagram's `@note` changed.
 - `added` and `removed` are whole diagram files. Read an added one in full.
 - `(comments, @covers or layout only)` means nothing a reader sees changed.
 

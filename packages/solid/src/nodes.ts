@@ -13,11 +13,16 @@ export function findNode(svg: SVGSVGElement, id: string): SVGGElement | undefine
   return undefined
 }
 
-/** The text Mermaid drew inside a node, for accessible names. */
-export function nodeLabel(el: SVGGElement, fallback: string): string {
+/** The lines of text Mermaid drew inside a node. */
+export function nodeLines(el: SVGGElement, fallback: string): string[] {
+  const parts = [...el.querySelectorAll("text, foreignObject")].flatMap((part) => {
+    // Each line of a label is a tspan with an `x` of its own.
+    const lines = part.querySelectorAll(":scope > tspan[x]")
+    return [...(lines.length ? lines : [part])].map((line) => line.textContent?.replace(/\s+/g, " ").trim() ?? "")
+  })
   // A sequence participant draws its name twice, at the top and the bottom.
-  const parts = [...el.querySelectorAll("text, foreignObject")].map((part) => part.textContent?.trim()).filter(Boolean)
-  return [...new Set(parts)].join(" ") || fallback
+  const lines = [...new Set(parts.filter(Boolean))]
+  return lines.length ? lines : [fallback]
 }
 
 export type Marker = "dive" | "info"

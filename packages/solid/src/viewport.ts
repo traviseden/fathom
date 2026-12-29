@@ -36,7 +36,10 @@ export interface Viewport {
   reveal(box: Box, margin?: number): void
   zoomBy(factor: number, origin?: { x: number; y: number }, animate?: boolean): void
   panBy(dx: number, dy: number, animate?: boolean): void
+  /** Sets the size of the content. */
   resize(width: number, height: number): void
+  /** Catches up with a container that changed size: a fitted diagram is fitted again, any other keeps its center. */
+  sync(animate?: boolean): void
   /** Whether the last pointer sequence moved far enough to count as a drag, not a click. */
   dragged(): boolean
   destroy(): void
@@ -88,15 +91,16 @@ export function createViewport(container: HTMLElement, content: HTMLElement, opt
     })
   }
 
+  const measure = () => ({ width: container.clientWidth, height: container.clientHeight })
+
   // The area overlays leave clear, when the container is tall enough to spare it.
-  const clear = () => {
-    const { clientWidth: width, clientHeight: height } = container
+  const clear = ({ width, height } = measure()) => {
     const inset = options.inset && height > (options.inset.top + options.inset.bottom) * 3 ? options.inset : { top: 0, bottom: 0 }
     return { width, height: height - inset.top - inset.bottom, top: inset.top }
   }
 
-  const fitted = (): Transform => {
-    const { width, height, top } = clear()
+  const fitted = (within = measure()): Transform => {
+    const { width, height, top } = clear(within)
     const pad = Math.min(32, width * 0.05, height * 0.05)
     const k = Math.min(1, (width - pad * 2) / size.width, (height - pad * 2) / size.height)
     const scale = k > 0 && Number.isFinite(k) ? k : 1
@@ -235,22 +239,29 @@ export function createViewport(container: HTMLElement, content: HTMLElement, opt
   container.addEventListener("pointerup", release, listen)
   container.addEventListener("pointercancel", release, listen)
 
-  const observer = new ResizeObserver(() => {
-    // Keep the same content point at the center when the container resizes.
-    const { clientWidth: width, clientHeight: height } = container
-    if (last.width && last.height && (last.width !== width || last.height !== height)) {
-      stop()
-      apply({ ...transform, x: transform.x + (width - last.width) / 2, y: transform.y + (height - last.height) / 2 }, false)
-    }
-    last = { width, height }
-  })
-  let last = { width: container.clientWidth, height: container.clientHeight }
+  let last = measure()
+  const sync = (animate = false) => {
+    const now = measure()
+    const then = last
+    if (then.width === now.width && then.height === now.height) return
+    last = now
+    if (!then.width || !then.height || !now.width || !now.height) return
+    const fit = fitted(then)
+    const wasFitted = Math.abs(fit.k - transform.k) < 1e-3 && Math.abs(fit.x - transform.x) < 1 && Math.abs(fit.y - transform.y) < 1
+    void set(
+      wasFitted
+        ? fitted(now)
+        : { ...transform, x: transform.x + (now.width - then.width) / 2, y: transform.y + (now.height - then.height) / 2 },
+      animate,
+    )
+  }
+  const observer = new ResizeObserver(() => sync())
   observer.observe(container)
 
   return {
     get: () => transform,
     set,
-    fitted,
+    fitted: () => fitted(),
     framed,
     reveal(box, margin = 32) {
       const { clientWidth: width, clientHeight: height } = container
@@ -272,7 +283,9 @@ export function createViewport(container: HTMLElement, content: HTMLElement, opt
     },
     resize(width, height) {
       size = { width: Math.max(1, width), height: Math.max(1, height) }
+      last = measure()
     },
+    sync,
     dragged: () => wasDrag,
     destroy() {
       stop()

@@ -6,7 +6,7 @@ export interface ManifestDiagram {
   type?: string
   /** Node id to resolved diagram path. */
   dives: Record<string, string>
-  /** Node ids that carry an info popover. */
+  /** Node ids that carry a note. */
   infos: string[]
   covers: string[]
 }
@@ -92,6 +92,15 @@ export function checkManifest(sources: Record<string, string>, options: CheckOpt
     for (const info of parsed.infos) {
       if (!hasNode(info.node)) {
         findings.push({ path, severity: "error", line: info.line, message: `@info names node "${info.node}", which is not in the diagram` })
+      }
+      const dive = parsed.dives.find((candidate) => candidate.node === info.node)
+      if (dive) {
+        findings.push({
+          path,
+          severity: "error",
+          line: info.line,
+          message: `node "${info.node}" has both @dive and @info, so clicking it dives and the note never shows; move the text to a @note in ${resolveTarget(path, dive.target) ?? dive.target}`,
+        })
       }
     }
     edges.set(path, targets)

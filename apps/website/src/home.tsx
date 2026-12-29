@@ -49,6 +49,12 @@ const DIRECTIVES = [
     code: "%% @info api Stateless HTTP service.\n%%   - Sessions live in a signed cookie\n%%   .\n%%   A second paragraph.",
   },
   {
+    name: "@note",
+    usage: "%% @note <markdown>",
+    text: "Introduces the diagram, in a panel beside it that readers can hide. It continues the same way as @info.",
+    code: "%% @note Every request passes through the API.\n%%   Nothing else talks to the database.",
+  },
+  {
     name: "@title",
     usage: "%% @title <text>",
     text: "The diagram's name in the breadcrumb trail. Without one, the directory or file name is used.",

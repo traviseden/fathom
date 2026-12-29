@@ -20,9 +20,12 @@ sequenceDiagram
   end
   fathom->>nodes: find and mark each node
   fathom->>nodes: color what changed
+  fathom->>fathom: show the page's note
   fathom->>viewport: resize, then fit
 
   %% @title Rendering one diagram
+  %% @note Mermaid is loaded on first render, so a page that never shows a
+  %%   diagram never downloads it. Each diagram type is its own chunk.
   %% @covers Fathom.tsx nodes.ts
   %% @info load Results are cached per path, and a failed load is forgotten
   %%   so the next attempt retries. Hovering or focusing a dive node starts

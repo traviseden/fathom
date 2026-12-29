@@ -42,6 +42,38 @@ test("parses directives", () => {
   assert.deepEqual(parsed.problems, [])
 })
 
+test("parses a page note", () => {
+  const parsed = parseDiagram("flowchart LR\n  a --> b\n  %% @note How `a` works.\n  %%   More.\n  %%   .\n  %%   A second paragraph.\n  %% @info a First.\n")
+  assert.equal(parsed.note, "How `a` works.\nMore.\n\nA second paragraph.")
+  assert.equal(parsed.infos[0]?.body, "First.")
+  assert.deepEqual(parsed.problems, [])
+  const broken = parseDiagram("flowchart LR\n  a --> b\n  %% @note\n  %% @note Again.\n")
+  assert.equal(broken.note, undefined)
+  assert.deepEqual(
+    broken.problems.map((problem) => problem.message),
+    ["duplicate @note", "@note has no text"],
+  )
+})
+
+test("rejects a node with both @dive and @info", () => {
+  const findings = checkManifest({
+    "fathom.mmd": "flowchart LR\n  a --> b\n  %% @dive a ./pkg\n  %% @info a Never seen.\n",
+    "pkg/fathom.mmd": "flowchart LR\n  c --> d\n",
+  })
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0]?.line, 4)
+  assert.match(findings[0]?.message ?? "", /both @dive and @info.*pkg\/fathom\.mmd/)
+})
+
+test("diffs a page note", () => {
+  const structure = { nodes: {}, edges: {} }
+  const version = (note: string) => ({ structure, parsed: parseDiagram(`flowchart LR\n  a --> b\n  %% @note ${note}\n`) })
+  assert.equal(isEmptyDiff(diffDiagram(version("Same."), version("Same."))), true)
+  const diff = diffDiagram(version("Old."), version("New."))
+  assert.equal(isEmptyDiff(diff), false)
+  assert.deepEqual(describeDiff(diff), ["~ page note"])
+})
+
 test("an unindented comment ends an @info", () => {
   const parsed = parseDiagram("flowchart LR\n  a --> b\n  %% @info a First.\n  %% not part of it\n")
   assert.equal(parsed.infos[0]?.body, "First.")

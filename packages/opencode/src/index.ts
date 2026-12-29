@@ -48,7 +48,7 @@ export default Plugin.define({
       editor.add({
         name: "fathom_check",
         description:
-          "Validate the project's Fathom diagrams. Reports Mermaid syntax errors, @dive targets that do not exist, @dive and @info node ids that are not in their diagram, and diagrams nothing dives into. With changed: true, also lists diagrams whose @covers globs match files changed since the last commit while the diagram itself was not updated, and lists what changed in the diagrams since then: nodes, edges, notes and dives added, removed or changed. Run it after editing any fathom.mmd file, and with changed: true before finishing a task that changed code.",
+          "Validate the project's Fathom diagrams. Reports Mermaid syntax errors, @dive targets that do not exist, @dive and @info node ids that are not in their diagram, nodes with both, and diagrams nothing dives into. With changed: true, also lists diagrams whose @covers globs match files changed since the last commit while the diagram itself was not updated, and lists what changed in the diagrams since then: nodes, edges, notes and dives added, removed or changed. Run it after editing any fathom.mmd file, and with changed: true before finishing a task that changed code.",
         input: {
           type: "object",
           properties: {

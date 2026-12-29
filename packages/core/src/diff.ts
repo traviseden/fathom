@@ -17,6 +17,8 @@ export interface DiagramDiff {
   /** Node ids whose `@dive` or `@info` was added, removed or reworded. */
   directives: string[]
   title?: { before?: string; after?: string }
+  /** Whether the page's `@note` was added, removed or reworded. */
+  note?: true
 }
 
 export type ChangeStatus = "added" | "removed" | "modified"
@@ -97,13 +99,14 @@ export function diffDiagram(
       ...(after.parsed.title !== undefined && { after: after.parsed.title }),
     }
   }
+  if (before.parsed.note !== after.parsed.note) diff.note = true
   return diff
 }
 
 export function isEmptyDiff(diff: DiagramDiff): boolean {
   const none = (group: { added: string[]; removed: string[]; changed: string[] }) =>
     !group.added.length && !group.removed.length && !group.changed.length
-  return none(diff.nodes) && none(diff.edges) && !diff.directives.length && !diff.title
+  return none(diff.nodes) && none(diff.edges) && !diff.directives.length && !diff.title && !diff.note
 }
 
 const edgeName = (key: string) => key.slice(2).replace(/#\d+$/, "").replace(">", " → ")
@@ -112,6 +115,7 @@ const edgeName = (key: string) => key.slice(2).replace(/#\d+$/, "").replace(">",
 export function describeDiff(diff: DiagramDiff): string[] {
   const lines: string[] = []
   if (diff.title) lines.push(`title: ${diff.title.before ?? "(none)"} → ${diff.title.after ?? "(none)"}`)
+  if (diff.note) lines.push("~ page note")
   for (const key of diff.nodes.added) lines.push(`+ node ${nodeId(key)}`)
   for (const key of diff.nodes.removed) lines.push(`- node ${nodeId(key)}`)
   for (const key of diff.nodes.changed) lines.push(`~ node ${nodeId(key)} (label)`)

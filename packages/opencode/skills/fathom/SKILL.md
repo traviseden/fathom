@@ -31,6 +31,7 @@ flowchart LR
   web[Website] --> api[API] --> db[(Database)]
 
   %% @title Infrastructure
+  %% @note Everything runs in one region. Visitors only reach the website.
   %% @dive web ./apps/web
   %% @dive db ./packages/db/schema.fathom.mmd
   %% @info api Stateless HTTP service. Sessions live in a signed cookie.
@@ -42,6 +43,7 @@ flowchart LR
 | Directive | Meaning |
 | --- | --- |
 | `%% @title <text>` | The diagram's name in the breadcrumb trail. One per file. |
+| `%% @note <markdown>` | Introduces the diagram, in a panel beside it. One per file. |
 | `%% @dive <node> <path>` | Clicking `<node>` opens the diagram at `<path>`. |
 | `%% @info <node> <markdown>` | Clicking `<node>` opens a note. |
 | `%% @covers <glob> ...` | Source files this diagram describes. |
@@ -54,8 +56,10 @@ Rules:
 - `@dive` paths are relative to the file that contains them. A path that starts
   with `/` is relative to the project root. A directory path means the
   `fathom.mmd` inside it. Paths cannot contain spaces.
-- A node may have both `@dive` and `@info`. The note then offers the dive.
-- A note continues on following comment lines that are indented by two or more
+- A node has either `@dive` or `@info`, never both: clicking it dives, so the
+  note would not show. Put what a reader should know about a dive node in the
+  `@note` of the diagram it opens.
+- A note (`@note` or `@info`) continues on following comment lines that are indented by two or more
   spaces after `%%`. A continuation line holding only a dot (`%%   .`) starts a
   new paragraph. Any other line ends the note.
 - Never write a bare `%%` line. Mermaid does not treat it as a comment.
@@ -76,7 +80,7 @@ diagram shows or should show:
 - a component, service, package, route, page, table, state or event was added,
   removed or renamed
 - a dependency or data flow between two of them changed
-- a fact stated in an `@info` note is no longer true
+- a fact stated in a `@note` or `@info` is no longer true
 
 Do not update diagrams for changes they do not show, such as a bug fix inside
 a function, a refactor that keeps the same structure, styling or tests.
@@ -95,6 +99,9 @@ not as edits to make: read each one and change it only if it is now wrong.
   cluster into its own diagram and `@dive` into it.
 - Use `@info` when a few sentences will do. Use `@dive` when the detail has
   structure of its own.
+- Use `@note` for a few sentences that help before looking at the diagram:
+  what it shows, or a fact that no single node carries. Leave it out when the
+  title says enough.
 - Give every diagram a `@title` and, when it describes specific source files,
   a `@covers`.
 - Use short stable ids (`api`, `orders`, `checkout`) and put the wording in
@@ -114,6 +121,7 @@ reports. If the tool is not available, run
 - Mermaid syntax errors
 - `@dive` targets that do not exist
 - `@dive` and `@info` node ids that are not in their diagram
+- nodes with both a `@dive` and an `@info`
 - malformed directives
 - diagrams that nothing dives into (a warning)
 

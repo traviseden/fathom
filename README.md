@@ -16,6 +16,7 @@ flowchart LR
   web[Website] --> api[API] --> db[(Database)]
 
   %% @title Infrastructure
+  %% @note Everything runs in one region. Visitors only reach the website.
   %% @dive web ./apps/web
   %% @dive db ./packages/db/schema.fathom.mmd
   %% @info api Stateless HTTP service. Sessions live in a signed cookie.
@@ -26,7 +27,8 @@ flowchart LR
 | Directive | Meaning |
 | --- | --- |
 | `%% @dive <node> <path>` | Clicking the node opens another diagram. A directory path means its `fathom.mmd`. |
-| `%% @info <node> <markdown>` | Clicking the node opens a note. |
+| `%% @info <node> <markdown>` | Clicking the node opens a note. A node has either a dive or a note. |
+| `%% @note <markdown>` | Introduces the diagram, in a panel beside it. |
 | `%% @title <text>` | The diagram's name in the breadcrumb trail. |
 | `%% @covers <glob> ...` | The source files the diagram describes, used to flag it when they change. |
 
@@ -114,7 +116,8 @@ pnpm release      # build and publish every package to npm (needs npm login)
 | Click a blue node with a down-arrow badge | Dive in |
 | Click a green node with an `i` badge | Open its note |
 | Grey nodes | Plain nodes, nothing to open |
-| `Esc` or `Backspace` | Close the note, or surface one level |
+| `Esc` or `Backspace` | Close a node's note, or surface one level |
+| `n` | Show or hide the diagram's own notes |
 | Mouse wheel, pinch | Zoom |
 | Drag, two-finger scroll | Pan |
 | `Tab`, `Enter` | Move between marked nodes, activate one |

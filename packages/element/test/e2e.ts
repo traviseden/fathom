@@ -45,7 +45,7 @@ try {
   // A sequence participant is a node too. Click its box: the middle of the group is the thin lifeline.
   assert.equal(await viewer.locator('.fathom-node[data-id="api"]').getAttribute("aria-label"), "API: show note")
   await viewer.locator('.fathom-node[data-id="api"] .actor-top').click()
-  assert.match((await viewer.locator(".fathom-popover").textContent()) ?? "", /50 ms/)
+  assert.match((await viewer.locator(".fathom-notes").textContent()) ?? "", /50 ms/)
   await page.keyboard.press("Escape")
   await page.keyboard.press("Escape")
   await viewer.locator(".fathom-content svg.mermaid-flowchart").waitFor()

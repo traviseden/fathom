@@ -13,9 +13,9 @@ import {
   type ParsedDiagram,
 } from "@fathom-fly/core"
 import type { Mermaid, MermaidConfig, RenderResult } from "mermaid"
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js"
 import { renderMarkdown } from "./markdown.ts"
-import { findNode, markNode, nodeLabel, paintChange, tintNode } from "./nodes.ts"
+import { findNode, markNode, nodeLines, paintChange, tintNode } from "./nodes.ts"
 import { adoptStyles } from "./styles.ts"
 import { createViewport, type Box, type Viewport, type WheelMode } from "./viewport.ts"
 
@@ -78,17 +78,20 @@ interface Target {
   info?: string
 }
 
-interface Popover {
+/** A node's note, open in the notes panel. */
+interface NodeNote {
   node: string
   el: SVGGElement
-  label: string
+  heading: string
   body: string
-  dive?: string
-  left: number
-  width: number
-  top?: number
-  bottom?: number
-  maxHeight: number
+}
+
+/** What the notes panel shows. */
+interface Panel {
+  heading: string
+  body: string
+  /** The title of the page, when its own note is there to go back to. */
+  back?: string
 }
 
 /** What the changes panel says about the diagram on screen. */
@@ -105,6 +108,9 @@ type Status = { kind: "idle" | "loading" | "ready" } | { kind: "error"; path: st
 /** How a newly shown diagram arrives. `refresh` leaves an unchanged diagram exactly as it is. */
 type Mode = "none" | "keep" | "refresh" | "in" | "out"
 
+/** Viewers at least this wide show the page's note without being asked. Matches the container query in the styles. */
+const WIDE = 720
+
 let instances = 0
 
 function titleOf(path: string, parsed?: ParsedDiagram): string {
@@ -118,7 +124,8 @@ function titleOf(path: string, parsed?: ParsedDiagram): string {
 const KEYS: [string, string][] = [
   ["Tab", "Next clickable node"],
   ["Enter", "Dive in or open the note"],
-  ["Esc", "Close the note, or go back up"],
+  ["Esc", "Close a node's note, or go back up"],
+  ["n", "Show or hide the page's notes"],
   ["Arrows / h j k l", "Pan (Shift for bigger steps)"],
   ["+ / -", "Zoom in and out"],
   ["0", "Fit the diagram"],
@@ -132,7 +139,7 @@ export function Fathom(props: FathomProps) {
   let rootEl!: HTMLDivElement
   let stageEl!: HTMLDivElement
   let contentEl!: HTMLDivElement
-  let popoverEl: HTMLDivElement | undefined
+  let notesEl: HTMLElement | undefined
   let viewport: Viewport | undefined
   let mermaid: Promise<Mermaid> | undefined
 
@@ -140,7 +147,12 @@ export function Fathom(props: FathomProps) {
   // code below works from these plain copies and mirrors them into signals.
   let trail: Crumb[] = []
   let rootPath = INDEX
-  let open: Popover | undefined
+  let open: NodeNote | undefined
+  let page: { title: string; note?: string } = { title: "" }
+  /** The size of the drawing at 100%. */
+  let drawing = { width: 1, height: 1 }
+  /** Whether the reader wants the page's note in view. Until they say, it depends on the width. */
+  let wanted: boolean | undefined
   let helpOpen = false
   let seq = 0
   let renders = 0
@@ -157,7 +169,9 @@ export function Fathom(props: FathomProps) {
 
   const [crumbs, setCrumbs] = createSignal<Crumb[]>([])
   const [status, setStatus] = createSignal<Status>({ kind: "idle" })
-  const [popover, setPopover] = createSignal<Popover | undefined>(undefined)
+  const [panel, setPanel] = createSignal<Panel | undefined>(undefined)
+  const [tucked, setTucked] = createSignal(false)
+  const [below, setBelow] = createSignal(false)
   const [help, setHelp] = createSignal(false)
   const [scale, setScale] = createSignal(1)
   const [diffing, setDiffing] = createSignal(true)
@@ -200,12 +214,51 @@ export function Fathom(props: FathomProps) {
 
   const loadMermaid = () => (mermaid ??= props.mermaid ? props.mermaid() : import("mermaid").then((module) => module.default))
 
-  const closePopover = (refocus: boolean) => {
+  const pageShown = () => page.note !== undefined && (wanted ?? rootEl.clientWidth >= WIDE)
+
+  /**
+   * Whether the notes go under the diagram. A wide, low drawing has room to
+   * spare there, and would become too small to read beside them.
+   */
+  const fitsBetterAbove = () => {
+    const { clientWidth: width, clientHeight: height } = rootEl
+    const scale = (w: number, h: number) => Math.min(1, (w - 64) / drawing.width, (h - 160) / drawing.height)
+    const beside = scale(width - Math.min(340, Math.max(250, width * 0.26)), height)
+    return beside < 0.75 && scale(width, height * 0.7) > beside * 1.1
+  }
+
+  /** Brings the notes panel in line with the state above. The diagram then has a different space to fill. */
+  const layoutNotes = () => {
+    for (const el of contentEl.querySelectorAll(".fathom-selected")) el.classList.remove("fathom-selected")
+    open?.el.classList.add("fathom-selected")
+    if (open) setPanel({ heading: open.heading, body: open.body, ...(page.note !== undefined && { back: page.title }) })
+    else setPanel(pageShown() ? { heading: page.title, body: page.note! } : undefined)
+    setTucked(page.note !== undefined && !open && !pageShown())
+    setBelow(fitsBetterAbove())
+    // The panel takes its space from the diagram, so it has to be laid out before anything is measured.
+    flush()
+    if (notesEl) notesEl.scrollTop = 0
+  }
+
+  const closeNote = (refocus: boolean) => {
     if (!open) return
     const { el } = open
+    const hadFocus = notesEl?.matches(":focus-within")
     open = undefined
-    setPopover(undefined)
-    if (refocus && el.isConnected) el.focus({ preventScroll: true })
+    layoutNotes()
+    viewport?.sync(true)
+    if (refocus || hadFocus) (el.isConnected ? el : stageEl).focus({ preventScroll: true })
+  }
+
+  /** Shows or hides the page's note, closing a node's note either way. */
+  const showPage = (next: boolean) => {
+    const from = open?.el
+    const hadFocus = notesEl?.matches(":focus-within")
+    open = undefined
+    if (page.note !== undefined) wanted = next
+    layoutNotes()
+    viewport?.sync(true)
+    if (hadFocus) (next ? notesEl : from?.isConnected ? from : stageEl)?.focus({ preventScroll: true })
   }
 
   const setHelpOpen = (next: boolean) => {
@@ -218,10 +271,7 @@ export function Fathom(props: FathomProps) {
       wheel: () => props.wheel ?? "auto",
       // The breadcrumbs sit over the top edge and the zoom controls over the bottom.
       inset: { top: 48, bottom: 48 },
-      onChange: (transform) => {
-        setScale(transform.k)
-        closePopover(false)
-      },
+      onChange: (transform) => setScale(transform.k),
     }))
 
   /** An element's box in content coordinates. */
@@ -232,29 +282,15 @@ export function Fathom(props: FathomProps) {
     return { x: (rect.left - base.left) / k, y: (rect.top - base.top) / k, width: rect.width / k, height: rect.height / k }
   }
 
-  const openPopover = (node: string, el: SVGGElement, target: Target) => {
-    if (open?.node === node) return closePopover(false)
-    const rect = el.getBoundingClientRect()
-    const base = rootEl.getBoundingClientRect()
-    const width = Math.min(340, base.width - 24)
-    const center = rect.left + rect.width / 2 - base.left
-    const left = Math.min(Math.max(center, 12 + width / 2), base.width - 12 - width / 2)
-    const spaceBelow = base.bottom - rect.bottom
-    const spaceAbove = rect.top - base.top
-    const below = spaceBelow >= 180 || spaceBelow >= spaceAbove
-    open = {
-      node,
-      el,
-      label: nodeLabel(el, node),
-      body: target.info ?? "",
-      ...(target.dive !== undefined && { dive: target.dive }),
-      left,
-      width,
-      ...(below ? { top: rect.bottom - base.top + 10 } : { bottom: base.bottom - rect.top + 10 }),
-      maxHeight: Math.max(80, (below ? spaceBelow : spaceAbove) - 22),
-    }
-    setPopover(open)
-    requestAnimationFrame(() => popoverEl?.focus({ preventScroll: true }))
+  const openNote = (node: string, el: SVGGElement, body: string, keyboard: boolean) => {
+    if (open?.node === node) return closeNote(false)
+    const box = boxOf(el)
+    open = { node, el, heading: nodeLines(el, node).join("\n"), body }
+    layoutNotes()
+    viewport?.sync(true)
+    viewport?.reveal(box)
+    // After a click the keys stay with the diagram. From the keyboard, move to the text and its links.
+    if (keyboard) notesEl?.focus({ preventScroll: true })
   }
 
   const decorate = (svg: SVGSVGElement, parsed: ParsedDiagram, path: string) => {
@@ -272,28 +308,30 @@ export function Fathom(props: FathomProps) {
         console.warn(`[fathom] ${path}: no node "${node}" in the rendered diagram`)
         continue
       }
-      const label = nodeLabel(el, node)
+      const label = nodeLines(el, node).join(" ")
       el.classList.add("fathom-node")
       el.setAttribute("tabindex", "0")
       el.setAttribute("role", "button")
-      el.setAttribute("aria-label", target.info !== undefined ? `${label}: show note` : `${label}: dive in`)
+      el.setAttribute("aria-label", target.dive !== undefined ? `${label}: dive in` : `${label}: show note`)
       const marker = target.dive !== undefined ? "dive" : "info"
       tintNode(el, marker)
       markNode(el, marker)
 
-      const activate = () => {
+      const activate = (keyboard: boolean) => {
         if (navigating) return
-        if (target.info !== undefined) openPopover(node, el, target)
-        else if (target.dive !== undefined) void dive(node, el, target.dive)
+        if (target.dive !== undefined) void dive(node, el, target.dive)
+        else if (target.info !== undefined) openNote(node, el, target.info, keyboard)
       }
-      el.addEventListener("click", () => {
-        if (!viewport?.dragged()) activate()
+      el.addEventListener("click", (event) => {
+        // Assistive technology clicks without a pointer, which reports no click count.
+        if (event.detail === 0) activate(true)
+        else if (!viewport?.dragged()) activate(false)
       })
       el.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" && event.key !== " ") return
         event.preventDefault()
         event.stopPropagation()
-        activate()
+        activate(true)
       })
       el.addEventListener("focus", () => {
         if (!quietFocus && el.matches(":focus-visible")) viewport?.reveal(boxOf(el))
@@ -366,8 +404,6 @@ export function Fathom(props: FathomProps) {
     const token = ++seq
     const last = next.at(-1)
     if (!last) return
-    // A refresh that changes nothing must not disturb an open note.
-    if (mode !== "refresh") closePopover(false)
     const hadFocus = rootEl.matches(":focus-within")
     const slow = setTimeout(() => token === seq && setStatus({ kind: "loading" }), 250)
     try {
@@ -383,7 +419,6 @@ export function Fathom(props: FathomProps) {
         if (token === seq && !disposed) setStatus({ kind: "ready" })
         return
       }
-      closePopover(false)
       const draw = (text: string) =>
         api.render(`fathom-${instance}-${++renders}`, text, {
           config: { ...props.mermaidConfig, theme: isDark ? "dark" : "default" },
@@ -410,6 +445,11 @@ export function Fathom(props: FathomProps) {
       const svg = mount(result, drawn, crumb)
       if (svg && diff) paint(svg, drawn, last.path, diff, delta, view)
       setReport(diff ? reportOf(change, delta, view, flips) : undefined)
+      // The old notes stay up until the new diagram lands, so the space changes once.
+      open = undefined
+      drawing = { width: result.width, height: result.height }
+      page = { title: crumb.title, ...(drawn.note !== undefined && { note: drawn.note }) }
+      layoutNotes()
       const vp = ensureViewport()
       vp.resize(result.width, result.height)
       const fit = vp.fitted()
@@ -446,6 +486,9 @@ export function Fathom(props: FathomProps) {
       if (token !== seq || disposed) return
       contentEl.replaceChildren()
       shown = undefined
+      open = undefined
+      page = { title: last.title }
+      layoutNotes()
       contentEl.style.opacity = ""
       commit(next)
       setStatus({ kind: "error", path: last.path, message: error instanceof Error ? error.message : String(error) })
@@ -458,7 +501,6 @@ export function Fathom(props: FathomProps) {
     if (navigating || !viewport) return
     navigating = true
     try {
-      closePopover(false)
       void loadSource(target).catch(() => {})
       const zoomed = viewport.set(viewport.framed(boxOf(el), 0), true)
       contentEl.style.opacity = "0"
@@ -574,14 +616,14 @@ export function Fathom(props: FathomProps) {
       event.stopPropagation()
     }
     if (event.key === "Escape" || event.key === "Backspace") {
-      if (open) closePopover(true)
+      if (open) closeNote(true)
       else if (helpOpen) setHelpOpen(false)
       else if (trail.length > 1) void surface()
       // At the root with nothing open, leave Escape for the host page.
       else return
       return handled()
     }
-    if (!viewport || (event.target as Element).closest(".fathom-popover")) return
+    if (!viewport || (event.target as Element).closest(".fathom-notes")) return
     const step = event.shiftKey ? 240 : 80
     switch (event.key) {
       case "ArrowLeft":
@@ -614,6 +656,10 @@ export function Fathom(props: FathomProps) {
       case "1":
         viewport.zoomBy(1 / viewport.get().k)
         break
+      case "n":
+        if (page.note === undefined && !open) return
+        showPage(open !== undefined || !pageShown())
+        break
       case "?":
         setHelpOpen(!helpOpen)
         break
@@ -639,197 +685,190 @@ export function Fathom(props: FathomProps) {
       data-status={status().kind}
       onKeyDown={onKeyDown}
     >
-      <div
-        ref={(el) => (stageEl = el)}
-        class="fathom-stage"
-        tabindex="0"
-        role="group"
-        aria-label="Diagram. Press ? for keyboard controls."
-        onPointerDown={(event) => {
-          if (!(event.target as Element).closest(".fathom-node")) closePopover(false)
-        }}
-      >
-        <div ref={(el) => (contentEl = el)} class="fathom-content" />
-      </div>
-
-      <Show when={status().kind === "loading"}>
-        <div class="fathom-status" role="status">
-          Loading…
-        </div>
-      </Show>
-      <Show when={failure()}>
-        {(error) => (
-          <div class="fathom-status">
-            <div class="fathom-error" role="alert">
-              <h2>Could not show this diagram</h2>
-              <p>{error().path}</p>
-              <pre>{error().message}</pre>
-            </div>
-          </div>
-        )}
-      </Show>
-
-      <nav aria-label="Diagram path">
-        <ol class="fathom-crumbs">
-          <For each={crumbs()} keyed={(crumb) => `${crumb.via ?? ""}\n${crumb.path}`}>
-            {(crumb, index) => (
-              <li>
-                <button
-                  type="button"
-                  aria-current={index() === crumbs().length - 1 ? "location" : undefined}
-                  onClick={() => void surface(index())}
-                >
-                  {crumb().title}
-                  <Show when={diffing() && props.diff?.dirty.includes(crumb().path)}>
-                    <span class="fathom-dot" title="Changes here or below" />
-                  </Show>
-                </button>
-              </li>
-            )}
-          </For>
-        </ol>
-      </nav>
-
-      <Show when={popover()}>
-        {(current) => (
+      <div class={["fathom-layout", { "fathom-notes-below": below() }]}>
+        <div class="fathom-main">
           <div
-            ref={(el) => (popoverEl = el)}
-            class="fathom-popover"
-            role="dialog"
-            aria-label={current().label}
-            tabindex="-1"
-            style={{
-              left: `${current().left}px`,
-              width: `${current().width}px`,
-              top: current().top === undefined ? "auto" : `${current().top}px`,
-              bottom: current().bottom === undefined ? "auto" : `${current().bottom}px`,
-              "max-height": `${current().maxHeight}px`,
+            ref={(el) => (stageEl = el)}
+            class="fathom-stage"
+            tabindex="0"
+            role="group"
+            aria-label="Diagram. Press ? for keyboard controls."
+            onClick={(event) => {
+              if (!viewport?.dragged() && !(event.target as Element).closest(".fathom-node")) closeNote(false)
             }}
           >
-            <h2>{current().label}</h2>
-            <div>{renderMarkdown(current().body)}</div>
-            <Show when={current().dive}>
-              <div class="fathom-popover-actions">
-                <button
-                  type="button"
-                  class="fathom-primary"
-                  onClick={() => {
-                    const target = open
-                    if (target?.dive !== undefined) void dive(target.node, target.el, target.dive)
-                  }}
-                >
-                  Dive in
-                </button>
-              </div>
-            </Show>
+            <div ref={(el) => (contentEl = el)} class="fathom-content" />
           </div>
-        )}
-      </Show>
 
-      <Show when={help()}>
-        <div class="fathom-help" role="dialog" aria-label="Keyboard controls">
-          <h2>Keyboard</h2>
-          <dl>
-            <For each={KEYS}>
-              {([keys, action]) => (
-                <>
-                  <dt>
-                    <kbd>{keys}</kbd>
-                  </dt>
-                  <dd>{action}</dd>
-                </>
-              )}
-            </For>
-          </dl>
-        </div>
-      </Show>
-
-      <Show when={(changeCount() > 0 || choiceCount() > 1) && props.diff}>
-        {(diff) => (
-          <div class="fathom-changes" role="region" aria-label="Changes">
-            <Show when={diffing() && listed() && report()?.lines.length}>
-              <ul class="fathom-changes-list">
-                <For each={report()?.lines ?? []} keyed={(line) => line.text}>
-                  {(line) => <li class={line().kind ? `fathom-line-${line().kind}` : undefined}>{line().text}</li>}
-                </For>
-              </ul>
-            </Show>
-            <div class="fathom-changes-bar">
-              <button
-                type="button"
-                aria-pressed={diffing() ? "true" : "false"}
-                title={`${changeCount()} diagram${changeCount() === 1 ? "" : "s"} changed ${diff().label ?? `since ${diff().base}`} (d)`}
-                onClick={() => setDiffOn(!diffOn)}
-              >
-                Changes · {changeCount()}
-              </button>
-              <Show when={diffing() && report()?.lines.length}>
-                <button
-                  type="button"
-                  class="fathom-tally"
-                  aria-expanded={listed() ? "true" : "false"}
-                  title="List the changes in this diagram"
-                  onClick={() => setListed(!listed())}
-                >
-                  <Show when={tally().added}>
-                    <span class="fathom-line-added">+{tally().added}</span>
-                  </Show>
-                  <Show when={tally().removed}>
-                    <span class="fathom-line-removed">−{tally().removed}</span>
-                  </Show>
-                  <Show when={tally().changed}>
-                    <span class="fathom-line-changed">~{tally().changed}</span>
-                  </Show>
-                  <Show when={!tally().added && !tally().removed && !tally().changed}>
-                    <span>{report()?.lines[0]?.text}</span>
-                  </Show>
-                </button>
-              </Show>
-              <Show when={diffing() && report()?.flips}>
-                <span class="fathom-changes-sep" />
-                <button type="button" aria-pressed={report()?.view === "before" ? "true" : "false"} title="The earlier version (b)" onClick={() => setSide("before")}>
-                  Before
-                </button>
-                <button type="button" aria-pressed={report()?.view === "after" ? "true" : "false"} title="The current version (b)" onClick={() => setSide("after")}>
-                  After
-                </button>
-              </Show>
-              <Show when={choiceCount() > 1}>
-                <span class="fathom-changes-sep" />
-                <select aria-label="What to compare" title={`Changed ${diff().label ?? `since ${diff().base}`}`} onChange={(event) => diff().onChoose?.(event.currentTarget.value)}>
-                  <For each={diff().choices ?? []} keyed={(group) => group.label}>
-                    {(group) => (
-                      <optgroup label={group().label}>
-                        <For each={group().items} keyed={(item) => item.id}>
-                          {(item) => (
-                            <option value={item().id} selected={item().id === (diff().selected ?? "")}>
-                              {item().label}
-                            </option>
-                          )}
-                        </For>
-                      </optgroup>
-                    )}
-                  </For>
-                </select>
-              </Show>
+          <Show when={status().kind === "loading"}>
+            <div class="fathom-status" role="status">
+              Loading…
             </div>
-          </div>
-        )}
-      </Show>
+          </Show>
+          <Show when={failure()}>
+            {(error) => (
+              <div class="fathom-status">
+                <div class="fathom-error" role="alert">
+                  <h2>Could not show this diagram</h2>
+                  <p>{error().path}</p>
+                  <pre>{error().message}</pre>
+                </div>
+              </div>
+            )}
+          </Show>
 
-      <div class="fathom-controls" role="toolbar" aria-label="Zoom">
-        <button type="button" aria-label="Zoom out" onClick={() => viewport?.zoomBy(1 / 1.3)}>
-          −
-        </button>
-        <button type="button" aria-label="Fit diagram" title="Fit diagram" onClick={() => viewport && void viewport.set(viewport.fitted(), true)}>
-          {Math.round(scale() * 100)}%
-        </button>
-        <button type="button" aria-label="Zoom in" onClick={() => viewport?.zoomBy(1.3)}>
-          +
-        </button>
-        <button type="button" aria-label="Keyboard controls" aria-expanded={help() ? "true" : "false"} onClick={() => setHelpOpen(!helpOpen)}>
-          ?
-        </button>
+          <nav aria-label="Diagram path">
+            <ol class="fathom-crumbs">
+              <For each={crumbs()} keyed={(crumb) => `${crumb.via ?? ""}\n${crumb.path}`}>
+                {(crumb, index) => (
+                  <li>
+                    <button
+                      type="button"
+                      aria-current={index() === crumbs().length - 1 ? "location" : undefined}
+                      onClick={() => void surface(index())}
+                    >
+                      {crumb().title}
+                      <Show when={diffing() && props.diff?.dirty.includes(crumb().path)}>
+                        <span class="fathom-dot" title="Changes here or below" />
+                      </Show>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </nav>
+
+          <Show when={tucked()}>
+            <button type="button" class="fathom-notes-open" title="Show the notes for this page (n)" onClick={() => showPage(true)}>
+              Notes
+            </button>
+          </Show>
+
+          <Show when={help()}>
+            <div class="fathom-help" role="dialog" aria-label="Keyboard controls">
+              <h2>Keyboard</h2>
+              <dl>
+                <For each={KEYS}>
+                  {([keys, action]) => (
+                    <>
+                      <dt>
+                        <kbd>{keys}</kbd>
+                      </dt>
+                      <dd>{action}</dd>
+                    </>
+                  )}
+                </For>
+              </dl>
+            </div>
+          </Show>
+
+          <Show when={(changeCount() > 0 || choiceCount() > 1) && props.diff}>
+            {(diff) => (
+              <div class="fathom-changes" role="region" aria-label="Changes">
+                <Show when={diffing() && listed() && report()?.lines.length}>
+                  <ul class="fathom-changes-list">
+                    <For each={report()?.lines ?? []} keyed={(line) => line.text}>
+                      {(line) => <li class={line().kind ? `fathom-line-${line().kind}` : undefined}>{line().text}</li>}
+                    </For>
+                  </ul>
+                </Show>
+                <div class="fathom-changes-bar">
+                  <button
+                    type="button"
+                    aria-pressed={diffing() ? "true" : "false"}
+                    title={`${changeCount()} diagram${changeCount() === 1 ? "" : "s"} changed ${diff().label ?? `since ${diff().base}`} (d)`}
+                    onClick={() => setDiffOn(!diffOn)}
+                  >
+                    Changes · {changeCount()}
+                  </button>
+                  <Show when={diffing() && report()?.lines.length}>
+                    <button
+                      type="button"
+                      class="fathom-tally"
+                      aria-expanded={listed() ? "true" : "false"}
+                      title="List the changes in this diagram"
+                      onClick={() => setListed(!listed())}
+                    >
+                      <Show when={tally().added}>
+                        <span class="fathom-line-added">+{tally().added}</span>
+                      </Show>
+                      <Show when={tally().removed}>
+                        <span class="fathom-line-removed">−{tally().removed}</span>
+                      </Show>
+                      <Show when={tally().changed}>
+                        <span class="fathom-line-changed">~{tally().changed}</span>
+                      </Show>
+                      <Show when={!tally().added && !tally().removed && !tally().changed}>
+                        <span>{report()?.lines[0]?.text}</span>
+                      </Show>
+                    </button>
+                  </Show>
+                  <Show when={diffing() && report()?.flips}>
+                    <span class="fathom-changes-sep" />
+                    <button type="button" aria-pressed={report()?.view === "before" ? "true" : "false"} title="The earlier version (b)" onClick={() => setSide("before")}>
+                      Before
+                    </button>
+                    <button type="button" aria-pressed={report()?.view === "after" ? "true" : "false"} title="The current version (b)" onClick={() => setSide("after")}>
+                      After
+                    </button>
+                  </Show>
+                  <Show when={choiceCount() > 1}>
+                    <span class="fathom-changes-sep" />
+                    <select aria-label="What to compare" title={`Changed ${diff().label ?? `since ${diff().base}`}`} onChange={(event) => diff().onChoose?.(event.currentTarget.value)}>
+                      <For each={diff().choices ?? []} keyed={(group) => group.label}>
+                        {(group) => (
+                          <optgroup label={group().label}>
+                            <For each={group().items} keyed={(item) => item.id}>
+                              {(item) => (
+                                <option value={item().id} selected={item().id === (diff().selected ?? "")}>
+                                  {item().label}
+                                </option>
+                              )}
+                            </For>
+                          </optgroup>
+                        )}
+                      </For>
+                    </select>
+                  </Show>
+                </div>
+              </div>
+            )}
+          </Show>
+
+          <div class="fathom-controls" role="toolbar" aria-label="Zoom">
+            <button type="button" aria-label="Zoom out" onClick={() => viewport?.zoomBy(1 / 1.3)}>
+              −
+            </button>
+            <button type="button" aria-label="Fit diagram" title="Fit diagram" onClick={() => viewport && void viewport.set(viewport.fitted(), true)}>
+              {Math.round(scale() * 100)}%
+            </button>
+            <button type="button" aria-label="Zoom in" onClick={() => viewport?.zoomBy(1.3)}>
+              +
+            </button>
+            <button type="button" aria-label="Keyboard controls" aria-expanded={help() ? "true" : "false"} onClick={() => setHelpOpen(!helpOpen)}>
+              ?
+            </button>
+          </div>
+        </div>
+
+        <Show when={panel()}>
+          {(current) => (
+            <aside ref={(el) => (notesEl = el)} class="fathom-notes" aria-label="Notes" tabindex="-1">
+              <button type="button" class="fathom-notes-close" aria-label="Hide the notes" title="Hide the notes" onClick={() => showPage(false)}>
+                ×
+              </button>
+              <Show when={current().back}>
+                {(title) => (
+                  <button type="button" class="fathom-notes-back" title="Back to the notes for this page" onClick={() => showPage(true)}>
+                    ‹ {title()}
+                  </button>
+                )}
+              </Show>
+              <h2>{current().heading}</h2>
+              <div class="fathom-notes-body">{renderMarkdown(current().body)}</div>
+            </aside>
+          )}
+        </Show>
       </div>
     </div>
   )

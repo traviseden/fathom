@@ -1,5 +1,5 @@
 /**
- * A small Markdown subset for info popovers: paragraphs, `-` lists, `code`,
+ * A small Markdown subset for notes: paragraphs, `-` lists, `code`,
  * **bold**, *italic* and [links](https://…). It builds DOM nodes directly and
  * never parses HTML, so diagram text cannot inject markup.
  */

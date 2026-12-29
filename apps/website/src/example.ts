@@ -40,6 +40,8 @@ const software: Record<string, string> = {
   }
 
   %% @title Database schema
+  %% @note Orders are the center of it. Everything a customer
+  %%   has bought hangs off one.
   %% @info ORDER \`status\` is one of **cart**, **paid**, **shipped**
   %%   or **refunded**. Rows are never deleted.
 `,
@@ -112,6 +114,8 @@ const bakery: Record<string, string> = {
   cooling --> cold
 
   %% @title The deck oven
+  %% @note One oven bakes everything, so its hours set the rhythm
+  %%   for the whole bakery.
   %% @info baking Steam for the first ten minutes, then the vent
   %%   opens so the crust can set.
 `,

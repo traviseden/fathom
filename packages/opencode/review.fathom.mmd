@@ -23,6 +23,9 @@ flowchart TD
   verify --> report
 
   %% @title How the agent reviews changes
+  %% @note The Fathom review skill tells the agent how to fetch a branch or pull
+  %%   request, which comparison answers which question, how to check the
+  %%   diagram changes against the code, and to show the user the viewer.
   %% @covers skills/fathom-review/SKILL.md src/check.ts
   %% @info fetch Fetching is enough. The comparison reads from git, so the
   %%   agent does not check out, stash or switch branches, and the user's

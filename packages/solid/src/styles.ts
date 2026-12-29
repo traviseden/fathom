@@ -51,6 +51,11 @@ export const styles = /* css */ `
 }
 .fathom *, .fathom *::before, .fathom *::after { box-sizing: border-box; }
 
+/* The diagram with its notes beside it, or below it. */
+.fathom { container: fathom / inline-size; }
+.fathom-layout { position: absolute; inset: 0; display: flex; }
+.fathom-main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+
 .fathom-stage {
   position: absolute;
   inset: 0;
@@ -94,7 +99,8 @@ export const styles = /* css */ `
   pointer-events: none;
   display: none;
 }
-.fathom-node:focus-visible > .fathom-focus { display: inline; }
+.fathom-node:focus-visible > .fathom-focus, .fathom-selected > .fathom-focus { display: inline; }
+.fathom-selected:not(:focus-visible) > .fathom-focus { stroke: var(--fathom-info); stroke-dasharray: none; }
 
 .fathom-diff-added, .fathom-line-added { --fathom-mark: var(--fathom-added); }
 .fathom-diff-removed, .fathom-line-removed { --fathom-mark: var(--fathom-removed); }
@@ -169,7 +175,7 @@ export const styles = /* css */ `
   position: absolute;
   top: 10px;
   left: 10px;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 90px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -194,7 +200,7 @@ export const styles = /* css */ `
   cursor: pointer;
 }
 .fathom button:hover:not(:disabled) { background: color-mix(in srgb, var(--fathom-fg) 9%, transparent); }
-.fathom button:focus-visible, .fathom a:focus-visible, .fathom-popover:focus-visible {
+.fathom button:focus-visible, .fathom a:focus-visible, .fathom-notes:focus-visible {
   outline: 2px solid var(--fathom-accent);
   outline-offset: 1px;
 }
@@ -215,7 +221,63 @@ export const styles = /* css */ `
 }
 .fathom-controls button { min-width: 28px; font-variant-numeric: tabular-nums; }
 
-.fathom-popover, .fathom-help {
+.fathom .fathom-notes-open {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 7px 12px;
+  background: var(--fathom-surface);
+  border: 1px solid var(--fathom-border);
+  border-radius: 8px;
+  box-shadow: var(--fathom-shadow);
+}
+.fathom .fathom-notes-open:hover { background: color-mix(in srgb, var(--fathom-fg) 9%, var(--fathom-surface)); }
+.fathom-notes {
+  flex: none;
+  width: clamp(250px, 26%, 340px);
+  padding: 14px 18px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--fathom-surface);
+  border-left: 1px solid var(--fathom-border);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+.fathom .fathom-notes:focus-visible { outline-offset: -2px; }
+.fathom .fathom-notes-close { float: right; margin: -3px -10px 0 6px; padding: 0 9px; font-size: 20px; line-height: 28px; color: var(--fathom-muted); }
+.fathom .fathom-notes-back {
+  display: block;
+  max-width: calc(100% - 36px);
+  margin: 0 0 8px -8px;
+  font-size: 13px;
+  color: var(--fathom-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fathom-notes h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.35; font-weight: 650; white-space: pre-line; }
+.fathom-notes p { margin: 0 0 10px; }
+.fathom-notes ul { margin: 0 0 10px; padding-left: 18px; }
+.fathom-notes-body > :last-child { margin-bottom: 0; }
+.fathom-notes code, .fathom-help kbd, .fathom-error pre {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.fathom-notes code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fathom-fg) 9%, transparent);
+}
+.fathom-notes a { color: var(--fathom-accent); }
+.fathom-notes-below { flex-direction: column; }
+.fathom-notes-below > .fathom-notes { width: auto; max-height: 32%; border-left: 0; border-top: 1px solid var(--fathom-border); }
+.fathom-notes-below .fathom-notes-body { max-width: 110ch; }
+@container fathom (width < 720px) {
+  .fathom-layout { flex-direction: column; }
+  .fathom-layout > .fathom-notes { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--fathom-border); }
+}
+
+.fathom-help {
   position: absolute;
   z-index: 2;
   background: var(--fathom-surface);
@@ -225,24 +287,7 @@ export const styles = /* css */ `
   padding: 12px 14px;
   overflow: auto;
 }
-.fathom-popover { max-height: 60%; transform: translateX(-50%); }
-.fathom-popover h2, .fathom-help h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
-.fathom-popover p { margin: 0 0 8px; }
-.fathom-popover ul { margin: 0 0 8px; padding-left: 18px; }
-.fathom-popover > div > :last-child { margin-bottom: 0; }
-.fathom-popover code, .fathom-help kbd, .fathom-error pre {
-  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.fathom-popover code {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--fathom-fg) 9%, transparent);
-}
-.fathom-popover a { color: var(--fathom-accent); }
-.fathom-popover-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
-.fathom .fathom-primary { background: var(--fathom-accent); color: var(--fathom-accent-fg); font-weight: 600; }
-.fathom .fathom-primary:hover:not(:disabled) { background: var(--fathom-accent); filter: brightness(1.08); }
-
+.fathom-help h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
 .fathom-help { right: 10px; bottom: 52px; width: min(300px, calc(100% - 20px)); max-height: calc(100% - 64px); }
 .fathom-help dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; }
 .fathom-help dt { white-space: nowrap; }

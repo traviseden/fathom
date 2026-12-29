@@ -24,7 +24,8 @@ flowchart TD
   %% @info inspect A syntax error becomes a finding with Mermaid's own message
   %%   and line. A diagram that renders yields the exact ids Mermaid drew.
   %% @info nodes Every `@dive` and `@info` must name a node, subgraph or
-  %%   participant that Mermaid drew.
+  %%   participant that Mermaid drew. One node cannot have both: clicking
+  %%   it dives, so its note would never show.
   %% @info reach A diagram no `@dive` leads to is a warning, not an error.
   %% @info stale A diagram is stale when a file matching its `@covers` globs
   %%   changed since `HEAD` and the diagram did not. Untracked files count.
