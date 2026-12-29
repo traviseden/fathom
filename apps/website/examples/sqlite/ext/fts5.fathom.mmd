@@ -10,19 +10,21 @@ flowchart TD
   rank["bm25(), highlight(),<br/>snippet()"]
 
   insert --> tokenizer --> hash
-  hash -- "at 1 MB, or on commit" --> segments
+  hash -- "when it is large,<br/>or on commit" --> segments
   segments --> merge --> segments
   match --> expr --> rows
   segments --> rows --> rank
 
   %% @title FTS5 full-text search
-  %% @info insert The original text goes to the `_content` table, and the number of tokens in
-  %%   each column to `_docsize`, which ranking needs.
+  %% @info insert By default the original text goes to the `_content` table, and the number of tokens in
+  %%   each column to `_docsize`, which makes ranking faster.
+  %% @info hash Written out above about 1 MB by default, and earlier if rows do not come in rowid order.
   %% @info tokenizer Decides what a word is. `unicode61` is the default. `porter` wraps another
   %%   tokenizer and reduces English words to their stem. `trigram` indexes every three
   %%   characters, so it can find parts of words.
   %% @info segments Stored as blobs in the `_data` table. Each term is followed by the rows it
-  %%   appears in and its positions there. A segment is not changed after it is written.
+  %%   appears in and its positions there. New text goes into new segments. Existing ones are only
+  %%   trimmed or replaced by merges, and by deletes when `secure-delete` is on.
   %%   .
   %%   The format is described in
   %%   [fts5_index.c](https://github.com/sqlite/sqlite/blob/932afe8238/ext/fts5/fts5_index.c).

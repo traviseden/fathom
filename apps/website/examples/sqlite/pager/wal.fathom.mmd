@@ -20,10 +20,12 @@ flowchart LR
   %% @info writer A frame is a 24-byte header and one page. The last frame of a
   %%   transaction carries the new database size, and that marks the commit.
   %%   .
-  %%   With `synchronous=NORMAL` a commit does not sync at all. Only checkpoints do.
+  %%   With `synchronous=NORMAL` an ordinary commit does not sync. Checkpoints do, and so does the first
+  %%   commit after the log starts again from the top.
   %% @info readers A reader notes the last valid frame, `mxFrame`, when it starts and
-  %%   ignores everything after it. That gives it a fixed snapshot, so readers and
-  %%   the writer never wait for each other.
+  %%   ignores everything after it. That gives it a fixed snapshot, so readers and the writer normally
+  %%   do not wait for each other. Starting a read can take a few tries when the log is being reset or
+  %%   recovered.
   %% @info log Each frame's checksum continues from the one before. After a crash the
   %%   log is valid up to the last commit whose checksums match.
   %% @info index Shared memory holding a hash table from page number to frame. It

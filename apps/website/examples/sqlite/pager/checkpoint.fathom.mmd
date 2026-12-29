@@ -1,6 +1,6 @@
 flowchart LR
   trigger(["1000 pages in the log,<br/>or asked to"])
-  limit["Find the last frame that<br/>no reader still needs"]
+  limit["Find the newest frame<br/>safe for every reader"]
   syncwal["Sync the log"]
   copy["Copy the newest version<br/>of each page, in page order"]
   all{"Whole log<br/>copied?"}
@@ -22,8 +22,8 @@ flowchart LR
   %% @info reset Only once no reader is using the log. The salt values in the header change,
   %%   so frames left over from the previous round no longer count as valid.
   %% @info later How far it got is recorded as `nBackfill`, so those pages are not copied again. The
-  %%   `FULL`, `RESTART` and `TRUNCATE` modes wait for readers or writers instead of
-  %%   stopping early.
+  %%   `FULL`, `RESTART` and `TRUNCATE` modes wait for readers or writers with the busy handler. They
+  %%   can still give up with `SQLITE_BUSY`.
   %%   .
   %%   See `walCheckpoint()` in
   %%   [wal.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/wal.c).

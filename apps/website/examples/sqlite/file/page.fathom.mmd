@@ -17,8 +17,9 @@ flowchart TD
   %% @title Inside a page
   %% @info header Says which of the four kinds of page this is, how many cells it has and where
   %%   they start. Interior pages have 4 more bytes for the right-most child.
-  %% @info pointers Kept in key order, so a page can be binary searched. Inserting a cell only
-  %%   shifts these small numbers, not the cells.
+  %% @info pointers Kept in key order, so a page can be binary searched. Inserting a cell normally only
+  %%   shifts these small numbers. The cells are moved together when the free space is in pieces that
+  %%   are too small.
   %% @info cells Rowids and lengths are varints: 1 to 9 bytes, with small numbers taking less
   %%   room.
   %% @info tleaf The row is one record: a header listing the type of each column, then the
@@ -26,5 +27,6 @@ flowchart TD
   %%   are a little cheaper.
   %% @info tinner Holds no rows, only the numbers needed to find the right child, so each page
   %%   covers many children and the tree stays shallow.
-  %% @info ileaf The key holds the indexed columns followed by the rowid. A `WITHOUT ROWID`
-  %%   table is stored in this form too, with the whole row in the key.
+  %% @info ileaf The key holds the indexed columns followed by the rowid. A `WITHOUT ROWID` table is
+  %%   stored in this form too, with the whole row in the key. Its other indexes end with the primary
+  %%   key in place of the rowid.

@@ -8,6 +8,8 @@ stateDiagram-v2
   WRITER_DBMOD --> WRITER_FINISHED: file written and synced
   WRITER_FINISHED --> READER: journal finalized
   WRITER_CACHEMOD --> READER: rollback, or WAL commit
+  WRITER_LOCKED --> READER: nothing changed
+  WRITER_DBMOD --> READER: rollback
   WRITER_DBMOD --> ERROR: I/O error
   ERROR --> OPEN: last page released
 
@@ -17,7 +19,7 @@ stateDiagram-v2
   %% @info OPEN Nothing is known about the file, not even its size.
   %% @info WRITER_LOCKED The right to write is held, but nothing has changed. A
   %%   rollback from here only has to unlock.
-  %% @info WRITER_CACHEMOD Changes exist in memory and the journal is open. The
+  %% @info WRITER_CACHEMOD Changes exist in memory, and the journal is open if there is one. The
   %%   database file is untouched. A WAL connection never goes further than this,
   %%   because it writes to the log and not to the database.
   %% @info WRITER_DBMOD The database file is being overwritten. From here until the

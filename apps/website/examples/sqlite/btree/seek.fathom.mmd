@@ -1,6 +1,6 @@
 flowchart TD
   start(["Find rowid 4711"])
-  here{"Already there, or<br/>on the row before?"}
+  here{"Already there, or<br/>one step away?"}
   root["Go to the root page"]
   search["Binary search<br/>the cells on this page"]
   leaf{"Leaf page?"}
@@ -17,12 +17,13 @@ flowchart TD
   %% @dive search ../file/page.fathom.mmd
   %% @dive child ../pager
   %% @info start `sqlite3BtreeTableMoveto()` for tables, which compare integers.
-  %%   `sqlite3BtreeIndexMoveto()` does the same for indexes, comparing whole
-  %%   records.
+  %%   `sqlite3BtreeIndexMoveto()` does the same for indexes, comparing the fields of the records,
+  %%   sometimes only the first few.
   %%   .
   %%   See [btree.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/btree.c).
   %% @info here Looking up rows in order is common, so asking for the next rowid
-  %%   steps forward instead of starting again from the root.
+  %%   steps forward instead of starting again from the root. If the row it lands on is not the right
+  %%   one, the search starts at the root after all.
   %% @info leaf In a table only leaves hold rows. In an index any page can hold the
   %%   entry, so that search may stop higher up.
   %% @info found The result says whether the entry is equal, smaller or larger. An

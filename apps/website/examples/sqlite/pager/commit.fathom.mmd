@@ -5,7 +5,7 @@ sequenceDiagram
   participant db as Database file
 
   pager->>lock: SHARED, then RESERVED
-  loop each page about to change
+  loop first change to each existing page
     pager->>journal: append the original page
     pager->>pager: change it in the cache
   end
@@ -30,7 +30,8 @@ sequenceDiagram
   %%   `journal_mode`: `delete` removes the file, `truncate` empties it and
   %%   `persist` zeroes its header.
   %%   .
-  %%   A transaction across several attached databases adds a super-journal that
-  %%   names each journal. Deleting it commits them all together.
-  %% @info db Readers can keep going until the EXCLUSIVE lock is taken, so they are only
-  %%   shut out while the file is written.
+  %%   A transaction that writes to several attached databases adds a super-journal that names each
+  %%   journal. Deleting it commits them all together. This does not work for databases in WAL mode.
+  %% @info db PENDING keeps new readers out while the ones already there finish. EXCLUSIVE is held until
+  %%   the commit is done. If the cache gets too full, it is taken earlier, to write out some pages
+  %%   before COMMIT.

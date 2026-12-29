@@ -11,7 +11,8 @@ flowchart TD
   fits -- yes --> done
   fits -- no --> which
   which -- "overfull root" --> deeper
-  which -- "new last row" --> quick
+  which -- "underfull root" --> done
+  which -- "one new last row" --> quick
   which -- "any other" --> nonroot
   deeper -- "check the child" --> fits
   quick -- "check the parent" --> fits
@@ -31,6 +32,7 @@ flowchart TD
   %%   empty page above it. The root keeps its page number, which the schema
   %%   records. This is the only way a tree grows taller.
   %% @info quick Rows are often added in rowid order. Splitting evenly would leave
-  %%   every page half empty, so a new page is started for the new row alone.
+  %%   every page half empty, so a new page is started for the new row alone. This is only done in a
+  %%   table, and not directly below page 1.
   %% @info nonroot Spreads the cells of the page and up to two siblings over as
   %%   many pages as they need, which can be one or two more or fewer.

@@ -20,7 +20,8 @@ flowchart LR
   %% @dive rowid ../btree/seek.fathom.mmd
   %% @info table A join is a set of nested loops, one for each table.
   %%   `sqlite3WhereCodeOneLoopStart()` writes the top of one loop, and its
-  %%   comments number these same six cases.
+  %%   comments number these same six cases. The notes here are about tables with a rowid. A `WITHOUT
+  %%   ROWID` table uses its primary key in the same places.
   %%   .
   %%   See [wherecode.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/wherecode.c).
   %% @info range `WHERE id > 100` seeks to the first row, then steps until the

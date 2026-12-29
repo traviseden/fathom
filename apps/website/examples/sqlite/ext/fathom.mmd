@@ -36,5 +36,6 @@ flowchart TD
   %%   one to read.
   %% @info shadow The module keeps its data in normal tables in the same database, so it gets
   %%   transactions and crash recovery without doing anything.
-  %% @info session Not a virtual table. It collects the changes made to a database into a
-  %%   changeset that can be applied to another copy, or inverted to undo them.
+  %% @info session Not a virtual table. It collects the changes made to chosen tables, which normally
+  %%   need a declared primary key, into a changeset that can be applied to another copy, or inverted to
+  %%   undo them.

@@ -17,7 +17,7 @@ flowchart TD
 
   %% @title Sorter
   %% @info write Used by `CREATE INDEX`, and by an `ORDER BY` or `GROUP BY` that no
-  %%   index can satisfy. With a `LIMIT`, a small temporary index is used instead. See
+  %%   index can satisfy. For `ORDER BY` with a `LIMIT`, a small temporary index is used instead. See
   %%   [vdbesort.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/vdbesort.c).
   %% @info full The limit is roughly the page cache size of the main database.
   %% @info spill Each sorted run is called a PMA, for *packed memory array*. With

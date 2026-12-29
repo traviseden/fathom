@@ -23,9 +23,9 @@ flowchart LR
   %% @info prep `sqlite3SelectPrep()` also gives every table in the FROM clause
   %%   a cursor number and moves ON and USING conditions into the WHERE clause.
   %% @info multi `multiSelect()` compiles each SELECT through this same path.
-  %% @info subq Conditions from the outer query are copied inside first, so that
+  %% @info subq Conditions from the outer query are copied inside first where that is safe, so that
   %%   less is computed.
-  %%   - A **co-routine** hands over one row at a time and stores nothing
+  %%   - A **co-routine** hands over one row at a time, without storing the whole result
   %%   - Otherwise the result is **materialized** in a temporary table
   %% @info agg All of this is one long function, `sqlite3Select()` in
   %%   [select.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/select.c).

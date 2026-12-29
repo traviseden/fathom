@@ -6,17 +6,21 @@ sequenceDiagram
   participant store as B-tree and pager
 
   app->>conn: sqlite3_open_v2(file)
-  conn->>store: open the file
+  conn->>store: open the file, read its header
   app->>conn: sqlite3_prepare_v2(sql)
   conn->>compiler: compile one statement
-  compiler->>store: read the schema, first time only
+  compiler->>store: read the schema, if not loaded
   compiler-->>app: statement
   app->>stmt: sqlite3_bind_*(values)
   loop until SQLITE_DONE
     app->>stmt: sqlite3_step()
     stmt->>store: run to the next row
-    stmt-->>app: SQLITE_ROW
-    app->>stmt: sqlite3_column_*()
+    alt there is a row
+      stmt-->>app: SQLITE_ROW
+      app->>stmt: sqlite3_column_*()
+    else no more rows
+      stmt-->>app: SQLITE_DONE
+    end
   end
   app->>stmt: sqlite3_finalize()
   app->>conn: sqlite3_close()
@@ -28,8 +32,8 @@ sequenceDiagram
   %%   attached database, the parsed schema, and the registered functions,
   %%   collations and virtual table modules. Most of it is in
   %%   [main.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/main.c).
-  %% @info store Nothing is read when the file is opened. The schema is loaded
-  %%   by the first statement that needs it.
-  %% @info app `sqlite3_exec()` wraps this whole conversation in one call. It
+  %% @info store Opening the file reads only its first 100 bytes. The schema is loaded by the first
+  %%   statement that needs it, and again if it has changed.
+  %% @info app `sqlite3_exec()` prepares, steps and finalizes in one call, on an open connection. It
   %%   is built on the same public functions, in
   %%   [legacy.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/legacy.c).

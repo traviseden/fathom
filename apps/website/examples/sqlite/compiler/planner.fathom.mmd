@@ -2,7 +2,7 @@ flowchart LR
   split["Split into terms<br/>at each AND"]
   analyze["Analyze terms<br/>add implied ones"]
   short{"One table,<br/>obvious lookup?"}
-  candidates["List every way<br/>to read each table"]
+  candidates["List the ways<br/>to read each table"]
   stats[("sqlite_stat1<br/>sqlite_stat4")]
   solver["Search join orders<br/>keep the cheapest few"]
   tidy["Drop useless joins,<br/>add Bloom filters"]
@@ -27,7 +27,8 @@ flowchart LR
   %%   it, the tables that must come before it, and estimates of its setup cost,
   %%   running cost and rows. Costs are kept as logarithms, so multiplying them
   %%   is an addition.
-  %% @info stats Written by `ANALYZE`. Without them the planner uses built-in
+  %% @info stats Written by `ANALYZE`. `sqlite_stat4` only exists in builds with `SQLITE_ENABLE_STAT4`.
+  %%   Without them the planner uses built-in
   %%   guesses about how selective an index is.
   %% @info solver Finding the best join order is NP-hard, so
   %%   `wherePathSolver()` builds the join one table at a time and keeps only

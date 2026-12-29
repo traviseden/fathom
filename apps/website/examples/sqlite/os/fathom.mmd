@@ -42,7 +42,7 @@ classDiagram
   %%   [sqlite.h.in](https://github.com/sqlite/sqlite/blob/932afe8238/src/sqlite.h.in).
   %% @info unix Several variants that differ in how they lock.
   %%   - `unix` uses POSIX advisory locks
-  %%   - `unix-dotfile` uses a lock file
+  %%   - `unix-dotfile` creates a directory as the lock
   %%   - `unix-excl` keeps the file to one process
   %%   - `unix-none` does not lock
   %% @info win32 Also comes as `win32-longpath`, and in versions without locking.

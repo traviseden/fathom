@@ -23,14 +23,15 @@ flowchart TD
   %%   .
   %%   The whole file is a sequence of pages of one size, a power of two from 512 to
   %%   65536 bytes. The default is 4096.
-  %% @info schema An ordinary table with a row for every table, index, view and trigger: its
-  %%   name, its root page and the SQL that created it.
+  %% @info schema A table with a row for every other table, index, view and trigger: its name, the SQL
+  %%   that created it if there was any, and the root page if it has one.
   %% @info overflow What does not fit in a cell continues in a linked list of pages, each
   %%   starting with the number of the next.
-  %% @info trunk Deleting data does not shrink the file. Emptied pages are listed here and used
+  %% @info trunk Without auto-vacuum, deleting data does not shrink the file. Emptied pages are listed
+  %%   here and used
   %%   again, until `VACUUM` rebuilds the file.
   %% @info ptrmap Records which page points to each page, so auto-vacuum can move a page and fix the
-  %%   pointer to it.
+  %%   pointer to it. Free pages are then cut off the end of the file, at every commit or on request.
   %%   .
   %%   The format is described in
   %%   [btreeInt.h](https://github.com/sqlite/sqlite/blob/932afe8238/src/btreeInt.h) and

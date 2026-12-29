@@ -29,7 +29,8 @@ flowchart LR
   %%   so building SQLite does not need yacc or bison.
   %% @info opcodes A script scans the virtual machine's source for `case OP_` lines and numbers
   %%   them. Adding an opcode means adding a case.
-  %% @info keywords A perfect-size hash of the SQL keywords, computed by a small C program,
+  %% @info keywords A hash table of the SQL keywords, with a size that gives few collisions, computed by
+  %%   a small C program,
   %%   `mkkeywordhash.c`.
   %% @info header Made from `sqlite.h.in` by filling in the version. The comments in it are also
   %%   the source of the API documentation.

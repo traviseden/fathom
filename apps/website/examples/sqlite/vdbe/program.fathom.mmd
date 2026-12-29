@@ -18,7 +18,7 @@ flowchart LR
   %% @title A program, step by step
   %% @dive begin ../pager/readlock.fathom.mmd
   %% @info init This is the program for
-  %%   `SELECT name FROM users WHERE age > 30`, with no index on `age`. Put
+  %%   `SELECT name FROM users WHERE age > 30`, on `users(name TEXT, age INTEGER)`, with no index on `age`. Put
   %%   `EXPLAIN` in front of any statement to see its program.
   %%   .
   %%   The setup sits at the end because the compiler only knows what it needs
@@ -29,7 +29,8 @@ flowchart LR
   %%   is false. It also jumps when `age` is NULL.
   %% @info result `sqlite3_step()` returns `SQLITE_ROW` here. The next call carries
   %%   on at opcode 7.
-  %% @info halt Ends the transaction if the statement started it, and
+  %% @info halt Outside an explicit transaction, the read transaction ends here, unless another
+  %%   statement still needs it. Then
   %%   `sqlite3_step()` returns `SQLITE_DONE`.
   %% @info const Constants are computed once, outside the loop. Then the program jumps
   %%   back to opcode 1.

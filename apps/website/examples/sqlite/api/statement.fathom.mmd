@@ -7,6 +7,7 @@ stateDiagram-v2
   run --> ready: sqlite3_reset()
   halt --> ready: reset, or the next step
   ready --> [*]: sqlite3_finalize()
+  run --> [*]: sqlite3_finalize()
   halt --> [*]: sqlite3_finalize()
 
   %% @title Life of a statement

@@ -3,30 +3,33 @@ flowchart LR
   before["BEFORE triggers"]
   checks["Constraint checks<br/>NOT NULL, CHECK, UNIQUE"]
   conflict{"Conflict?"}
-  resolve["ABORT, FAIL, IGNORE,<br/>REPLACE or ROLLBACK"]
+  replace["Remove the<br/>old row"]
+  resolve(["Skip the row,<br/>or stop"])
   fk["Foreign key checks"]
-  indexes["Write each index entry"]
-  table["Write the table row"]
+  table["Write the index entries,<br/>then the table row"]
   after["AFTER triggers"]
 
   row --> before --> checks --> conflict
-  conflict -- yes --> resolve
-  conflict -- no --> fk --> indexes --> table --> after
+  conflict -- "yes, REPLACE" --> replace --> fk
+  conflict -- "yes, others" --> resolve
+  conflict -- no --> fk --> table --> after
 
   %% @title Writing a row
   %% @dive table ../btree/balance.fathom.mmd
-  %% @info row This is the path for an INSERT. An UPDATE runs the planner to find
-  %%   its rows, removes the old entries, then shares most of these steps.
+  %% @info row This is the path for an INSERT. An UPDATE runs the planner to find its rows and shares
+  %%   most of these steps. It removes the old index entries after the checks.
   %%   .
-  %%   `INSERT INTO a SELECT * FROM b` between two compatible tables skips all of
-  %%   it and copies the raw records. `VACUUM` relies on that.
+  %%   `INSERT INTO a SELECT * FROM b` can skip all of it and copy the raw records, if the tables are
+  %%   compatible, there are no triggers and, in many cases, `a` is empty. `VACUUM` relies on that.
   %% @info before A trigger is compiled to a program of its own, which the
   %%   `Program` opcode runs like a subroutine.
-  %% @info checks The checks on a row come before that row is written. If a later
-  %%   row fails, the statement journal undoes the earlier ones. See `sqlite3GenerateConstraintChecks()` in
+  %% @info checks The checks on a row come before that row is written. If a later row fails, the earlier
+  %%   ones of this statement are undone by default. Inside a transaction, a statement journal makes
+  %%   that possible. See `sqlite3GenerateConstraintChecks()` in
   %%   [insert.c](https://github.com/sqlite/sqlite/blob/932afe8238/src/insert.c).
   %% @info resolve Chosen by the statement (`INSERT OR IGNORE`) or by the
-  %%   constraint. `ABORT` is the default: undo this statement, keep the
-  %%   transaction. An `ON CONFLICT DO UPDATE` clause is handled here too.
+  %%   constraint. `ABORT` is the default: undo this statement, keep the transaction. `FAIL` keeps the
+  %%   rows already written, and `ROLLBACK` undoes the whole transaction. An `ON CONFLICT DO UPDATE`
+  %%   clause is handled here too.
   %% @info fk Only when `PRAGMA foreign_keys` is on. A deferred constraint is
   %%   counted now and checked at commit.
